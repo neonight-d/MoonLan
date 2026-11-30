@@ -76,85 +76,88 @@ BRIDGE_WORDS = {
     "switch": Switch(ACCESS), "port": "Gi0/9",
 }
 
-# type -> (subject, raise, clear or None)
-CASES = {
-    "host_down": ("02:ee:00:00:00:05",
-                  Text("host_down.raise", device=PRINTER, since=T),
-                  Text("host_down.clear", device=PRINTER)),
-    "switch_down": (ACCESS,
-                    Text("switch_down.raise", switch=Switch(ACCESS, "access-sw-1"), since=T),
-                    Text("switch_down.clear")),
-    "switch_stale": (ACCESS,
-                     stale_switch_message("access-sw-1", {"answered": True, "polled_at": T}, ACCESS),
-                     stale_cleared_words({"answered": True})),
-    "port_errors": (f"{ACCESS}:Gi0/8",
-                    Text("port_errors.raise", errors=12.5, in_rate=12.0, out_rate=0.5,
-                         share=Text("port_errors.share", percent=0.25), at=T,
-                         limit=Text("port_errors.limit_share", per_minute=10, percent=0.1)),
-                    Text("threshold.clear")),
-    "port_discards": (f"{ACCESS}:Gi0/8",
-                      Text("port_discards.raise", discards=150, in_rate=100, out_rate=50,
-                           at=T, limit=100),
+# type -> (subject, raise, clear or None). Built when asked, not at the
+# import: a Text is written when it is made, and the samples are
+# written in UTC, which the test sets first.
+def cases():
+    return {
+        "host_down": ("02:ee:00:00:00:05",
+                      Text("host_down.raise", device=PRINTER, since=T),
+                      Text("host_down.clear", device=PRINTER)),
+        "switch_down": (ACCESS,
+                        Text("switch_down.raise", switch=Switch(ACCESS, "access-sw-1"), since=T),
+                        Text("switch_down.clear")),
+        "switch_stale": (ACCESS,
+                         stale_switch_message("access-sw-1", {"answered": True, "polled_at": T}, ACCESS),
+                         stale_cleared_words({"answered": True})),
+        "port_errors": (f"{ACCESS}:Gi0/8",
+                        Text("port_errors.raise", errors=12.5, in_rate=12.0, out_rate=0.5,
+                             share=Text("port_errors.share", percent=0.25), at=T,
+                             limit=Text("port_errors.limit_share", per_minute=10, percent=0.1)),
+                        Text("threshold.clear")),
+        "port_discards": (f"{ACCESS}:Gi0/8",
+                          Text("port_discards.raise", discards=150, in_rate=100, out_rate=50,
+                               at=T, limit=100),
+                          Text("threshold.clear")),
+        "port_util": (f"{ACCESS}:Gi0/25",
+                      Text("port_util.raise", util=93.4, speed=1000, at=T, limit=90),
                       Text("threshold.clear")),
-    "port_util": (f"{ACCESS}:Gi0/25",
-                  Text("port_util.raise", util=93.4, speed=1000, at=T, limit=90),
-                  Text("threshold.clear")),
-    "new_mac": ("02:ee:00:00:00:07",
-                Text("new_mac.on_port", who=Text("new_mac.by", maker="Example Corp"),
-                     switch=Switch(ACCESS, f"access-sw-1 ({ACCESS})"), port="Gi0/9"),
-                None),
-    "port_hosts_down": (f"{ACCESS}:Gi0/8", _mass_text(T, 6, silent()),
-                        Text("port_hosts_down.clear", answering=6, devices=6)),
-    "lag_degraded": (f"{CORE}:lag[Gi0/1+Gi0/2]",
-                     Text("lag_degraded.raise", up=1, total=2),
-                     Text("lag_degraded.clear", total=2)),
-    "port_frame_corruption": (
-        f"{ACCESS}:Gi0/11",
-        Text("port_frame_corruption.raise",
-             finding=Text("port_frame_corruption.one", count=6, sample="02:ee:00:00:00:21",
-                          maker=Text("port_frame_corruption.maker", maker="Example Corp"),
-                          copies="02:ee:00:00:01:21, 02:ee:00:00:02:21"),
-             errors=Text("port_frame_corruption.errors", minutes=10, errors=31),
-             confirmed=Text("port_frame_corruption.confirmed")),
-        Text("port_frame_corruption.clear", window=600)),
-    "unmanaged_bridge_detected": (
-        "02:ee:00:00:55:01", Text("unmanaged_bridge_detected.raise", **BRIDGE_WORDS),
-        Text("unmanaged_bridge_detected.clear", window=600)),
-    "stp_root_changed": (CORE,
-                         Text("stp_root_changed.raise", switch=Switch(CORE, "core-sw"),
-                              root="8000.02ee00000001", was="8000.02ee00000002"),
-                         Text("stp_root_changed.clear", root="8000.02ee00000001")),
-    "stp_topology_change": (CORE,
-                            Text("stp_topology_change.raise", switch=Switch(CORE, "core-sw"),
-                                 at=T, delta=5, limit=2),
-                            Text("stp_topology_change.clear", delta=0)),
-    "stp_fragmented": ("network",
-                       Text("stp_fragmented.raise", count=2,
-                            detail=f"8000.02ee00000001: {CORE}; 8000.02ee00000003: 10.1.0.22"),
-                       Text("stp_fragmented.single")),
-    "port_flapping": (f"{ACCESS}:Gi0/3",
-                      Text("port_flapping.raise", flaps=4, window=10.0, last=T),
-                      Text("port_flapping.clear", window=10.0)),
-    "loop_detected": (f"{ACCESS}:Gi0/4",
-                      Text("loop_detected.raise", switch=Switch(ACCESS, "access-sw-1"),
-                           port="Gi0/4", raw="2", since=T,
-                           recovery=Text("loop_detected.recovery", seconds=60)),
-                      Text("loop_detected.clear", held=Text("loop_detected.held", seconds=72),
-                           raw="1")),
-    "loop_detection_disabled": (
-        "10.1.0.22",
-        Text("loop_detection_disabled.raise", switch=Switch("10.1.0.22", "access-sw-2"),
-             stp=Text("loop_detection_disabled.stp_off")),
-        Text("loop_detection_disabled.clear")),
-    "tls_cert_expiring": ("moonlan.test",
-                          Text("tls_cert_expiring.raise", ends=T, path="/etc/moonlan/cert.pem"),
-                          Text("tls_cert_expiring.clear", ends=T + 86400 * 365)),
-    "passkey_clone_suspected": (
-        "vera: key 1",
-        Text("passkey_clone_suspected.raise", label="key 1", account="vera", counter=3,
-             stored=9, address="10.1.6.5", number=1),
-        None),
-}
+        "new_mac": ("02:ee:00:00:00:07",
+                    Text("new_mac.on_port", who=Text("new_mac.by", maker="Example Corp"),
+                         switch=Switch(ACCESS, f"access-sw-1 ({ACCESS})"), port="Gi0/9"),
+                    None),
+        "port_hosts_down": (f"{ACCESS}:Gi0/8", _mass_text(T, 6, silent()),
+                            Text("port_hosts_down.clear", answering=6, devices=6)),
+        "lag_degraded": (f"{CORE}:lag[Gi0/1+Gi0/2]",
+                         Text("lag_degraded.raise", up=1, total=2),
+                         Text("lag_degraded.clear", total=2)),
+        "port_frame_corruption": (
+            f"{ACCESS}:Gi0/11",
+            Text("port_frame_corruption.raise",
+                 finding=Text("port_frame_corruption.one", count=6, sample="02:ee:00:00:00:21",
+                              maker=Text("port_frame_corruption.maker", maker="Example Corp"),
+                              copies="02:ee:00:00:01:21, 02:ee:00:00:02:21"),
+                 errors=Text("port_frame_corruption.errors", minutes=10, errors=31),
+                 confirmed=Text("port_frame_corruption.confirmed")),
+            Text("port_frame_corruption.clear", window=600)),
+        "unmanaged_bridge_detected": (
+            "02:ee:00:00:55:01", Text("unmanaged_bridge_detected.raise", **BRIDGE_WORDS),
+            Text("unmanaged_bridge_detected.clear", window=600)),
+        "stp_root_changed": (CORE,
+                             Text("stp_root_changed.raise", switch=Switch(CORE, "core-sw"),
+                                  root="8000.02ee00000001", was="8000.02ee00000002"),
+                             Text("stp_root_changed.clear", root="8000.02ee00000001")),
+        "stp_topology_change": (CORE,
+                                Text("stp_topology_change.raise", switch=Switch(CORE, "core-sw"),
+                                     at=T, delta=5, limit=2),
+                                Text("stp_topology_change.clear", delta=0)),
+        "stp_fragmented": ("network",
+                           Text("stp_fragmented.raise", count=2,
+                                detail=f"8000.02ee00000001: {CORE}; 8000.02ee00000003: 10.1.0.22"),
+                           Text("stp_fragmented.single")),
+        "port_flapping": (f"{ACCESS}:Gi0/3",
+                          Text("port_flapping.raise", flaps=4, window=10.0, last=T),
+                          Text("port_flapping.clear", window=10.0)),
+        "loop_detected": (f"{ACCESS}:Gi0/4",
+                          Text("loop_detected.raise", switch=Switch(ACCESS, "access-sw-1"),
+                               port="Gi0/4", raw="2", since=T,
+                               recovery=Text("loop_detected.recovery", seconds=60)),
+                          Text("loop_detected.clear", held=Text("loop_detected.held", seconds=72),
+                               raw="1")),
+        "loop_detection_disabled": (
+            "10.1.0.22",
+            Text("loop_detection_disabled.raise", switch=Switch("10.1.0.22", "access-sw-2"),
+                 stp=Text("loop_detection_disabled.stp_off")),
+            Text("loop_detection_disabled.clear")),
+        "tls_cert_expiring": ("moonlan.test",
+                              Text("tls_cert_expiring.raise", ends=T, path="/etc/moonlan/cert.pem"),
+                              Text("tls_cert_expiring.clear", ends=T + 86400 * 365)),
+        "passkey_clone_suspected": (
+            "vera: key 1",
+            Text("passkey_clone_suspected.raise", label="key 1", account="vera", counter=3,
+                 stored=9, address="10.1.6.5", number=1),
+            None),
+    }
 
 
 def notice_lines(notice):
@@ -164,7 +167,7 @@ def notice_lines(notice):
 
 def samples() -> list[str]:
     lines = []
-    for alarm_type, (subject, raised, cleared) in CASES.items():
+    for alarm_type, (subject, raised, cleared) in cases().items():
         severity = SEVERITIES[alarm_type]
         events = [("raise", raised, {})]
         if cleared is not None:
@@ -211,7 +214,7 @@ class SamplesTest(UtcTest):
         self.assertEqual(len(lines), len(kept))
 
     def test_the_look_of_a_raise_and_a_clear(self):
-        subject, raised, cleared = CASES["port_hosts_down"]
+        subject, raised, cleared = cases()["port_hosts_down"]
         notice = compose("port_hosts_down", subject, "critical", raised, "ru", names)
         self.assertEqual(notice.head, "[MoonLan] КРИТИЧНО — Массовое отключение хостов")
         self.assertEqual(notice.subject, "access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»")
@@ -234,21 +237,21 @@ class SamplesTest(UtcTest):
 
     def test_an_aggregate_a_device_a_bridge(self):
         lag = compose("lag_degraded", f"{CORE}:lag[Gi0/1+Gi0/2]", "warning",
-                      CASES["lag_degraded"][1], "ru", names)
+                      cases()["lag_degraded"][1], "ru", names)
         self.assertEqual(lag.subject, "core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2")
         bare = compose("lag_degraded", f"{CORE}:lag[Gi0/1+Gi0/2]", "warning",
-                       CASES["lag_degraded"][1], "en", None)
+                       cases()["lag_degraded"][1], "en", None)
         self.assertEqual(bare.subject, "10.1.0.10, LAG Gi0/1+Gi0/2")
-        host = compose("host_down", "02:ee:00:00:00:05", "warning", CASES["host_down"][1], "en", names)
+        host = compose("host_down", "02:ee:00:00:00:05", "warning", cases()["host_down"][1], "en", names)
         self.assertEqual(host.subject, "Printer, room 2 (10.1.6.5)")
         bridge = compose("unmanaged_bridge_detected", "02:ee:00:00:55:01", "warning",
-                         CASES["unmanaged_bridge_detected"][1], "en", names)
+                         cases()["unmanaged_bridge_detected"][1], "en", names)
         self.assertEqual(bridge.subject, "ap-hall (02:ee:00:00:55:01)")
 
     def test_syslog_has_the_code_of_the_type(self):
         for lang in ("en", "ru"):
             notice = compose("port_flapping", f"{ACCESS}:Gi0/3", "warning",
-                             CASES["port_flapping"][1], lang, names)
+                             cases()["port_flapping"][1], lang, names)
             self.assertNotIn("\n", notice.syslog)
             self.assertIn(" port_flapping ", notice.syslog)
 
@@ -278,7 +281,7 @@ class LengthTest(unittest.TestCase):
         def long_names(ref):
             return "N" * 3000 if not isinstance(ref, Lag) else None
 
-        subject, raised, _ = CASES["port_hosts_down"]
+        subject, raised, _ = cases()["port_hosts_down"]
         notice = compose("port_hosts_down", subject, "critical", raised, "ru", long_names,
                          limit=TELEGRAM_LIMIT)
         self.assertLessEqual(len(notice.text()), TELEGRAM_LIMIT)
@@ -325,7 +328,7 @@ class NotifierTest(unittest.TestCase):
 
     def test_each_channel_in_its_form(self):
         notifier = self.notifier()
-        subject, raised, cleared = CASES["port_hosts_down"]
+        subject, raised, cleared = cases()["port_hosts_down"]
         asyncio.run(notifier.notify("port_hosts_down", subject, "critical", raised))
         asyncio.run(notifier.notify("port_hosts_down", subject, "critical", cleared,
                                     cleared=True, raised_at=time.time() - 72))
@@ -347,7 +350,7 @@ class NotifierTest(unittest.TestCase):
         def broken():
             raise OSError("the database is locked")
         notifier.names = broken
-        subject, raised, _ = CASES["port_hosts_down"]
+        subject, raised, _ = cases()["port_hosts_down"]
         with self.assertLogs("moonlan.notify", logging.WARNING):
             asyncio.run(notifier.notify("port_hosts_down", subject, "critical", raised))
         self.assertIn("10.1.0.21, port Gi0/8", notifier.sent[0][1])

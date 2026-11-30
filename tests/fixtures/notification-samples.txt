@@ -7,9 +7,9 @@ Printer, room 2 (10.1.6.5) has not answered ping since 2027-01-01 00:00
 ## host_down raise en addresses
 [MoonLan] WARNING — Host down
 10.1.6.5
-10.1.6.5 has not answered ping since 2027-01-01 03:00
+10.1.6.5 has not answered ping since 2027-01-01 00:00
   mail: [MoonLan] WARNING — Host down: 10.1.6.5
-  syslog: [MoonLan] WARNING host_down “Host down”: 10.1.6.5 — 10.1.6.5 has not answered ping since 2027-01-01 03:00
+  syslog: [MoonLan] WARNING host_down “Host down”: 10.1.6.5 — 10.1.6.5 has not answered ping since 2027-01-01 00:00
 ## host_down raise ru names
 [MoonLan] ВНИМАНИЕ — Хост недоступен
 Printer, room 2 (10.1.6.5)
@@ -79,9 +79,9 @@ access-sw-1 (10.1.0.21) has not answered SNMP since 2027-01-01 00:00
 ## switch_down raise en addresses
 [MoonLan] CRITICAL — Switch down
 10.1.0.21
-access-sw-1 has not answered SNMP since 2027-01-01 03:00
+access-sw-1 has not answered SNMP since 2027-01-01 00:00
   mail: [MoonLan] CRITICAL — Switch down: 10.1.0.21
-  syslog: [MoonLan] CRITICAL switch_down “Switch down”: 10.1.0.21 — access-sw-1 has not answered SNMP since 2027-01-01 03:00
+  syslog: [MoonLan] CRITICAL switch_down “Switch down”: 10.1.0.21 — access-sw-1 has not answered SNMP since 2027-01-01 00:00
 ## switch_down raise ru names
 [MoonLan] КРИТИЧНО — Коммутатор недоступен
 access-sw-1 (10.1.0.21)
@@ -127,9 +127,9 @@ access-sw-1 (10.1.0.21) has answered but not finished a full poll since 2027-01-
 ## switch_stale raise en addresses
 [MoonLan] WARNING — Switch data not refreshing
 10.1.0.21
-access-sw-1 has answered but not finished a full poll since 2027-01-01 03:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
+access-sw-1 has answered but not finished a full poll since 2027-01-01 00:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
   mail: [MoonLan] WARNING — Switch data not refreshing: 10.1.0.21
-  syslog: [MoonLan] WARNING switch_stale “Switch data not refreshing”: 10.1.0.21 — access-sw-1 has answered but not finished a full poll since 2027-01-01 03:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
+  syslog: [MoonLan] WARNING switch_stale “Switch data not refreshing”: 10.1.0.21 — access-sw-1 has answered but not finished a full poll since 2027-01-01 00:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
 ## switch_stale raise ru names
 [MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются
 access-sw-1 (10.1.0.21)
@@ -175,9 +175,9 @@ access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 ## port_errors raise en addresses
 [MoonLan] WARNING — Port errors
 10.1.0.21, port Gi0/8
-12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 2027-01-01 03:00 (threshold 10 per minute and 0.1% of frames)
+12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 2027-01-01 00:00 (threshold 10 per minute and 0.1% of frames)
   mail: [MoonLan] WARNING — Port errors: 10.1.0.21, port Gi0/8
-  syslog: [MoonLan] WARNING port_errors “Port errors”: 10.1.0.21, port Gi0/8 — 12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 2027-01-01 03:00 (threshold 10 per minute and 0.1% of frames)
+  syslog: [MoonLan] WARNING port_errors “Port errors”: 10.1.0.21, port Gi0/8 — 12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 2027-01-01 00:00 (threshold 10 per minute and 0.1% of frames)
 ## port_errors raise ru names
 [MoonLan] ВНИМАНИЕ — Ошибки на порту
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
@@ -247,9 +247,9 @@ access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 ## port_discards raise en addresses
 [MoonLan] INFO — Port discards
 10.1.0.21, port Gi0/8
-150 discards per minute (in: 100, out: 50) at 2027-01-01 03:00 (threshold 100 per minute)
+150 discards per minute (in: 100, out: 50) at 2027-01-01 00:00 (threshold 100 per minute)
   mail: [MoonLan] INFO — Port discards: 10.1.0.21, port Gi0/8
-  syslog: [MoonLan] INFO port_discards “Port discards”: 10.1.0.21, port Gi0/8 — 150 discards per minute (in: 100, out: 50) at 2027-01-01 03:00 (threshold 100 per minute)
+  syslog: [MoonLan] INFO port_discards “Port discards”: 10.1.0.21, port Gi0/8 — 150 discards per minute (in: 100, out: 50) at 2027-01-01 00:00 (threshold 100 per minute)
 ## port_discards raise ru names
 [MoonLan] ИНФО — Отбрасывания на порту
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
@@ -319,9 +319,9 @@ utilization 93% of 1000 Mbit/s at 2027-01-01 00:00 (threshold 90%)
 ## port_util raise en addresses
 [MoonLan] WARNING — High port load
 10.1.0.21, port Gi0/25
-utilization 93% of 1000 Mbit/s at 2027-01-01 03:00 (threshold 90%)
+utilization 93% of 1000 Mbit/s at 2027-01-01 00:00 (threshold 90%)
   mail: [MoonLan] WARNING — High port load: 10.1.0.21, port Gi0/25
-  syslog: [MoonLan] WARNING port_util “High port load”: 10.1.0.21, port Gi0/25 — utilization 93% of 1000 Mbit/s at 2027-01-01 03:00 (threshold 90%)
+  syslog: [MoonLan] WARNING port_util “High port load”: 10.1.0.21, port Gi0/25 — utilization 93% of 1000 Mbit/s at 2027-01-01 00:00 (threshold 90%)
 ## port_util raise ru names
 [MoonLan] ВНИМАНИЕ — Высокая загрузка порта
 access-sw-1 (10.1.0.21), порт Gi0/25
@@ -415,9 +415,9 @@ access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 ## port_hosts_down raise en addresses
 [MoonLan] CRITICAL — Mass host outage
 10.1.0.21, port Gi0/8
-6 devices went silent at once at 2027-01-01 03:00; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+6 devices went silent at once at 2027-01-01 00:00; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] CRITICAL — Mass host outage: 10.1.0.21, port Gi0/8
-  syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 6 devices went silent at once at 2027-01-01 03:00; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 6 devices went silent at once at 2027-01-01 00:00; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## port_hosts_down raise ru names
 [MoonLan] КРИТИЧНО — Массовое отключение хостов
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
@@ -703,9 +703,9 @@ core-sw (10.1.0.10) at 2027-01-01 00:00: 5 topology changes in one scan (limit 2
 ## stp_topology_change raise en addresses
 [MoonLan] WARNING — STP topology changes
 10.1.0.10
-core-sw at 2027-01-01 03:00: 5 topology changes in one scan (limit 2)
+core-sw at 2027-01-01 00:00: 5 topology changes in one scan (limit 2)
   mail: [MoonLan] WARNING — STP topology changes: 10.1.0.10
-  syslog: [MoonLan] WARNING stp_topology_change “STP topology changes”: 10.1.0.10 — core-sw at 2027-01-01 03:00: 5 topology changes in one scan (limit 2)
+  syslog: [MoonLan] WARNING stp_topology_change “STP topology changes”: 10.1.0.10 — core-sw at 2027-01-01 00:00: 5 topology changes in one scan (limit 2)
 ## stp_topology_change raise ru names
 [MoonLan] ВНИМАНИЕ — Изменения топологии STP
 core-sw (10.1.0.10)
@@ -823,9 +823,9 @@ the link changed state 4 times in 10 min, last at 00:00:00
 ## port_flapping raise en addresses
 [MoonLan] WARNING — Port flapping
 10.1.0.21, port Gi0/3
-the link changed state 4 times in 10 min, last at 03:00:00
+the link changed state 4 times in 10 min, last at 00:00:00
   mail: [MoonLan] WARNING — Port flapping: 10.1.0.21, port Gi0/3
-  syslog: [MoonLan] WARNING port_flapping “Port flapping”: 10.1.0.21, port Gi0/3 — the link changed state 4 times in 10 min, last at 03:00:00
+  syslog: [MoonLan] WARNING port_flapping “Port flapping”: 10.1.0.21, port Gi0/3 — the link changed state 4 times in 10 min, last at 00:00:00
 ## port_flapping raise ru names
 [MoonLan] ВНИМАНИЕ — Флаппинг порта
 access-sw-1 (10.1.0.21), порт Gi0/3
@@ -871,9 +871,9 @@ access-sw-1 (10.1.0.21), port Gi0/4: Loop Detection reports a loop (raw status 2
 ## loop_detected raise en addresses
 [MoonLan] CRITICAL — Loop detected
 10.1.0.21, port Gi0/4
-access-sw-1, port Gi0/4: Loop Detection reports a loop (raw status 2) since 2027-01-01 03:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+access-sw-1, port Gi0/4: Loop Detection reports a loop (raw status 2) since 2027-01-01 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
   mail: [MoonLan] CRITICAL — Loop detected: 10.1.0.21, port Gi0/4
-  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — access-sw-1, port Gi0/4: Loop Detection reports a loop (raw status 2) since 2027-01-01 03:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — access-sw-1, port Gi0/4: Loop Detection reports a loop (raw status 2) since 2027-01-01 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
 ## loop_detected raise ru names
 [MoonLan] КРИТИЧНО — Петля на порту
 access-sw-1 (10.1.0.21), порт Gi0/4
