@@ -479,7 +479,9 @@ actions, links, your own items, the layout.
 
 **Where the line is.** What the menu makes the server do — ping and
 traceroute — is for the role *user* and above once sign-in is on; a
-viewer sees those items greyed out with the role they need. While
+viewer does not see those items (v0.8.15), or sees them greyed out with
+the role they need when the account card's "Hide menu items my role
+cannot use" is off. While
 sign-in is off (no administrator yet), anybody who opens the page can
 use them. Two rules hold either way, and nothing in the config loosens
 them:

@@ -129,9 +129,15 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   administrator is created on the server, the map works as before,
   open to everyone, and says so in the header. The first administrator
   and getting back in are done with `python -m moonlan.users` on the
-  server, with the service running. What a role may not do is shown
-  greyed out with the role it needs, never hidden. Plain HTTP is said
-  to be plain HTTP: see [Users and sign-in](SIGN-IN.md).
+  server, with the service running. What a role may not do is left
+  out of the menus (v0.8.15) — the node menu, Actions, More on a phone
+  and the header's Arrange; a menu with nothing left says "No actions
+  for the role …". "Hide menu items my role cannot use" in the account
+  card, under "On this device", turns that off for one browser, and
+  the items come back greyed with the role they need, as before. An
+  item that cannot run for another reason stays, greyed with the
+  reason. Plain HTTP is said to be plain HTTP: see
+  [Users and sign-in](SIGN-IN.md).
 - Signing in with a key — a hardware key or a phone's passkey — alone
   or after the password; an administrator's second factor is TOTP or a
   key. A key whose signature counter goes back raises a critical alarm.
@@ -440,7 +446,14 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   of a burst), lag_degraded (a LAG member went down), new_mac. The
   "Alarms" panel lists active and recently cleared alarms; the header
   badge shows the active count. Every raise/clear is also written to
-  the journal.
+  the journal. "Show on map" in an alarm's card (v0.8.15) brings the
+  map to what it is about and selects it, with a short pulse: a device
+  (or the node it is drawn as), a switch, everything drawn on a port
+  and the switch, an aggregate's link and both its ends, a bridge. A
+  device off the map opens its card; an alarm that is no place on the
+  map (stp_fragmented, the certificate, a key) has no button. On a
+  computer the alarms panel stays open and the map is fitted beside
+  it; a phone shows the map's tab first.
 - An alarm's text is true for as long as the alarm stands (v0.8.9;
   switch_stale since v0.8.8). Where a number would grow or a count of
   days shrink, the text says a moment instead: host_down "has not
@@ -471,11 +484,35 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
 - Honest LAG capacity: the edge label counts only active members —
   a degraded 2×1 Gbit/s aggregate shows "LACP 1×1 Gbit/s (1/2 members)",
   and the link card lists each member with its state.
+- An aggregate's members folded under it in the ports panel (v0.8.15):
+  the aggregate's row says how many members are up ("2 of 2 members
+  up"), warns of one that is down, shows a member's loop, and unfolds
+  to the members right under it, indented, in its own order. What was
+  unfolded stays unfolded while the rates redraw; a member found from
+  the search unfolds its aggregate once.
+- The switch's own number of a LAG group (v0.8.15), where its private
+  MIB says it — D-Link DGS-1210 F1 for now: "LAG 1 · Gi0/1+Gi0/2" in
+  the ports panel, the link card, the alarm card and `diag`. Elsewhere
+  an aggregate is named by its members, as before. How the number is
+  read and how to add another model: [NETWORK.md](NETWORK.md#lag-group-numbers).
 - Notifications: email (SMTP), Telegram (Bot API) and Syslog (UDP) with
   per-alarm-type routing (`alarm_notify`) and an anti-spam cooldown.
   `python -m moonlan.notify --test` checks every enabled channel. One
   message per address: nobody sees who else gets it, and one refused
   address does not stop the rest.
+- Notifications people can read (v0.8.15), in English or Russian
+  (`notifications.language` in Settings; a personal subscription can
+  choose its own). Telegram and a mail say it in three lines: the head
+  word and the title of the alarm type, what it is about by the names
+  people know it by — a note's name, else the switch's sysName or the
+  device's DNS name, the port with the name of what is drawn on it or
+  its description, the aggregate with its number — and the text, with
+  how long the alarm lasted when it clears ("cleared after 1 min 12
+  s"). A mail's subject is the first line with the short names; syslog
+  keeps one line, with the alarm type's code for filters. Telegram
+  stays within its 4096 characters by cutting names. The alarms table,
+  the journal and the log keep the English words with addresses, as
+  before.
 - Settings in the page (v0.8.4): the Actions menu → Settings. The map
   and the inventory (grouping thresholds, how long devices stay,
   retention), the polling intervals, every alarm threshold, damping,
@@ -529,7 +566,9 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   page; what a switch, a ping or the system said stays as it was said.
   A change of language redraws every open panel and dialog. The page
   itself never scrolls on a phone — a long card, a menu or the list
-  scrolls inside itself.
+  scrolls inside itself. Signed in on a computer, RU / EN is in the
+  account card, under "On this device", not in the header (v0.8.15);
+  without sign-in it stays in the header, and a phone keeps it in More.
 - A phone (720 px and narrower, v0.8.6): the header is one row, the
   name and a status button — the time of the scan, with a mark and how
   many switches ran out of time when some did; a tap shows the whole

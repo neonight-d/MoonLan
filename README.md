@@ -312,6 +312,7 @@ See **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 | v0.8.12 ✓ | Inside: server.py taken apart, stage 1 — startup and housekeeping, no visible changes |
 | v0.8.13 ✓ | Inside: server.py taken apart, stages 2 and 3 — the runtime and the routes, no visible changes |
 | v0.8.14 ✓ | Inside: server.py taken apart, stages 4 and 5 — the poller, the service's life and the map in steps, no visible changes |
+| v0.8.15 ✓ | LAG members folded and numbered, menus by role, alarms on the map, notifications in Russian |
 | v0.9 | Windows computer inventory (WMI/WinRM) |
 
 Every version so far: [CHANGELOG.md](CHANGELOG.md).

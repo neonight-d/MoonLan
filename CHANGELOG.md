@@ -6,6 +6,58 @@ for before the next one started.
 
 Русская версия — [CHANGELOG_RU.md](CHANGELOG_RU.md).
 
+## v0.8.15 — 2026-11-30
+
+LAG members folded and numbered, menus by role, alarms on the map,
+notifications in Russian.
+
+**An aggregate in the ports panel** is one row with its members folded
+under it: "2 of 2 members up", a warning when one is down, a member's
+loop on the folded row. Unfolded, the members stand right under it,
+indented, and stay unfolded while the rates redraw. A member found
+from the search unfolds its aggregate once.
+
+**The switch's own number of a LAG group**, where its private MIB has
+it — D-Link DGS-1210 F1 for now: "LAG 1 · Gi0/1+Gi0/2" in the ports
+panel, the link card, the alarm card and `diag`. The number is given
+only when the group's ports are exactly the aggregate's; the port's
+name does not change. In the API: `lag_id` on the ports and the alarms
+of an aggregate, `a_id` / `b_id` in a link's `lag`. docs/NETWORK.md says
+how to add another model.
+
+**Menus without what the role cannot use.** The node menu, Actions,
+More on a phone and the header's Arrange leave out what the role may
+not do. "Hide menu items my role cannot use" in the account card,
+under "On this device", brings them back greyed, as before, for one
+browser. An item that cannot run for another reason stays, greyed with
+the reason.
+
+**The language in the account card.** Signed in on a computer, RU / EN
+is under "On this device" in the account card, not in the header.
+Without sign-in, and on a phone, it stays where it was.
+
+**"Show on map"** in an alarm's card brings the map to what the alarm
+is about and selects it with a short pulse: a device, a switch,
+everything drawn on a port, an aggregate's link and both ends, a
+bridge. The alarms panel stays open on a computer; a phone shows the
+map first.
+
+**Notifications in Russian, with names.** Telegram and a mail now say
+it in three lines: the head word and the title of the alarm type, what
+it is about — by a note's name, a switch's sysName, a device's DNS
+name, a port with the name of what is drawn on it — and the text; a
+clear says how long the alarm lasted. Syslog keeps one line, with the
+alarm type's code. `notifications.language` (Settings → Channels, a
+setting of a new kind, a choice) is the language of the shared
+recipients and syslog; a personal subscription keeps the language of
+the page it was confirmed from and can change it in My notifications.
+The alarms table, the journal and the log keep their English words.
+The database gains `subscriptions.lang`, added at the first start.
+
+Internal: the alarm texts are catalogue keys with their parameters
+(`moonlan/alarm_texts.py`); `moonlan/alarm_names.py` names what an
+alarm is about. Comments name example switches neutrally.
+
 ## v0.8.14 — 2026-11-27
 
 Internal: server.py, stages 4 and 5 — no visible changes. This version

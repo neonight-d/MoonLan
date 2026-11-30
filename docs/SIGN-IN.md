@@ -46,10 +46,13 @@ disabled or demoted.
 Links open on the viewer's own computer and the server does nothing,
 so everyone has them. Even a ping is the server acting on somebody's
 request, so a viewer has none of it. Reset layout wipes the shared
-picture for everybody at once. What a role may not do is greyed out
-with the role it needs — a viewer who does not see a button would
-conclude the function does not exist; a click, `P` or a drag of a
-pinned node says why. A ping result is seen by whoever started it and
+picture for everybody at once. What a role may not do is left out of
+the menus (v0.8.15): a viewer who opened Actions found nearly
+everything grey. "Hide menu items my role cannot use" in the account
+card, under "On this device", is on until a browser turns it off; off,
+the items are greyed out with the role they need, as before v0.8.15.
+Buttons in the cards stay, greyed with the role; a click, `P` or a
+drag of a pinned node says why. A ping result is seen by whoever started it and
 by administrators.
 
 The rights live in one table, `moonlan/access.py`, route by route; a

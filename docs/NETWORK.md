@@ -375,9 +375,10 @@ the STP table, the export. It used to be `bridge-port 1` and
 (v0.5.1), where the membership does not, which is why the alarm label
 `lag[…]` was built from the members all along.
 
-**In the ports panel** the aggregate has a row of its own beside its
-first member, marked as an aggregate with the members on its second
-line. Its counters are never polled (v0.6.6), so the row is made of the
+**In the ports panel** the aggregate has a row of its own, and its
+members are folded under it (v0.8.15): the row says how many of them
+are up and warns of one that is down, and unfolds to the members right
+under it. Its counters are never polled (v0.6.6), so the row is made of the
 members': up when one of them is, the speed of those that are up,
 traffic, errors and discards summed — one member without a reading and
 the sum is unknown — and as old as the oldest member's reading. It used
@@ -409,6 +410,48 @@ listed off the map until it is seen again. The `trunk:`, `offline:` and
 aggregate is known; the others are left — a note goes to "Notes without
 a node", a position ages out. One INFO line per switch says how many
 were renamed and how many reset.
+
+## LAG group numbers
+
+The name `LAG Gi0/1+Gi0/2` says which ports carry the aggregate, but
+not which group of the switch's own configuration it is — the number
+the switch's web page and console call it by. The bridge does not have
+it. Some models keep it in their private MIB, and there MoonLan reads it
+(v0.8.15) and shows it beside the name: `LAG 1 · Gi0/1+Gi0/2` in the
+ports panel, the link card, the alarm card and `diag`. The port's name
+does not change: it is the key of the devices, notes, positions and
+alarms on that port.
+
+**D-Link DGS-1210 F1.** IEEE8023-LAG-MIB is empty on it and no ifTable
+row is an aggregate. The table of its eight groups is in the private
+branch, indexed by the group number:
+
+```text
+1.3.6.1.4.1.171.11.153.1000.8.1.3.1.2.<group> = the member ports
+```
+
+The members are a bit mask, as Q-BRIDGE-MIB's PortList: the high bit
+of the first byte is port 1, the next bit port 2, and so on. An empty
+group is all zeros. The column is walked only on a switch whose
+sysObjectID begins with `1.3.6.1.4.1.171.10.153.`; nothing more is
+asked of any other.
+
+**Only an exact match.** A group's number goes to an inferred aggregate
+only when its member ports are exactly the aggregate's: the number is a
+label and never argues with what is drawn. A group with members and no
+such aggregate gets one INFO line for the life of the process — the
+switch, the group, its ports and the aggregates the bridge shows — and
+stays without a number.
+
+**Adding another model.** Walk the switch's private branch while its
+groups are set up — `python -m moonlan.diag --walk <switch>
+1.3.6.1.4.1.<vendor>` — and look for a table indexed by small numbers
+whose values are byte strings with the bits of the member ports set.
+Change a group's members on the switch and walk again: the column that
+changes with it is the one. Then add a row to `BUILTIN_PROFILES` in
+`moonlan/lag_ids.py` — the name, the start of the model's sysObjectID,
+the column — and a test with the walk transcribed as a fixture, as
+`tests/fixtures/lag-ids-dgs1210-f1.txt` is.
 
 ## MAC copies and errors on a port
 

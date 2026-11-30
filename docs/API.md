@@ -228,6 +228,10 @@ the page's i18n keys.
 }
 ~~~
 
+A `choice` (v0.8.15) is one of a few values, listed in `options`:
+`notifications.language` is `{"kind": "choice", "options": ["en", "ru"],
+"default": "en", …}`, drawn by the page as a row of buttons.
+
 `alarm_notify` is a table, alarm type → channels. The shared
 recipients' addresses are in the answer to an administrator (and to
 everybody while sign-in is off); to anybody else `value` is `null`,
@@ -261,7 +265,8 @@ an error per key, as a code with its parameters, worded by the page:
 }}
 ~~~
 
-Other codes: `chat_id`, `too_many` (`max`), `alarm_type`.
+Other codes: `chat_id`, `too_many` (`max`), `alarm_type`, `choice`
+(`options` — a value not among a choice's, v0.8.15).
 
 ### DELETE /api/settings/{key}
 
@@ -272,7 +277,8 @@ Back to the default; the answer as for `PUT`. `404
 
 A test message to the shared recipients of `email`, `telegram` or
 `syslog`: `{"sent": 2, "failed": 0}` (`"demo": true` in demo mode, where
-nothing leaves the machine). `409 {"error": "channel_off", "why": …}`,
+nothing leaves the machine), in the shared channels' language
+(`notifications.language`, v0.8.15). `409 {"error": "channel_off", "why": …}`,
 `409 {"error": "no_recipients"}`, `404 {"error": "unknown_channel"}`.
 
 ## Signing in
@@ -456,9 +462,10 @@ it is confirmed. `{channel}` is `email` or `telegram`.
   "subscriptions": {
     "email": {"address": "anna@example.org", "confirmed_at": 1792750000.0,
               "enabled": true, "alarm_types": null,
-              "effective": ["host_down", "switch_down", "..."]},
+              "effective": ["host_down", "switch_down", "..."], "lang": "ru"},
     "telegram": null
   },
+  "shared_lang": "en",
   "pending": {
     "email": null,
     "telegram": {"state": "waiting", "expires_at": 1792750600.0, "conflict": null}
@@ -468,7 +475,9 @@ it is confirmed. `{channel}` is `email` or `telegram`.
 
 `table` is what the shared table sends to each channel now: what
 `alarm_types: null` means. `effective` is the subscription's set either
-way. A Telegram subscription has no `address` here: a chat id says
+way. `lang` (v0.8.15) is the language of the subscription's
+notifications — the page's when it was confirmed — or `null`: as the
+shared channels, `shared_lang`. A Telegram subscription has no `address` here: a chat id says
 nothing to a person. `pending.email` — a code sent and not confirmed:
 `address`, `expires_at`, `left` (tries), `expired`. `pending.telegram`
 is the link's state (below).
@@ -515,8 +524,10 @@ which the log has too.
 
 `{"enabled": false}` and/or `{"alarm_types": ["host_down", …]}` —
 or `{"alarm_types": null}`: as the shared table, following it when an
-administrator changes it. An explicit list does not follow. → the
-state. **404** `no_subscription`, **400** `bad_alarm_types`.
+administrator changes it. An explicit list does not follow. And/or
+`{"lang": "ru"}` (v0.8.15): `"en"`, `"ru"`, or `null` — as the shared
+channels. → the state. **404** `no_subscription`, **400**
+`bad_alarm_types`, `bad_lang`.
 
 ### POST /api/me/notifications/{channel}/test
 
@@ -531,6 +542,8 @@ Delivery: an alarm goes, on each channel set up on the server, to the
 shared recipients (Settings) when the table sends it there, and to the
 confirmed, enabled subscriptions of enabled accounts whose set has its
 type — one message per address, an address in both getting one.
+Each in its language (v0.8.15): a subscription's own, else the shared
+channels'; one event is written once per language, two at most.
 Repeats and flapping are damped once, for everybody. A failure to one
 address does not stop the rest, and is logged with the channel and the
 account id, never the address.
@@ -643,7 +656,9 @@ gone.
 A link joins two switches (`a`, `b`) at `a_port` and `b_port`. Two
 cables between the same two switches without a LAG are two links: the
 one carrying traffic, and beside it the other with `parallel: true` and
-its own ports and STP state (`stp_blocking`).
+its own ports and STP state (`stp_blocking`). A LAG link's `lag` has
+`a_id` and `b_id` (v0.8.15) where the switch at that end gives its own
+number of the group ([LAG group numbers](NETWORK.md#lag-group-numbers)).
 
 A switch's `port_prefix` is what all its physical ports have before
 their number ("GigabitEthernet1/0/" for "GigabitEthernet1/0/3"), or
@@ -677,7 +692,9 @@ counters are never polled, so its row is made of the members': up when
 one of them is, `speed_mbps` the sum of those that are up, `in_mbps`,
 `out_mbps`, `errors_per_min` and `discards_per_min` summed (null when
 any member has no reading), and the age of the oldest member's reading.
-The members' `lag` is the aggregate's name. Every other port has
+The members' `lag` is the aggregate's name. Where the switch gives
+its own number of the group (v0.8.15), the aggregate and its members
+carry it as `lag_id`. Every other port has
 `aggregate: false` and `members: []`; an IEEE8023-LAG-MIB aggregate
 (positive `if_index`, counters of its own) is one of them. See
 [Aggregates without LAG-MIB](NETWORK.md#aggregates-without-lag-mib).
@@ -717,6 +734,9 @@ the service knows the copies behind it — not right after a restart,
 until a scan finds them again: `samples`, as `suspect_samples` above;
 `errors_in`, the port's inbound errors over `minutes` (one scan
 interval), or null when the counters do not know them.
+
+An alarm on an aggregate (`lag[…]` in its subject) carries `lag_id`
+(v0.8.15) when the switch gives its own number of the group.
 
 ### POST /api/alarms/{id}/clear
 

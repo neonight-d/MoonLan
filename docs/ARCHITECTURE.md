@@ -111,8 +111,8 @@ The layers. A module imports only from its own layer or below; inside a layer th
 | 4 | `lifecycle`, `routes.*` — they do not import each other, and of routes only `routes.polling` imports the poller |
 | 3 | `poller` |
 | 2 | `mapping.*` |
-| 1 | `derived`, `startup`, `housekeeping` |
-| 0 | `runtime`, `journal`, `about` and every other module of MoonLan (`config`, `db`, `topology`, `alarms`, …) |
+| 1 | `derived`, `startup`, `housekeeping`, `alarm_names` (v0.8.15: what a notification calls a switch, a port, a device — it reads `rt`; `notify` gets it from `server` as a callable) |
+| 0 | `runtime`, `journal`, `about` and every other module of MoonLan (`config`, `db`, `topology`, `alarms`, `alarm_texts`, `notify`, …) |
 
 The steps of the map (mapping/build.py), in the order `poller._build_map` calls them. What one step hands another is a field of `MapPass`: the four inputs (`collected`, `arp`, `observe`, `identities`) and what the steps find. Each step is a run of the old body word for word, its comments with it; the one change is `x` → `p.x` for a variable that goes from one step to another.
 
