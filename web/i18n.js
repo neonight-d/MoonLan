@@ -408,6 +408,8 @@ const I18N = {
     // menus by role (v0.8.15), a setting of this browser
     onThisDevice: "On this device",
     langLabel: "Language",
+    alarmShowOnMap: "Show on map",
+    alarmNotOnMap: "The device is not on the map now",
     hideUnavailable: "Hide menu items my role cannot use",
     hideUnavailableHint:
       "Items that need another role are not shown. Turn this off to see "
@@ -1716,6 +1718,8 @@ const I18N = {
     portFoldHide: "Скрыть участников",
     onThisDevice: "На этом устройстве",
     langLabel: "Язык",
+    alarmShowOnMap: "На карте",
+    alarmNotOnMap: "Устройства сейчас нет на карте",
     hideUnavailable: "Скрыть недоступные элементы меню",
     hideUnavailableHint:
       "Пункты, для которых нужна другая роль, не показываются. "

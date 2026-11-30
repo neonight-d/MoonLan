@@ -5542,6 +5542,7 @@ function renderGraph() {
       if (selectedNodeId) drawLabelBackdrop(ctx, selectedNodeId, true);
     });
     network.on("afterDrawing", drawPortTags);
+    network.on("afterDrawing", drawPulse);
     // the tags follow the selection
     network.on("select", () => network.redraw());
     network.on("deselect", () => network.redraw());
@@ -9236,6 +9237,142 @@ function showLinkDetails(edgeId) {
 
 /* ---------- alarms ---------- */
 
+/* What an alarm is about, on the map as it is now (v0.8.15): the nodes
+   and lines to point at, {nodes, edges}; for a device off the map, no
+   nodes and the card to open (`card`); null when the map has nothing
+   of it — or the alarm is about no place on it at all. */
+const ALARM_ON_SWITCH = new Set([
+  "switch_down", "switch_stale", "stp_root_changed", "stp_topology_change",
+  "loop_detection_disabled",
+]);
+const ALARM_ON_PORT = new Set([
+  "port_hosts_down", "port_errors", "port_discards", "port_util",
+  "port_flapping", "port_frame_corruption", "loop_detected", "lag_degraded",
+]);
+const ALARM_NOWHERE = new Set(["stp_fragmented", "tls_cert_expiring", "passkey_clone_suspected"]);
+
+function alarmTargets(alarm) {
+  if (!topology || ALARM_NOWHERE.has(alarm.type)) return null;
+  const switches = new Set((topology.switches || []).map((sw) => sw.ip));
+  const found = (nodes, edges = []) =>
+    nodes.length ? { nodes: [...new Set(nodes)], edges: [...new Set(edges)] } : null;
+  if (alarm.type === "host_down" || alarm.type === "new_mac") {
+    const mac = alarm.subject;
+    const host = (topology.hosts || []).find((h) => h.mac === mac);
+    if (host) return found([host.merged_into || "host:" + mac]);
+    // off the map: its card, where it is listed now
+    if ((topology.unlocated || []).some((h) => h.mac === mac)) {
+      return { nodes: [], edges: [], card: "unloc:" + mac };
+    }
+    return null;
+  }
+  if (alarm.type === "unmanaged_bridge_detected") {
+    const bridge = (topology.bridges || []).find((b) => b.chassis_id === alarm.subject);
+    return bridge ? found([bridge.id]) : null;
+  }
+  // a switch's alarm is about the switch its subject is: switch_stale
+  // comes without switch_ip
+  const ip = alarm.switch_ip || (ALARM_ON_SWITCH.has(alarm.type) ? alarm.subject : "");
+  if (!ip || !switches.has(ip)) return null;
+  if (ALARM_ON_SWITCH.has(alarm.type) || !alarm.port) return found(["sw:" + ip]);
+  if (!ALARM_ON_PORT.has(alarm.type)) return found(["sw:" + ip]);
+  const port = alarm.port;
+  const onPort = (item) => item.switch === ip && item.port === port;
+  const links = (topology.links || []).filter(
+    (l) => (l.a === ip && l.a_port === port) || (l.b === ip && l.b_port === port)
+  );
+  // an aggregate: the link it is, and both its ends
+  if (port.startsWith("LAG ") && links.length) {
+    return found(links.flatMap((l) => ["sw:" + l.a, "sw:" + l.b]), links.map(linkId));
+  }
+  const nodes = ["sw:" + ip];
+  for (const host of topology.hosts || []) {
+    if (onPort(host)) nodes.push(host.merged_into || "host:" + host.mac);
+  }
+  for (const key of ["pseudo_switches", "offline_groups", "trunk_groups", "bridges", "external_networks"]) {
+    for (const item of topology[key] || []) if (onPort(item)) nodes.push(item.id);
+  }
+  for (const link of links) nodes.push("sw:" + (link.a === ip ? link.b : link.a));
+  return found(nodes, links.map(linkId));
+}
+
+/* "Show on map": the map brought to what the alarm is about, which is
+   selected and pulses three times. The card does not open — it would
+   take the place of the list of alarms — and on a computer the panel
+   stays, the targets fitted into the part of the map it leaves. */
+async function showAlarmOnMap(alarm) {
+  const target = alarmTargets(alarm);
+  if (!target || !network) return;
+  if (!target.nodes.length) {
+    showToast(t("alarmNotOnMap"));
+    showDetails(target.card);
+    return;
+  }
+  if (isPhone()) await phoneGoTab("map");
+  network.setSelection({ nodes: target.nodes, edges: target.edges }, { unselectAll: true });
+  const before = { position: network.getViewPosition(), scale: network.getScale() };
+  if (target.nodes.length === 1) {
+    network.moveTo({ position: network.getPositions(target.nodes)[target.nodes[0]], scale: 1.2 });
+  } else {
+    network.fit({ nodes: target.nodes });
+  }
+  let scale = network.getScale();
+  const position = network.getViewPosition();
+  const panel = isPhone() || els.alarms.classList.contains("hidden")
+    ? 0 : els.alarms.getBoundingClientRect().width;
+  const width = network.canvas.frame.canvas.clientWidth || 0;
+  if (panel && width > panel) {
+    // what was fitted into the whole width now fits into what is left,
+    // and the middle of it moves to the middle of what is left
+    if (target.nodes.length > 1) scale *= (width - panel) / width;
+    position.x += panel / 2 / scale;
+  }
+  network.moveTo({ position: before.position, scale: before.scale });
+  network.moveTo({ position, scale, animation: { duration: 500, easingFunction: "easeInOutQuad" } });
+  pulseTargets(target.nodes);
+}
+
+/* Three rings out of each target, about three seconds, drawn after
+   the map is drawn and gone by themselves */
+let pulse = null;
+
+function pulseTargets(ids) {
+  pulse = { ids, start: performance.now() };
+  const tick = () => {
+    if (!pulse || !network) return;
+    network.redraw();
+    if (performance.now() - pulse.start < PULSE_MS) requestAnimationFrame(tick);
+    else {
+      pulse = null;
+      network.redraw();
+    }
+  };
+  requestAnimationFrame(tick);
+}
+
+const PULSE_MS = 3000;
+
+function drawPulse(ctx) {
+  if (!pulse) return;
+  const elapsed = (performance.now() - pulse.start) / 1000;
+  const positions = network.getPositions(pulse.ids);
+  ctx.save();
+  ctx.lineWidth = 3 / Math.max(network.getScale(), 0.3);
+  for (const id of pulse.ids) {
+    const at = positions[id];
+    if (!at) continue;
+    for (let wave = 0; wave < 3; wave++) {
+      const phase = elapsed - wave;
+      if (phase < 0 || phase > 1) continue;
+      ctx.strokeStyle = "rgba(240, 180, 90, " + (1 - phase).toFixed(2) + ")";
+      ctx.beginPath();
+      ctx.arc(at.x, at.y, 16 + phase * 46, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function fmtDuration(seconds) {
   seconds = Math.max(0, Math.floor(seconds));
   if (seconds < 60) return seconds + t("durS");
@@ -9367,6 +9504,14 @@ function renderAlarms() {
         link.textContent = t("openPortsLink");
         link.addEventListener("click", () => openPorts(a.switch_ip, a.port));
         li.append(link);
+      }
+      // where on the map it is (v0.8.15), when the map has it
+      if (alarmTargets(a)) {
+        const where = document.createElement("button");
+        where.className = "alarm-link alarm-map";
+        where.textContent = t("alarmShowOnMap");
+        where.addEventListener("click", () => showAlarmOnMap(a));
+        li.append(where);
       }
       const sub = document.createElement("div");
       sub.className = "alarm-sub";
