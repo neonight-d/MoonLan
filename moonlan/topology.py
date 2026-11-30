@@ -409,6 +409,13 @@ def _make_link(
             link["lag"] = {"trunk": True}
         else:
             link["lag"]["trunk"] = True
+    # the number each end's switch gives the aggregate, where it says
+    # (v0.8.15); no key at all where it does not
+    for side, sw, port in (("a", a, pa), ("b", b, pb)):
+        if port is not None and port < 0 and link["lag"] is not None:
+            number = sw.lag_ids.get(-port)
+            if number is not None:
+                link["lag"][f"{side}_id"] = number
     return link
 
 

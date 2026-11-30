@@ -60,6 +60,7 @@ from pathlib import Path
 from . import (
     counters, https, loopdetect, oui, passkeys, pinger, probes, settings, stp,
 )
+from . import lag_ids as lag_ids_mod
 from .anonymize import Anonymizer, AnonymizingWriter
 from .config import (
     SECRET_KEYS,
@@ -187,21 +188,46 @@ def _section(title: str) -> None:
 
 def _lag_group_line(
     bridge_port: int, members: list[int], speeds: dict[int, int],
-    name: str = "",
+    name: str = "", number: int | None = None,
 ) -> str:
     """'LAG on bridge-port 1: members 1, 2 (2×1000 Mbit/s)', with the
-    port's name when the poll gave it one: '… — LAG 1/1+1/2'."""
+    port's name when the poll gave it one: '… — LAG 1/1+1/2', and the
+    switch's own number of the group where it says (v0.8.15):
+    '… — LAG 1 · 1/1+1/2', or '… — LAG 1 on the switch' unnamed."""
     member_speeds = [speeds.get(m, 0) for m in members]
     if member_speeds and len(set(member_speeds)) == 1 and member_speeds[0]:
         speed = f"{len(members)}×{member_speeds[0]} Mbit/s"
     else:
         speed = f"total {sum(member_speeds)} Mbit/s"
     member_list = ", ".join(str(m) for m in members)
-    named = f" — {name}" if name else ""
+    if name:
+        named = f" — {lag_ids_mod.label(name, number)}"
+    else:
+        named = f" — LAG {number} on the switch" if number is not None else ""
     return (
         f"LAG on bridge-port {bridge_port}: members {member_list} "
         f"({speed}){named}"
     )
+
+
+async def _lag_numbers(
+    collector: SnmpCollector, ip: str, sys_object_id: str,
+    groups: dict[int, list[int]],
+) -> dict[int, int]:
+    """The switch's own numbers of the inferred aggregates (bridge-port
+    -> number), for a model with a profile in lag_ids.py — the same
+    walk and the same exact match as the scan; {} for any other, and
+    nothing is asked of it"""
+    profile = lag_ids_mod.profile_for(sys_object_id)
+    if profile is None or not groups:
+        return {}
+    table = await lag_ids_mod.read_groups(collector, ip, profile)
+    numbers, unmatched = lag_ids_mod.match(table, groups)
+    for number, ports in sorted(unmatched.items()):
+        print(f"  ({profile.name}: LAG group {number} is ports "
+              f"{', '.join(map(str, sorted(ports)))} — no inferred "
+              f"aggregate has these members, so it gets no number)")
+    return numbers
 
 
 async def _own_macs_light(
@@ -354,8 +380,13 @@ async def run_diag(
     print("inferred LAG groups (from missing bridge-ports):")
     if not groups:
         print("  none")
+    numbers = await _lag_numbers(
+        collector, ip, str(sys_object_id or ""), groups
+    )
     for bridge_port, members in sorted(groups.items()):
-        print(f"  {_lag_group_line(bridge_port, members, if_speeds)}")
+        print("  " + _lag_group_line(
+            bridge_port, members, if_speeds, number=numbers.get(bridge_port)
+        ))
 
     # 7. Other switches from config.switches
     _section("7. Other switches from config.yaml in this device's FDB")
@@ -502,7 +533,8 @@ async def run_topology_view(community: str, timeout: int, cfg) -> None:
             any_groups = True
             trunk = sw.ports.get(-bridge_port)
             line = _lag_group_line(
-                bridge_port, members, speeds, trunk.name if trunk else ""
+                bridge_port, members, speeds, trunk.name if trunk else "",
+                sw.lag_ids.get(bridge_port),
             )
             print(f"  {label(sw.ip)}: {line}")
     if not any_groups:
@@ -1886,6 +1918,11 @@ async def run_fdb_dump(
     groups = _reject_unknown_bridge_ports(
         rows, port_to_ifindex, await _physical_ports(collector, host)
     )
+    sys_object_id = await collector._get(host, OID_SYS_OBJECT_ID)
+    numbers = await _lag_numbers(
+        collector, host, str(sys_object_id or ""),
+        {bp: sorted(m) for bp, m in groups.items()},
+    )
 
     accepted = rejected = local_admin = 0
     bad_suffix = unknown = 0
@@ -1898,6 +1935,11 @@ async def run_fdb_dump(
                 names.get(m, str(m)) for m in sorted(groups[row["bridge_port"]])
             )
             name = f"LAG {members}"
+        # what is shown: the switch's own number with the name (v0.8.15);
+        # the filter still takes the name, as it did
+        shown_name = lag_ids_mod.label(
+            name, numbers.get(row["bridge_port"])
+        ) if row["bridge_port"] in groups else name
         if row["reason"]:
             rejected += 1
             if row.get("unknown_bridge_port"):
@@ -1921,7 +1963,7 @@ async def run_fdb_dump(
         where = (
             f"bridge-port {row['bridge_port']}"
             + (f" -> ifIndex {if_index}" if if_index is not None else "")
-            + (f" ({name})" if name else "")
+            + (f" ({shown_name})" if shown_name else "")
         )
         verdict = f"REJECTED: {row['reason']}" if row["reason"] else "ok"
         if not row["reason"] and is_random_mac(row["mac"]):

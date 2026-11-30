@@ -157,3 +157,16 @@ def configured_switches() -> list[str]:
     demo's own network. Each of them is on the map whatever it answers
     (v0.8.7) — from this scan, from a reading, or as an empty node."""
     return list(demo.SWITCH_IPS) if rt.config.demo else list(rt.config.switches)
+
+
+def lag_number(ip: str, port: str) -> int | None:
+    """The switch's own number of the aggregate named `port` on the
+    switch at `ip` ("LAG Gi0/1+Gi0/2"), where its private MIB says it
+    (v0.8.15); None otherwise"""
+    sw = rt.switch_data.get(ip)
+    if sw is None or not sw.lag_ids:
+        return None
+    for if_index, info in sw.ports.items():
+        if if_index < 0 and info.name == port:
+            return sw.lag_ids.get(-if_index)
+    return None

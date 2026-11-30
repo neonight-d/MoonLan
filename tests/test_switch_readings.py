@@ -84,7 +84,8 @@ class RoundTripTest(unittest.TestCase):
             "over_budget", "over_budget_scans",  # this scan's facts
             "state", "answered", "down_since",   # …and so are these
         }
-        saved = set(SwitchData(ip="10.0.0.1").to_dict()) - {"format"}
+        # lag_ids is saved only when the switch gave numbers (v0.8.15)
+        saved = set(SwitchData(ip="10.0.0.1", lag_ids={1: 1}).to_dict()) - {"format"}
         fields = {f.name for f in dataclasses.fields(SwitchData)}
         self.assertEqual(fields - left_out, saved)
         for cls, raw in ((PortInfo, PortInfo(if_index=1)),

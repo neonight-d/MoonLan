@@ -23,6 +23,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 
+from . import lag_ids as lag_ids_mod
 from . import lldp as lldp_mod
 from . import pinger
 from .routers import RouterIdentity, identity_from_tables
@@ -385,6 +386,10 @@ class SwitchData:
     # LAG trunks inferred from bridge-ports missing from
     # dot1dBasePortIfIndex: synthetic bridge-port -> member ifIndexes
     lag_groups: dict[int, list[int]] = field(default_factory=dict)
+    # The number the switch gives each of those groups, where its
+    # private MIB says (lag_ids.py, v0.8.15): synthetic bridge-port ->
+    # group number. Only a label: the port keeps its name.
+    lag_ids: dict[int, int] = field(default_factory=dict)
     port_pvid: dict[int, int] = field(default_factory=dict)    # ifIndex -> PVID (untagged VLAN)
     vlan_names: dict[int, str] = field(default_factory=dict)   # VLAN ID -> name
     # LLDP neighbours, the local ports whose data is unusable because
@@ -452,7 +457,7 @@ class SwitchData:
         current scan (state, answered, over_budget and its streak):
         those are facts about now, and a reading is a fact about then.
         """
-        return {
+        reading = {
             "format": READING_FORMAT,
             "ip": self.ip,
             "sys_name": self.sys_name,
@@ -477,6 +482,11 @@ class SwitchData:
             "polled_at": self.polled_at,
             "poll_seconds": self.poll_seconds,
         }
+        # only when there are numbers: a reading without them is the
+        # same as before v0.8.15, byte for byte
+        if self.lag_ids:
+            reading["lag_ids"] = {str(k): v for k, v in self.lag_ids.items()}
+        return reading
 
     @classmethod
     def from_dict(cls, raw: dict) -> "SwitchData":
@@ -500,6 +510,7 @@ class SwitchData:
             lag_groups=_int_keys(
                 raw.get("lag_groups"), lambda v: [int(i) for i in v]
             ),
+            lag_ids=_int_keys(raw.get("lag_ids"), int),
             port_pvid=_int_keys(raw.get("port_pvid"), int),
             vlan_names=_int_keys(raw.get("vlan_names"), str),
             lldp_neighbors=[
@@ -816,6 +827,7 @@ class SnmpCollector:
     _walk_fault_warned: set | None = None
     _walk_order_noted: set | None = None
     _walk_now: dict | None = None
+    _lag_id_noted: set | None = None
     _walks_done: dict | None = None
     _polling: set | None = None
 
@@ -1366,6 +1378,34 @@ class SnmpCollector:
         """The error the most recent walk of this OID ended with, if any."""
         return self.last_walk_status(host, oid).error
 
+    async def _number_lag_groups(self, host: str, data: SwitchData) -> None:
+        """The switch's own number of each inferred aggregate (v0.8.15),
+        for a model with a profile in lag_ids.py; nothing is asked of any
+        other. A group the bridge does not see with the same members
+        gets no number, and one INFO line per switch and group for the
+        life of the process says what each of them saw."""
+        profile = lag_ids_mod.profile_for(data.sys_object_id)
+        if profile is None:
+            return
+        groups = await lag_ids_mod.read_groups(self, host, profile)
+        data.lag_ids, unmatched = lag_ids_mod.match(groups, data.lag_groups)
+        if self._lag_id_noted is None:
+            self._lag_id_noted = set()
+        for number, ports in unmatched.items():
+            if (host, number) in self._lag_id_noted:
+                continue
+            self._lag_id_noted.add((host, number))
+            seen = "; ".join(
+                f"bridge-port {bp}: {', '.join(map(str, members))}"
+                for bp, members in sorted(data.lag_groups.items())
+            ) or "no aggregate"
+            log.info(
+                "%s: LAG group %d (%s) is ports %s, which no aggregate the "
+                "bridge shows has as its members (%s) — it is left without "
+                "a number", host, number, profile.name,
+                ", ".join(map(str, sorted(ports))), seen,
+            )
+
     async def collect(self, host: str) -> SwitchData:
         """Full poll of a single switch, its walks timed (v0.8.8)."""
         self._poll_begins(host)
@@ -1551,6 +1591,7 @@ class SnmpCollector:
             "unknown bridge-port: %d)",
             host, rejected, bad_suffix, bad_mac, unknown,
         )
+        await self._number_lag_groups(host, data)
         if data.lag_groups:
             log.debug(
                 "%s: inferred LAG groups: %s",

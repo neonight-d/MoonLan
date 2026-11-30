@@ -69,9 +69,16 @@ async def api_switch_ports(ip: str) -> dict:
         if _effective_monitored(db_hosts.get(h["mac"], {})):
             monitored_counts[h["port"]] += 1
     member_of: dict[int, str] = {}
+    # the switch's own number of an aggregate, where it says (v0.8.15)
+    lag_id_of: dict[int, int] = {}
     for aggregate, members in _lag_groups(sw).items():
+        number = sw.lag_ids.get(-aggregate) if aggregate < 0 else None
+        if number is not None:
+            lag_id_of[aggregate] = number
         for m in members:
             member_of[m] = port_name(sw, aggregate)
+            if number is not None:
+                lag_id_of[m] = number
     flapping = {
         port: info for (sw_ip, port), info in rt.flap_by_port.items()
         if sw_ip == ip
@@ -150,6 +157,8 @@ async def api_switch_ports(ip: str) -> dict:
         })
         if aggregate is not None:
             ports[-1].update(aggregate)
+        if p.if_index in lag_id_of:
+            ports[-1]["lag_id"] = lag_id_of[p.if_index]
     # active ports first, then by port number
     ports.sort(key=lambda p: (not p["oper_up"], abs(p["if_index"])))
     return {

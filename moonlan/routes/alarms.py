@@ -16,7 +16,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 from .. import signin
-from ..derived import _copies_window, _subject_inbound_errors
+from ..derived import _copies_window, _subject_inbound_errors, lag_number
 from ..journal import EVENT_GROUP, JOURNAL_GROUPS, JOURNAL_OTHER
 from ..runtime import rt
 from .common import _copy_samples
@@ -65,6 +65,9 @@ def _alarm_meta(
                 if port.startswith("lag[") and port.endswith("]")
                 else port
             )
+            number = lag_number(ip, meta["port"])
+            if number is not None:
+                meta["lag_id"] = number
     if meta["switch_ip"]:
         meta["switch_name"] = sw_names.get(meta["switch_ip"], meta["switch_ip"])
         # For a port or a switch alarm the switch IS the subject. For a
