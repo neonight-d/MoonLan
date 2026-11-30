@@ -297,6 +297,7 @@ Repeats and flapping are damped once for every recipient, shared or personal.
 
 | Key | Default | Range | Takes effect | Meaning |
 |---|---|---|---|---|
+| `notifications.language` | `en` | `en`, `ru` | at once | The language of the notifications to the shared recipients and syslog, the demo's lines, and a channel's test from Settings; a personal subscription can choose its own (v0.8.15). Shown in Settings as a two-button switch. |
 | `notifications.cooldown_seconds` | `300` | 0…86400 | at once | Anti-spam per (alarm type, subject). |
 | `notifications.flap_count` | `3` | 0…100 | at once | This many raises of one subject… |
 | `notifications.flap_window_seconds` | `7200` | 60…604800 | at once | …within this window mute its notifications… |

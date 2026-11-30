@@ -7113,6 +7113,8 @@ function settingErrorText(error, s) {
       return fmt("setErrAlarmType", { value: error.value });
     case "unknown":
       return t("setErrUnknown");
+    case "choice":
+      return t("setErrChoice");
     default:
       return fmt("err_other", { error: error.code });
   }
@@ -7178,6 +7180,9 @@ function settingField(s, editable) {
   if (s.kind === "bool") {
     input = h("input", { type: "checkbox", id: id, checked: Boolean(value), disabled: !editable });
     input.addEventListener("change", () => setDraft(s, input.checked));
+  } else if (s.kind === "choice") {
+    input = choiceButtons(s.options, value, editable, (option) => setDraft(s, option));
+    input.id = id;
   } else {
     input = h("input", {
       type: "text", id: id, value: typeof value === "number" ? String(value) : value,
@@ -7200,10 +7205,35 @@ function settingField(s, editable) {
     row,
     hint,
     h("div", { class: "set-meta", id: id + "-meta" },
-      fmt("setDefault", { value: settingWord(s.default) + (s.unit ? " " + unitText(s) : "") }),
+      fmt("setDefault", { value: (s.kind === "choice" ? t("opt_" + s.default) : settingWord(s.default)) + (s.unit ? " " + unitText(s) : "") }),
       " · ", t("applies_" + s.applies)),
     settingChangedLine(s),
     error ? h("p", { class: "error", role: "alert", text: settingErrorText(error, s) }) : null);
+}
+
+/* A choice of a few (v0.8.15): a row of buttons, as the language
+   switch; the pressed one is the value. `pick` is told the new one. */
+function choiceButtons(options, value, editable, pick, word = (o) => t("opt_" + o)) {
+  const group = h("span", { class: "lang-switch set-choice", role: "group" });
+  const press = (chosen) => {
+    for (const b of group.children) {
+      const on = b.getAttribute("data-value") === chosen;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+  };
+  for (const option of options) {
+    const button = h("button", {
+      type: "button", "data-value": option, text: word(option), disabled: !editable,
+      class: option === value ? "active" : "", "aria-pressed": String(option === value),
+    });
+    button.addEventListener("click", () => {
+      press(option);
+      pick(option);
+    });
+    group.append(button);
+  }
+  return group;
 }
 
 /* Alarms × channels: the shared table. A channel config.yaml does not
@@ -7697,10 +7727,48 @@ function myAlarms() {
   ];
 }
 
+/* The language of one's own notifications (v0.8.15): as the shared
+   channels, Russian or English — one line for both channels, and a
+   choice writes both */
+function myLanguage() {
+  const subscribed = MY_CHANNELS.filter((c) => myNotes.subscriptions[c]);
+  if (!subscribed.length) return [];
+  const now = myNotes.subscriptions[subscribed[0]].lang || "shared";
+  const word = (o) => (o === "shared" ? t("myLangShared") : t("opt_" + o));
+  const pick = (option) => busy("my:lang", async () => {
+    const value = option === "shared" ? null : option;
+    let answer = null;
+    for (const channel of subscribed) {
+      let response;
+      try {
+        response = await api("/api/me/notifications/" + channel, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lang: value }),
+        });
+      } catch (e) {
+        serviceLost("your notifications");
+        return;
+      }
+      answer = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        myErrors[channel] = myErrorText(answer);
+        renderSettings();
+        return;
+      }
+      delete myErrors[channel];
+    }
+    if (answer && answer.subscriptions) myNotes = answer;
+    renderSettings();
+  });
+  return [h("div", { class: "setting my-lang" },
+    h("span", { class: "set-label", text: t("myLang") }),
+    h("div", { class: "set-input" }, choiceButtons(["shared", "ru", "en"], now, true, pick, word)))];
+}
+
 function myNotificationsParts() {
   if (!me || !me.sign_in) return [h("p", { class: "set-readonly", text: t("myNoSignIn") })];
   if (!myNotes) return [h("p", { class: "set-meta", text: t("myUnavailable") })];
-  return [...myEmail(), ...myTelegram(), ...myAlarms()].filter(Boolean);
+  return [...myEmail(), ...myTelegram(), ...myLanguage(), ...myAlarms()].filter(Boolean);
 }
 
 /* A waiting link's state, every three seconds while the panel is

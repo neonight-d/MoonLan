@@ -284,6 +284,10 @@ EN: dict[str, str] = {
     "legacy.errors": "raised on errors+discards combined",
     "flapping.raise": "{count} raises in {window!W}, notifications muted",
     "flapping.ended": "flapping ended",
+    # a channel's test from Settings
+    "test.subject": "Settings",
+    "test.shared": "a test message to the shared recipients, sent by {who}",
+    "test.page": "the page",
 }
 
 RU: dict[str, str] = {
@@ -456,6 +460,10 @@ RU: dict[str, str] = {
         "{count:#подъём|подъёма|подъёмов} за {window!W}, уведомления приглушены"
     ),
     "flapping.ended": "флаппинг закончился",
+    # a channel's test from Settings
+    "test.subject": "Настройки",
+    "test.shared": "тестовое сообщение общим получателям; отправитель — {who}",
+    "test.page": "страница",
 }
 
 TEMPLATES: dict[str, dict[str, str]] = {"en": EN, "ru": RU}

@@ -225,6 +225,8 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     -- JSON list of alarm types; NULL — as the shared table says for
     -- this channel, and following it when an administrator changes it
     alarm_types  TEXT DEFAULT NULL,
+    -- "en" | "ru"; NULL — as the shared channels (v0.8.15)
+    lang         TEXT DEFAULT NULL,
     PRIMARY KEY (user_id, channel)
 );
 -- …and what waits to be confirmed: an email's code or a Telegram
@@ -360,6 +362,17 @@ class Database:
                 "ALTER TABLE journal ADD COLUMN user TEXT DEFAULT ''"
             )
             log.info("DB migration: added journal.user column")
+        # the language of one's own notifications (v0.8.15): the code
+        # had it, the subscription lost it at the confirmation
+        subscription_columns = {
+            row[1] for row in self._conn.execute(
+                "PRAGMA table_info(subscriptions)")
+        }
+        if "lang" not in subscription_columns:
+            self._conn.execute(
+                "ALTER TABLE subscriptions ADD COLUMN lang TEXT DEFAULT NULL"
+            )
+            log.info("DB migration: added subscriptions.lang column")
         # The journal's filters (v0.8.6) read one event at a time, newest
         # first: (event, ts) orders a group's rows by time, and these
         # pages go by id
@@ -1556,17 +1569,19 @@ class Database:
         return out
 
     def confirm_subscription(self, user_id: int, channel: str, address: str,
-                             ts: float) -> None:
+                             ts: float, lang: str | None = None) -> None:
         """A confirmed address: the subscription made, or its address
-        replaced (its choice of alarms kept), and the code gone"""
+        replaced (its choice of alarms kept), the code's language taken
+        over, and the code gone"""
         with self._lock, self._conn:
             self._conn.execute(
                 "INSERT INTO subscriptions (user_id, channel, address, "
-                "confirmed_at, enabled) VALUES (?, ?, ?, ?, 1) "
+                "confirmed_at, enabled, lang) VALUES (?, ?, ?, ?, 1, ?) "
                 "ON CONFLICT(user_id, channel) DO UPDATE SET "
                 "address = excluded.address, "
-                "confirmed_at = excluded.confirmed_at, enabled = 1",
-                (user_id, channel, address, ts),
+                "confirmed_at = excluded.confirmed_at, enabled = 1, "
+                "lang = excluded.lang",
+                (user_id, channel, address, ts, lang),
             )
             self._conn.execute(
                 "DELETE FROM subscription_codes WHERE user_id = ? "
@@ -1575,8 +1590,9 @@ class Database:
 
     def change_subscription(self, user_id: int, channel: str,
                             **fields) -> bool:
-        """enabled (bool) and/or alarm_types (JSON text or None)"""
-        names = [n for n in ("enabled", "alarm_types") if n in fields]
+        """enabled (bool), alarm_types (JSON text or None) and/or lang
+        ("en", "ru" or None)"""
+        names = [n for n in ("enabled", "alarm_types", "lang") if n in fields]
         if not names:
             return False
         with self._lock, self._conn:

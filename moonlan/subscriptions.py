@@ -32,6 +32,7 @@ import urllib.error
 
 from .config import Config
 from .db import Database
+from .alarm_texts import LANGUAGES
 from .notify import Notifier, Recipient, channel_state
 from .settings import EMAIL
 
@@ -177,10 +178,13 @@ class Subscriptions:
                 "alarm_types": (None if row["alarm_types"] is None
                                 else self._chosen(row, channel)),
                 "effective": self._chosen(row, channel),
+                # None — as the shared channels (v0.8.15)
+                "lang": row.get("lang"),
             }
         email_code = self._accounts.code_of(user_id, "email")
         return {
             "channels": self._ready(),
+            "shared_lang": self._config.notifications.language,
             "alarm_types": list(self._config.alarm_notify),
             "table": {c: self.routed(c) for c in CHANNELS},
             "subscriptions": mine,
@@ -285,7 +289,7 @@ class Subscriptions:
                 raise Refused("code_burned", 409)
             raise Refused("wrong_code", 400, left=CODE_ATTEMPTS - attempts)
         self._accounts.confirm_subscription(user_id, "email", row["address"],
-                                            now)
+                                            now, _known_lang(row.get("lang")))
         self._event("subscription_added", name, name, now, channel="email")
         log.info("Notifications: email confirmed for user #%d (%s)",
                  user_id, name)
@@ -395,7 +399,8 @@ class Subscriptions:
                      "in a group — refused", row["user_id"])
             return "group"
         self._accounts.confirm_subscription(row["user_id"], "telegram",
-                                            str(chat["id"]), now)
+                                            str(chat["id"]), now,
+                                            _known_lang(row.get("lang")))
         self._event("subscription_added", row["name"], row["name"], now,
                     channel="telegram")
         self._reply(chat["id"], said["linked"].format(name=row["name"]))
@@ -415,8 +420,9 @@ class Subscriptions:
     # ---------- what the person changes ----------
 
     def change(self, user_id: int, channel: str, body: dict) -> dict:
-        """{enabled} and/or {alarm_types}: a list, or null — as the
-        shared table"""
+        """{enabled}, {alarm_types}: a list, or null — as the shared
+        table, and/or {lang}: "en", "ru", or null — as the shared
+        channels"""
         if channel not in CHANNELS:
             raise Refused("unknown_channel", 404)
         if channel not in self._accounts.subscriptions_of(user_id):
@@ -437,6 +443,10 @@ class Subscriptions:
                     raise Refused("bad_alarm_types", 400)
                 fields["alarm_types"] = json.dumps(
                     [t for t in known if t in chosen])
+        if "lang" in body:
+            if body["lang"] is not None and body["lang"] not in LANGUAGES:
+                raise Refused("bad_lang", 400)
+            fields["lang"] = body["lang"]
         if fields:
             self._accounts.change_subscription(user_id, channel, **fields)
         return self.state(user_id)
@@ -500,10 +510,15 @@ class Subscriptions:
         if channel not in CHANNELS:
             return []
         return [
-            Recipient(row["address"], row["user_id"])
+            Recipient(row["address"], row["user_id"], _known_lang(row.get("lang")))
             for row in self._accounts.active_subscriptions(channel)
             if alarm_type in self._chosen(row, channel)
         ]
+
+
+def _known_lang(lang) -> str | None:
+    """A language notifications are written in, or None"""
+    return lang if lang in LANGUAGES else None
 
 
 def _description(exc: urllib.error.HTTPError) -> str:

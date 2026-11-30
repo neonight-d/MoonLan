@@ -43,7 +43,7 @@ import urllib.request
 from dataclasses import dataclass
 from email.message import EmailMessage
 
-from .alarm_texts import TELEGRAM_LIMIT, compose, one_line
+from .alarm_texts import LANGUAGES, TELEGRAM_LIMIT, compose, one_line
 from .config import Config, NotificationsConfig
 
 log = logging.getLogger(__name__)
@@ -98,10 +98,23 @@ class Recipient:
 
     address: str
     user_id: int | None = None
+    # the language of this recipient's notifications; None — the shared
+    # channels' (notifications.language)
+    lang: str | None = None
 
     def who(self) -> str:
         """For the log: never the address"""
         return f"user #{self.user_id}" if self.user_id is not None else "a shared recipient"
+
+
+def by_language(recipients: list[Recipient], shared: str) -> dict[str, list[Recipient]]:
+    """The recipients by the language their notifications are in: their
+    own, or the shared channels' when they have none"""
+    out: dict[str, list[Recipient]] = {}
+    for recipient in recipients:
+        lang = recipient.lang if recipient.lang in LANGUAGES else shared
+        out.setdefault(lang, []).append(recipient)
+    return out
 
 
 class Notifier:
@@ -198,14 +211,20 @@ class Notifier:
             "raised_at": raised_at, "now": now,
         }
         names = await asyncio.to_thread(self.namer)
+        shared = self.language()
+        # one text per language the recipients of this event need, not
+        # one per recipient: two at most
         await asyncio.gather(*(
-            asyncio.to_thread(self.send_channel, channel, recipients, event, names)
+            asyncio.to_thread(self.send_channel, channel, group, event, names, lang)
             for channel, recipients in plan.items()
+            for lang, group in by_language(recipients, shared).items()
         ))
 
     def language(self) -> str:
-        """The language of the shared channels"""
-        return "en"
+        """The language of the shared channels, read at every
+        notification: a change in Settings holds at once"""
+        lang = self._cfg.language
+        return lang if lang in LANGUAGES else "en"
 
     def namer(self):
         """A names function for one notification, or None. A failure
@@ -219,10 +238,10 @@ class Notifier:
             return None
 
     def send_channel(self, channel: str, recipients: list[Recipient],
-                     event: dict, names=None) -> None:
-        """One alarm event to the recipients of one channel, in the
-        channel's own form"""
-        lang = self.language()
+                     event: dict, names=None, lang: str | None = None) -> None:
+        """One alarm event to recipients of one channel, in the
+        channel's own form and one language"""
+        lang = lang or self.language()
         severity = event["severity"]
         if channel == "telegram":
             notice = compose(**event, lang=lang, names=names, limit=TELEGRAM_LIMIT)

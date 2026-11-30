@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from .. import notify, settings, signin, subscriptions
+from ..alarm_texts import Text
 from ..runtime import rt
 from .common import _refuse
 
@@ -110,10 +111,12 @@ async def api_settings_test(channel: str) -> JSONResponse:
     recipients = rt.notifier.shared(channel)
     if not recipients:
         return _refuse("no_recipients", 409)
+    # in the shared channels' language (v0.8.15)
+    lang = rt.notifier.language()
     text = notify.format_text(
-        "test", "Settings", "info",
-        f"a test message to the shared recipients, sent by "
-        f"{signin.actor() or 'the page'}", False,
+        "test", Text("test.subject").render(lang), "info",
+        Text("test.shared", who=signin.actor() or Text("test.page")), False,
+        lang=lang,
     )
     if rt.config.demo:
         log.info("NOTIFY (demo): %s (%s, %d recipient(s))", text, channel,

@@ -171,6 +171,9 @@ class NotificationsConfig:
     flap_count: int = 3
     flap_window_seconds: int = 7200
     flap_quiet_seconds: int = 3600
+    # the language of the shared recipients' notifications, and of a
+    # personal subscription that has none of its own (v0.8.15)
+    language: str = "en"
     email: EmailConfig = field(default_factory=EmailConfig)
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     syslog: SyslogConfig = field(default_factory=SyslogConfig)
@@ -875,6 +878,7 @@ def load_config(path: Path | None = None) -> Config:
         flap_quiet_seconds=r.get(
             "notifications.flap_quiet_seconds", n.flap_quiet_seconds, int
         ),
+        language=r.get("notifications.language", n.language, str),
         email=EmailConfig(
             enabled=r.get("notifications.email.enabled", n.email.enabled, bool),
             smtp_host=r.get(

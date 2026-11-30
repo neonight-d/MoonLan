@@ -64,13 +64,14 @@ CHAT_ID = re.compile(r"^(-?\d{1,20}|@[A-Za-z0-9_]{4,32})$")
 @dataclass(frozen=True)
 class Setting:
     key: str             # its path in config.yaml and in Config
-    kind: str            # "int" | "float" | "bool" | "list" | "table"
+    kind: str            # "int" | "float" | "bool" | "choice" | "list" | "table"
     section: str         # one of SECTIONS
     applies: str         # one of APPLIES
     minimum: float | None = None
     maximum: float | None = None
     unit: str = ""       # the page words it: "unit_" + unit
     item: str = ""       # what a list holds: "email" | "chat_id"
+    options: tuple[str, ...] = ()  # what a choice may be
 
     @property
     def label_key(self) -> str:
@@ -97,6 +98,10 @@ def _float(key, section, applies, low, high, unit=""):
 
 def _bool(key, section, applies):
     return Setting(key, "bool", section, applies)
+
+
+def _choice(key, section, applies, options):
+    return Setting(key, "choice", section, applies, options=tuple(options))
 
 
 # Ranges: wide enough for any network this was written for, narrow
@@ -159,7 +164,8 @@ SETTINGS: tuple[Setting, ...] = (
          0, 1000, "transitions"),
     _float("thresholds.flap_window_minutes", "thresholds", "next_cycle",
            1, 1440, "minutes"),
-    # ---- notifications: repeats and damping, then the table
+    # ---- notifications: their language, repeats and damping, the table
+    _choice("notifications.language", "channels", "now", ("en", "ru")),
     _int("notifications.cooldown_seconds", "channels", "now",
          0, 86400, "seconds"),
     # 0 — no damping
@@ -306,6 +312,10 @@ def check(setting: Setting, value, cfg: Config | None = None):
         return value, None
     if setting.kind == "list":
         return _list(setting, value)
+    if setting.kind == "choice":
+        if not isinstance(value, str) or value not in setting.options:
+            return None, {"code": "choice", "options": list(setting.options)}
+        return value, None
     table, errors = check_table(
         value, cfg.alarm_notify if cfg is not None else None
     )
@@ -358,6 +368,8 @@ def describe(cfg: Config, rows: dict[str, dict], personal: bool) -> list[dict]:
             entry["max"] = _plain(s.maximum)
         if s.item:
             entry["item"] = s.item
+        if s.options:
+            entry["options"] = list(s.options)
         if s.key in PERSONAL and not personal:
             entry["count"] = len(entry["value"])
             entry["value"] = None

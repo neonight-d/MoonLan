@@ -341,6 +341,11 @@ loop_detection:
 # Каналы уведомлений. Храните боевой config.yaml (с паролями и токенами)
 # ВНЕ git — он указан в .gitignore.
 notifications:
+  # The language of the notifications, en or ru (v0.8.15). A setting:
+  # moved into the database at the first start, changed in Settings.
+  # Язык уведомлений, en или ru (v0.8.15). Это настройка: переносится в
+  # базу при первом запуске, меняется в «Настройках».
+  # language: ru
   email:
     enabled: false
     smtp_host: smtp.example.com
