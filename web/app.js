@@ -1381,6 +1381,9 @@ function applyRole() {
     els.userChip.title = t("userChipHint");
   }
   applyArrangeVisibility();
+  // signed in, the language is a line of the account card on a computer
+  // (v0.8.15); without an account it has nowhere to go but the header
+  els.langSwitch.classList.toggle("hidden", !!signedInAs);
   // what the Actions menu offers is decided when it opens; one open now
   // was drawn for another role
   closeMoreMenu(false);
@@ -1524,14 +1527,28 @@ function renderAccount() {
   ].filter(Boolean));
 }
 
-/* The account card's settings of this browser (v0.8.15): whether the
-   menus show what the role cannot use */
+/* The account card's settings of this browser (v0.8.15): the language
+   — on a computer; a phone has it in More, right above the card — and
+   whether the menus show what the role cannot use */
 function deviceSettings() {
   const box = h("input", { type: "checkbox", class: "hide-unavailable" });
   box.checked = hideUnavailable();
   box.addEventListener("change", () => setHideUnavailable(box.checked));
+  let language = null;
+  if (!isPhone()) {
+    const langs = h("span", { class: "lang-switch account-lang", role: "group", "aria-label": t("langSwitch") });
+    for (const code of ["ru", "en"]) {
+      langs.append(h("button", {
+        type: "button", class: lang === code ? "active" : "", "aria-pressed": String(lang === code),
+        text: code.toUpperCase(), onclick: () => setLang(code),
+      }));
+    }
+    language = h("div", { class: "device-setting device-lang" },
+      h("span", { text: t("langLabel") }), langs);
+  }
   return h("section", { class: "device-settings" },
     h("h4", { text: t("onThisDevice") }),
+    language,
     h("label", { class: "device-setting" }, box, " " + t("hideUnavailable")),
     h("p", { class: "hint-line", text: t("hideUnavailableHint") }));
 }

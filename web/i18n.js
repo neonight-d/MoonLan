@@ -407,6 +407,7 @@ const I18N = {
     portFoldHide: "Hide the members",
     // menus by role (v0.8.15), a setting of this browser
     onThisDevice: "On this device",
+    langLabel: "Language",
     hideUnavailable: "Hide menu items my role cannot use",
     hideUnavailableHint:
       "Items that need another role are not shown. Turn this off to see "
@@ -1714,6 +1715,7 @@ const I18N = {
     portFoldShow: "Показать участников",
     portFoldHide: "Скрыть участников",
     onThisDevice: "На этом устройстве",
+    langLabel: "Язык",
     hideUnavailable: "Скрыть недоступные элементы меню",
     hideUnavailableHint:
       "Пункты, для которых нужна другая роль, не показываются. "

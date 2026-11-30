@@ -145,7 +145,7 @@ const lines = (cls, parts) => {
     def test_the_account_card_switch(self):
         out = self.run_page(
             "asRole('viewer'); const box = deviceSettings();"
-            "const input = box.children[1].children[0];"
+            "const input = box.children.find((c) => c.tag === 'label').children[0];"
             "els.arrangeBtn = fake('button'); fitHeader = () => {};"
             "els.moreMenu = fake('div'); els.moreMenu.classList.add('hidden');"
             "input.checked = false; input.dispatch = null;"
