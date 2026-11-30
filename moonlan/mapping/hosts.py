@@ -18,6 +18,7 @@ import socket
 import time
 from collections import Counter
 
+from ..alarm_texts import Switch, Text
 from ..derived import _effective_monitored
 from ..runtime import rt
 from ..snmp_collector import is_random_mac
@@ -352,24 +353,30 @@ def _group_offline(
     return groups
 
 
-def _new_device_text(mac: str, row: dict) -> str:
+def _new_device_text(mac: str, row: dict) -> Text:
     """The text of new_mac — in the alarms, the journal, Telegram and the
     mail: who made the device and where it came in, so the administrator
     knows who joined the network without opening the map. "new device by
     GIGA-BYTE TECHNOLOGY CO.,LTD. on access-sw-1 (10.0.0.21) Gi0/9"."""
     maker = rt.vendors.lookup(mac)
-    who = {
-        "found": f"new device by {maker.name}",
-        "unregistered": "new device, its maker not in the IEEE register,",
-        "local": "new device with a random or hand-set address",
-    }.get(maker.status, "new device")
+    who = (
+        Text("new_mac.by", maker=maker.name) if maker.status == "found"
+        else Text({
+            "unregistered": "new_mac.unregistered", "local": "new_mac.local",
+        }.get(maker.status, "new_mac.unknown"))
+    )
     switch = row.get("switch_ip", "")
     if not switch:
         return who
     name = next((sw["name"] for sw in rt.state.as_dict()["switches"]
                  if sw["ip"] == switch), "")
-    where = f"{name} ({switch})" if name and name != switch else switch
-    return f"{who} on {where} {row.get('port', '')}".rstrip()
+    where = Switch(
+        switch, f"{name} ({switch})" if name and name != switch else switch
+    )
+    port = row.get("port", "")
+    if not port.rstrip():
+        return Text("new_mac.on_switch", who=who, switch=where)
+    return Text("new_mac.on_port", who=who, switch=where, port=port.rstrip())
 
 
 def _merge_db_fields(hosts: list[dict], db_hosts: dict[str, dict]) -> None:

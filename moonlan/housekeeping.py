@@ -18,6 +18,7 @@ import os
 import time
 
 from . import corruption
+from .alarm_texts import Text
 from .journal import JOURNAL_GROUPS
 from .runtime import rt
 from .snmp_collector import is_valid_mac
@@ -58,19 +59,17 @@ async def check_certificate_end() -> None:
     if rt.certificate is None:
         return
     left = rt.certificate.not_after - time.time()
-    ends = time.strftime("%Y-%m-%d", time.localtime(rt.certificate.not_after))
     subject = rt.public_url.host if rt.public_url else rt.config.listen_tls_cert
     if left < CERT_ALARM_DAYS * 86400:
         await rt.alarm_engine.service_alarm(
             "tls_cert_expiring", subject, True,
-            f"the certificate MoonLan serves expires on {ends}. Replace "
-            f"{rt.config.listen_tls_cert} and restart MoonLan: the certificate "
-            f"is read at startup, so a new file alone changes nothing",
+            Text("tls_cert_expiring.raise", ends=rt.certificate.not_after,
+                 path=rt.config.listen_tls_cert),
         )
     else:
         await rt.alarm_engine.service_alarm(
             "tls_cert_expiring", subject, False,
-            f"a certificate valid until {ends} is being served",
+            Text("tls_cert_expiring.clear", ends=rt.certificate.not_after),
         )
 
 

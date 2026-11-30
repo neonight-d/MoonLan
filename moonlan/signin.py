@@ -27,6 +27,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Match, Mount
 
 from . import access, auth, passkeys
+from .alarm_texts import Text
 from .access import Principal
 from .config import AuthConfig
 from .db import PASSKEYS_MAX, AccountError, Database
@@ -797,12 +798,10 @@ class SignIn:
         going back means two keys hold the same secret — a copy."""
         keys = await asyncio.to_thread(self.accounts.passkeys, row["id"])
         number = next((k["number"] for k in keys if k["id"] == key["id"]), 0)
-        message = (
-            f"key {key['label']!r} of {row['name']} answered with signature "
-            f"counter {counter} after {key['sign_count']} (from {address}): "
-            f"a copy of the key may exist. Signing in with it was refused; "
-            f"if the key is not with its owner, remove it — python -m "
-            f"moonlan.users remove-passkey {row['name']} {number}"
+        message = Text(
+            "passkey_clone_suspected.raise", label=key["label"],
+            account=row["name"], counter=counter, stored=key["sign_count"],
+            address=address, number=number,
         )
         log.error("Keys: %s", message)
         await asyncio.to_thread(

@@ -92,6 +92,7 @@ import time
 
 from collections import deque
 
+from .alarm_texts import Device, Devices, Switch, Text, held, moment, window
 from .config import NotificationsConfig, Thresholds
 from .db import Database
 from .notify import Notifier
@@ -200,10 +201,7 @@ def _peak(a: float | None, b: float | None) -> float | None:
 
 
 def _fmt_window(seconds: float) -> str:
-    seconds = int(seconds)
-    if seconds % 3600 == 0:
-        return f"{seconds // 3600}h"
-    return f"{seconds // 60}m"
+    return window(seconds)
 
 
 def _fmt_held(seconds: float) -> str:
@@ -212,12 +210,7 @@ def _fmt_held(seconds: float) -> str:
     _fmt_window rounds to whole minutes and hours, which is right for a
     configured window and wrong for a loop that lasted forty seconds.
     """
-    seconds = max(0, int(seconds))
-    if seconds < 60:
-        return f"{seconds} s"
-    if seconds < 3600:
-        return f"{seconds // 60} m {seconds % 60} s"
-    return f"{seconds // 3600} h {(seconds % 3600) // 60} m"
+    return held(seconds)
 
 
 def display_subject(subject: str) -> str | None:
@@ -231,32 +224,34 @@ def display_subject(subject: str) -> str | None:
 
 
 def _when(ts: float) -> str:
-    return time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
+    return moment(ts)
 
 
-def _mass_text(at: float, devices: int, silent: list[str]) -> str:
+def _device(mac: str, row: dict) -> Device:
+    """A device as the texts name it: its DNS name, else its address,
+    else the MAC"""
+    return Device(mac, row.get("ip") or "", row.get("name") or row.get("ip") or mac)
+
+
+def _mass_text(at: float, devices: int, silent: list[Device]) -> Text:
     """port_hosts_down: when they went silent, and who still is"""
-    names = ", ".join(silent[:5]) + (" …" if len(silent) > 5 else "")
-    return (
-        f"{devices} devices went silent at once at {_when(at)}; still "
-        f"silent: {len(silent)} of {devices}: {names}"
+    return Text(
+        "port_hosts_down.raise", devices=devices, at=at, count=len(silent),
+        silent=Devices(tuple(silent)),
     )
 
 
-def stale_cleared_words(state: dict | None) -> str:
+def stale_cleared_words(state: dict | None) -> Text:
     """Why switch_stale goes: what the switch did in this scan."""
     if state is None:
-        return "no longer in switches:"
+        return Text("switch_stale.unlisted")
     if state.get("answered") is False:
         # unreachable from a reading, or never read and silent now
-        return (
-            "it stopped answering — switch_down follows it from the "
-            "second missed poll"
-        )
-    return "a full poll finished again"
+        return Text("switch_stale.silent")
+    return Text("switch_stale.polled")
 
 
-def stale_switch_message(name: str, info: dict) -> str:
+def stale_switch_message(name: str, info: dict, ip: str = "") -> Text:
     """The text of switch_stale: what is true for as long as it stands.
 
     No count of scans — it grows every scan and was frozen at the
@@ -268,36 +263,27 @@ def stale_switch_message(name: str, info: dict) -> str:
     # whether it answered at all (v0.8.7): a budget that ran out before
     # the first answer came back proves nothing either way
     unknown = answered is None and "answered" in info
-    did = "has not" if unknown else "has answered but not"
+    did = Text("switch_stale.did_not" if unknown else "switch_stale.did_answer")
+    switch = Switch(ip or name, name)
     polled_at = info.get("polled_at") or 0
     if polled_at:
-        shown = (
-            "the reading of that poll saved before the restart"
-            if info.get("source") == "saved"
-            else "that poll, made by this run of the service"
+        shown = Text(
+            "switch_stale.shown_saved" if info.get("source") == "saved"
+            else "switch_stale.shown_run"
         )
-        head = (
-            f"{name} {did} finished a full poll since {_when(polled_at)}; "
-            f"the map shows {shown}"
-        )
-    else:
-        head = (
-            f"{name} {did} finished a full poll since the service started "
-            f"at {_when(info.get('started_at') or time.time())}; the map "
-            f"shows an empty node"
-        )
-    if unknown:
-        tail = (
-            "The budget ran out before its first answer came back, so "
-            "whether it is reachable is not known — give it more time to "
-            "tell"
+        head = Text(
+            "switch_stale.since_poll", switch=switch, did=did, at=polled_at,
+            shown=shown,
         )
     else:
-        tail = (
-            "It is reachable — this is a poll budget too small for it, "
-            "not a switch that is down"
+        head = Text(
+            "switch_stale.since_start", switch=switch, did=did,
+            at=info.get("started_at") or time.time(),
         )
-    return f"{head}. {tail}"
+    tail = Text(
+        "switch_stale.tail_unknown" if unknown else "switch_stale.tail_reachable"
+    )
+    return Text("switch_stale.raise", head=head, tail=tail)
 
 
 class AlarmEngine:
@@ -379,7 +365,7 @@ class AlarmEngine:
             if row["type"] == "lag_degraded" and ":lag[" not in row["subject"]:
                 await self._clear(
                     row["type"], row["subject"],
-                    "legacy subject key", note=JANITOR_NOTE,
+                    Text("legacy.subject"), note=JANITOR_NOTE,
                 )
             elif (
                 row["type"] == "port_errors"
@@ -391,7 +377,7 @@ class AlarmEngine:
                 # within a few counter cycles if the errors are real.
                 await self._clear(
                     row["type"], row["subject"],
-                    "raised on errors+discards combined",
+                    Text("legacy.errors"),
                     note="recalculated: discards are alarmed separately now",
                 )
         if self._active:
@@ -406,7 +392,7 @@ class AlarmEngine:
         for alarm_type, subject in list(self._active):
             if alarm_type == "host_down" and subject not in known_macs:
                 await self._clear(
-                    alarm_type, subject, "host removed from the inventory",
+                    alarm_type, subject, Text("host_down.removed"),
                     note=JANITOR_NOTE,
                 )
 
@@ -430,7 +416,7 @@ class AlarmEngine:
                     alarm_type, subject, cycles,
                 )
                 await self._clear(
-                    alarm_type, subject, "subject no longer present",
+                    alarm_type, subject, Text("janitor.gone"),
                     note=JANITOR_NOTE,
                 )
 
@@ -448,12 +434,14 @@ class AlarmEngine:
         streak_before = {mac: self._up_streak.get(mac, 0) for mac in results}
         for mac, up in results.items():
             row = meta.get(mac, {})
-            label = row.get("name") or row.get("ip") or mac
+            device = _device(mac, row)
             if up:
                 self._ping_fails.pop(mac, None)
                 self._ping_down_since.pop(mac, None)
                 self._up_streak[mac] = streak_before[mac] + 1
-                await self._clear("host_down", mac, f"{label} answers ping again")
+                await self._clear(
+                    "host_down", mac, Text("host_down.clear", device=device)
+                )
             else:
                 self._up_streak[mac] = 0
                 misses = self._ping_fails.get(mac, 0) + 1
@@ -471,7 +459,7 @@ class AlarmEngine:
                     )
                     await self._raise(
                         "host_down", mac,
-                        f"{label} has not answered ping since {_when(since)}",
+                        Text("host_down.raise", device=device, since=since),
                     )
         await self._mass_down(results, meta, streak_before)
         await self.flap_maintenance()
@@ -495,9 +483,8 @@ class AlarmEngine:
         def identity(mac: str) -> str:
             return meta.get(mac, {}).get("ip") or mac
 
-        def label(mac: str) -> str:
-            row = meta.get(mac, {})
-            return row.get("name") or row.get("ip") or mac
+        def label(mac: str) -> Device:
+            return _device(mac, meta.get(mac, {}))
 
         # Hosts that had been answering and are silent now, grouped by
         # the switch port they live on
@@ -513,7 +500,7 @@ class AlarmEngine:
                 newly_down.setdefault(subject, []).append(mac)
         for subject, macs in newly_down.items():
             # one label per device, first occurrence wins
-            by_device: dict[str, str] = {}
+            by_device: dict[str, Device] = {}
             for mac in sorted(macs):
                 by_device.setdefault(identity(mac), label(mac))
             if len(by_device) < threshold:
@@ -556,12 +543,13 @@ class AlarmEngine:
                 self._mass_first.pop(subject, None)
                 await self._clear(
                     "port_hosts_down", subject,
-                    f"{len(answering)} of {len(devices)} devices answer again",
+                    Text("port_hosts_down.clear", answering=len(answering),
+                         devices=len(devices)),
                 )
                 continue
             # part of them answer again, not half yet: the text says who
             # is still silent (v0.8.9)
-            silent: dict[str, str] = {}
+            silent: dict[str, Device] = {}
             for mac in sorted(macs):
                 if identity(mac) not in answering:
                     silent.setdefault(identity(mac), label(mac))
@@ -581,7 +569,7 @@ class AlarmEngine:
             if ok:
                 self._snmp_fails.pop(ip, None)
                 self._snmp_down_since.pop(ip, None)
-                await self._clear("switch_down", ip, "SNMP polling restored")
+                await self._clear("switch_down", ip, Text("switch_down.clear"))
             else:
                 misses = self._snmp_fails.get(ip, 0) + 1
                 self._snmp_fails[ip] = misses
@@ -590,8 +578,8 @@ class AlarmEngine:
                     since = self._since("switch_down", ip, first_miss)
                     await self._raise(
                         "switch_down", ip,
-                        f"{names.get(ip, ip)} has not answered SNMP since "
-                        f"{_when(since)}",
+                        Text("switch_down.raise",
+                             switch=Switch(ip, names.get(ip, ip)), since=since),
                     )
 
     async def on_stale_switches(
@@ -628,7 +616,7 @@ class AlarmEngine:
             self._stale_switches.discard(ip)
             await self._clear("switch_stale", ip, stale_cleared_words(states.get(ip)))
         for ip, info in stale.items():
-            message = stale_switch_message(names.get(ip, ip), info)
+            message = stale_switch_message(names.get(ip, ip), info, ip)
             if ("switch_stale", ip) in self._active:
                 self._stale_switches.add(ip)
                 await self._restate(
@@ -658,11 +646,10 @@ class AlarmEngine:
                 await self._hysteresis(
                     "port_discards", subject,
                     discards > thresholds.discards_per_minute,
-                    f"{discards:.0f} discards per minute "
-                    f"(in: {m['in_discards_per_min']:.0f}, "
-                    f"out: {m['out_discards_per_min']:.0f}) at "
-                    f"{_when(time.time())} (threshold "
-                    f"{thresholds.discards_per_minute:g} per minute)",
+                    Text("port_discards.raise", discards=discards,
+                         in_rate=m["in_discards_per_min"],
+                         out_rate=m["out_discards_per_min"], at=time.time(),
+                         limit=thresholds.discards_per_minute),
                 )
             speed = m["speed_mbps"]
             load = _peak(m["in_mbps"], m["out_mbps"])
@@ -671,9 +658,9 @@ class AlarmEngine:
                 await self._hysteresis(
                     "port_util", subject,
                     util > self._thresholds.port_utilization_percent,
-                    f"utilization {util:.0f}% of {speed} Mbit/s at "
-                    f"{_when(time.time())} (threshold "
-                    f"{self._thresholds.port_utilization_percent:g}%)",
+                    Text("port_util.raise", util=util, speed=speed,
+                         at=time.time(),
+                         limit=self._thresholds.port_utilization_percent),
                 )
             if m.get("lag_total"):
                 await self._lag_rule(subject, m["lag_up"], m["lag_total"])
@@ -694,20 +681,20 @@ class AlarmEngine:
             return
         over = errors > thresholds.errors_per_minute
         ratio = m.get("error_ratio")
-        share = ""
+        share: Text | str = ""
+        limit = Text("port_errors.limit", per_minute=thresholds.errors_per_minute)
         if ratio is not None:
             over = over and ratio * 100 > thresholds.error_ratio_percent
-            share = f", {ratio * 100:.3f}% of frames"
-        limit = f"{thresholds.errors_per_minute:g} per minute" + (
-            f" and {thresholds.error_ratio_percent:g}% of frames"
-            if ratio is not None else ""
-        )
+            share = Text("port_errors.share", percent=ratio * 100)
+            limit = Text(
+                "port_errors.limit_share", per_minute=thresholds.errors_per_minute,
+                percent=thresholds.error_ratio_percent,
+            )
         await self._hysteresis(
             "port_errors", subject, over,
-            f"{errors:.1f} errors per minute "
-            f"(in: {m['in_errors_per_min']:.1f}, "
-            f"out: {m['out_errors_per_min']:.1f}{share}) at "
-            f"{_when(time.time())} (threshold {limit})",
+            Text("port_errors.raise", errors=errors,
+                 in_rate=m["in_errors_per_min"], out_rate=m["out_errors_per_min"],
+                 share=share, at=time.time(), limit=limit),
         )
 
     async def _lag_rule(self, subject: str, up: int, total: int) -> None:
@@ -718,12 +705,12 @@ class AlarmEngine:
             if self._lag_over[subject] >= self._thresholds.port_alarm_cycles:
                 await self._raise(
                     "lag_degraded", subject,
-                    f"{up} of {total} LAG members are up",
+                    Text("lag_degraded.raise", up=up, total=total),
                 )
         else:
             self._lag_over.pop(subject, None)
             await self._clear(
-                "lag_degraded", subject, f"all {total} LAG members are up"
+                "lag_degraded", subject, Text("lag_degraded.clear", total=total)
             )
 
     async def on_corruption(
@@ -762,7 +749,7 @@ class AlarmEngine:
                 del self._corrupt[subject]
                 await self._clear(
                     "port_frame_corruption", subject,
-                    f"no distorted MAC in {_fmt_window(window)}",
+                    Text("port_frame_corruption.clear", window=window),
                 )
                 continue
             if len(seen) < threshold:
@@ -773,27 +760,26 @@ class AlarmEngine:
             confirmed = self._errors_recent(subject, now, window)
             if len(samples) == 1:
                 who = maker(sample) if maker else ""
-                message = (
-                    f"{len(seen)} distorted copies of {sample}"
-                    f"{f' ({who})' if who else ''} in the MAC table "
-                    f"({copies}) — all of one address: its network "
-                    f"adapter is the likelier fault; try the device "
-                    f"through another adapter"
+                finding = Text(
+                    "port_frame_corruption.one", count=len(seen), sample=sample,
+                    maker=Text("port_frame_corruption.maker", maker=who)
+                    if who else "",
+                    copies=copies,
                 )
             else:
-                message = (
-                    f"{len(seen)} distorted copies of {len(samples)} "
-                    f"addresses in the MAC table ({copies}) — likelier "
-                    f"the cable, the patch cord, the port or an unmanaged "
-                    f"switch behind it"
+                finding = Text(
+                    "port_frame_corruption.many", count=len(seen),
+                    addresses=len(samples), copies=copies,
                 )
             errors = inbound_errors(subject) if inbound_errors else None
-            if errors is not None:
-                message += (
-                    f"; inbound errors in {window_minutes:g} min: {errors}"
-                )
-            if confirmed:
-                message += "; confirmed by the port's error counters"
+            message = Text(
+                "port_frame_corruption.raise", finding=finding,
+                errors=Text("port_frame_corruption.errors",
+                            minutes=window_minutes, errors=errors)
+                if errors is not None else "",
+                confirmed=Text("port_frame_corruption.confirmed")
+                if confirmed else "",
+            )
             severity = "critical" if confirmed else None
             if ("port_frame_corruption", subject) in self._active:
                 await self._escalate(
@@ -814,17 +800,18 @@ class AlarmEngine:
         return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
 
     async def _escalate(
-        self, alarm_type: str, subject: str, severity: str | None, message: str
+        self, alarm_type: str, subject: str, severity: str | None, message: Text
     ) -> None:
         """Upgrades a standing alarm when later evidence confirms it."""
         if severity is None or severity == SEVERITIES[alarm_type]:
             return
         upgraded = await asyncio.to_thread(
-            self._db.escalate_alarm, alarm_type, subject, severity, message
+            self._db.escalate_alarm, alarm_type, subject, severity,
+            message.plain(),
         )
         if not upgraded:
             return
-        self._texts[(alarm_type, subject)] = message
+        self._texts[(alarm_type, subject)] = message.plain()
         ts = time.time()
         await asyncio.to_thread(
             self._db.add_event, ts, "alarm_raised", subject,
@@ -860,21 +847,18 @@ class AlarmEngine:
         for entry in ports:
             subject = f"{ip}:{entry['port']}"
             if entry["flaps"] >= threshold:
-                when = time.strftime(
-                    "%H:%M:%S", time.localtime(entry["last"])
-                ) if entry["last"] else "?"
                 await self._raise(
                     "port_flapping", subject,
-                    f"the link changed state {entry['flaps']} times in "
-                    f"{window:g} min, last at {when}",
+                    Text("port_flapping.raise", flaps=entry["flaps"],
+                         window=window, last=entry["last"]),
                 )
             elif entry["flaps"] == 0:
                 await self._clear(
                     "port_flapping", subject,
-                    f"no link transition in {window:g} min",
+                    Text("port_flapping.clear", window=window),
                 )
 
-    async def clear_suppressed(self, suppressed: dict[str, str]) -> None:
+    async def clear_suppressed(self, suppressed: dict[str, Text]) -> None:
         """Closes alarms the configuration has just made pointless.
 
         A change to the config should close what it makes moot. The
@@ -922,9 +906,13 @@ class AlarmEngine:
                 self._bridges_seen.pop(chassis_id, None)
                 continue
             self._bridges_seen[chassis_id] = now
-            where = f"{bridge['switch']} port {bridge['port']}"
-            name = bridge.get("name") or chassis_id
-            address = f", {bridge['mgmt_ip']}" if bridge.get("mgmt_ip") else ""
+            words = {
+                "name": bridge.get("name") or chassis_id, "chassis": chassis_id,
+                "address": Text("unmanaged_bridge_detected.address",
+                                ip=bridge["mgmt_ip"])
+                if bridge.get("mgmt_ip") else "",
+                "switch": Switch(bridge["switch"]), "port": bridge["port"],
+            }
             if bridge.get("cap_assumed"):
                 # The switch fills lldpRemSysCapEnabled for nobody, so
                 # this device was called a bridge because it announced a
@@ -933,17 +921,13 @@ class AlarmEngine:
                 # anyone.
                 await self._raise(
                     "unmanaged_bridge_detected", chassis_id,
-                    f"{name} ({chassis_id}{address}) behind {where} is "
-                    f"probably a bridge — the switch reports no "
-                    f"capabilities for any neighbour, so this is an "
-                    f"inference, not its own claim",
+                    Text("unmanaged_bridge_detected.assumed", **words),
                     severity="info",
                 )
                 continue
             await self._raise(
                 "unmanaged_bridge_detected", chassis_id,
-                f"{name} ({chassis_id}{address}) announces itself as a "
-                f"bridge behind {where} — a switch nobody polls",
+                Text("unmanaged_bridge_detected.raise", **words),
             )
         for chassis_id, last in list(self._bridges_seen.items()):
             if now - last <= window:
@@ -951,7 +935,7 @@ class AlarmEngine:
             del self._bridges_seen[chassis_id]
             await self._clear(
                 "unmanaged_bridge_detected", chassis_id,
-                f"gone from LLDP for {_fmt_window(window)}",
+                Text("unmanaged_bridge_detected.clear", window=window),
             )
 
     async def on_stp(self, report: dict) -> None:
@@ -978,12 +962,14 @@ class AlarmEngine:
                 was = self._stp_was.get(ip, previous)
                 await self._raise(
                     "stp_root_changed", ip,
-                    f"{entry['name']} now follows root {root} (was {was})",
+                    Text("stp_root_changed.raise",
+                         switch=Switch(ip, entry["name"]), root=root, was=was),
                 )
             elif previous == root:
                 self._stp_was.pop(ip, None)
                 await self._clear(
-                    "stp_root_changed", ip, f"root {root} is stable again"
+                    "stp_root_changed", ip,
+                    Text("stp_root_changed.clear", root=root),
                 )
 
             changes = entry["top_changes"]
@@ -996,13 +982,14 @@ class AlarmEngine:
             if delta > limit:
                 await self._raise(
                     "stp_topology_change", ip,
-                    f"{entry['name']} at {_when(time.time())}: {delta} "
-                    f"topology changes in one scan (limit {limit})",
+                    Text("stp_topology_change.raise",
+                         switch=Switch(ip, entry["name"]), at=time.time(),
+                         delta=delta, limit=limit),
                 )
             elif delta >= 0:
                 await self._clear(
                     "stp_topology_change", ip,
-                    f"{delta} topology changes since the previous scan",
+                    Text("stp_topology_change.clear", delta=delta),
                 )
 
         # Switches that stopped operating must not keep a stale root in
@@ -1012,13 +999,8 @@ class AlarmEngine:
             if ip not in alive:
                 del self._stp_root[ip]
                 self._stp_changes.pop(ip, None)
-                await self._clear(
-                    "stp_root_changed", ip, "the switch is no longer in a tree"
-                )
-                await self._clear(
-                    "stp_topology_change", ip,
-                    "the switch is no longer in a tree",
-                )
+                await self._clear("stp_root_changed", ip, Text("stp.no_tree"))
+                await self._clear("stp_topology_change", ip, Text("stp.no_tree"))
 
         verdict = report.get("verdict", {})
         if verdict.get("verdict") == "fragmented":
@@ -1032,19 +1014,14 @@ class AlarmEngine:
                 )
                 await self._raise(
                     "stp_fragmented", "network",
-                    f"{len(roots)} separate spanning trees — {detail}. "
-                    f"Not necessarily a fault: BPDUs are untagged and "
-                    f"handled in the VLAN of the port they arrive on, so "
-                    f"segments whose trunk ports sit in different VLANs "
-                    f"form separate trees by design. Check the VLAN "
-                    f"membership of the trunks before treating it as one",
+                    Text("stp_fragmented.raise", count=len(roots), detail=detail),
                 )
         else:
             self._stp_fragmented_cycles = 0
             await self._clear(
                 "stp_fragmented", "network",
-                "one tree" if verdict.get("verdict") == "single"
-                else "no switch is running a spanning tree",
+                Text("stp_fragmented.single" if verdict.get("verdict") == "single"
+                     else "stp_fragmented.none"),
             )
 
     async def on_loop_detection(
@@ -1079,26 +1056,25 @@ class AlarmEngine:
         if data is None or not data.supported:
             return  # the model does not report it; see loopdetect.py
         now = time.time()
+        switch = Switch(ip, name)
         if data.enabled is False and stp_operating is True:
             await self._clear(
                 "loop_detection_disabled", ip,
-                "spanning tree is running on this switch",
+                Text("loop_detection_disabled.stp_on"),
             )
         elif data.enabled is False:
-            stp = (
-                "spanning tree on this switch is not visible over SNMP"
-                if stp_operating is None
-                else "spanning tree is not running on this switch"
+            stp = Text(
+                "loop_detection_disabled.stp_hidden" if stp_operating is None
+                else "loop_detection_disabled.stp_off"
             )
             await self._raise(
                 "loop_detection_disabled", ip,
-                f"{name}: Loop Detection is switched off globally and "
-                f"{stp} — nothing is watching for loops on it",
+                Text("loop_detection_disabled.raise", switch=switch, stp=stp),
             )
         else:
             await self._clear(
                 "loop_detection_disabled", ip,
-                "Loop Detection is switched on again",
+                Text("loop_detection_disabled.clear"),
             )
         for if_index, state in sorted(data.ports.items()):
             port = port_names.get(if_index) or str(if_index)
@@ -1110,31 +1086,32 @@ class AlarmEngine:
                 since = self._loop_since.setdefault(
                     subject, self._raised_at.get(("loop_detected", subject), now)
                 )
-                recovery = (
-                    f", the switch releases it {data.recover_time} s after "
-                    f"the loop is gone" if data.recover_time else ""
-                )
+                recovery = Text(
+                    "loop_detected.recovery", seconds=data.recover_time
+                ) if data.recover_time else ""
                 await self._raise(
                     "loop_detected", subject,
-                    f"{name}, port {port}: Loop Detection reports a loop "
-                    f"(raw status {state.status_raw}) since "
-                    f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(since))}. "
-                    f"The port is blocked by the switch{recovery}",
+                    Text("loop_detected.raise", switch=switch, port=port,
+                         raw=state.status_raw, since=since, recovery=recovery),
                 )
             elif (("loop_detected", subject)) in self._active:
                 since = self._loop_since.pop(subject, None)
-                held = f" after {_fmt_held(now - since)}" if since else ""
+                lasted = Text(
+                    "loop_detected.held", seconds=now - since
+                ) if since else ""
                 await self._clear(
                     "loop_detected", subject,
-                    f"the loop is gone{held}; the port reports "
-                    f"{state.status_raw} again",
+                    Text("loop_detected.clear", held=lasted, raw=state.status_raw),
                 )
             else:
                 self._loop_since.pop(subject, None)
 
-    async def on_new_macs(self, new_macs: list[str], details: dict[str, str]) -> None:
+    async def on_new_macs(self, new_macs: list[str], details: dict[str, Text]) -> None:
         for mac in new_macs:
-            await self._raise("new_mac", mac, details.get(mac, ""), auto_clear=True)
+            await self._raise(
+                "new_mac", mac, details.get(mac) or Text("new_mac.none"),
+                auto_clear=True,
+            )
 
     async def manual_clear(
         self, alarm_id: int, user: str = ""
@@ -1164,7 +1141,7 @@ class AlarmEngine:
                  alarm_type, subject, alarm_id,
                  f" by {user}" if user else "")
         await self._notifier.notify(
-            alarm_type, subject, row["severity"], "cleared manually",
+            alarm_type, subject, row["severity"], Text("manual.clear"),
             cleared=True, display=display_subject(subject),
         )
         return row
@@ -1172,7 +1149,7 @@ class AlarmEngine:
     # ---------- transitions ----------
 
     async def _hysteresis(
-        self, alarm_type: str, subject: str, over: bool, message: str
+        self, alarm_type: str, subject: str, over: bool, message: Text
     ) -> None:
         key = (alarm_type, subject)
         if over:
@@ -1185,10 +1162,10 @@ class AlarmEngine:
         if self._over.get(key, 0) >= cycles:
             await self._raise(alarm_type, subject, message)
         elif key in self._active and self._under.get(key, 0) >= cycles:
-            await self._clear(alarm_type, subject, "back below the threshold")
+            await self._clear(alarm_type, subject, Text("threshold.clear"))
 
     async def _raise(
-        self, alarm_type: str, subject: str, message: str,
+        self, alarm_type: str, subject: str, message: Text,
         auto_clear: bool = False, severity: str | None = None,
     ) -> None:
         key = (alarm_type, subject)
@@ -1206,7 +1183,7 @@ class AlarmEngine:
         if alarm_type == "port_errors":
             self._errors_seen[subject] = ts
         inserted = await asyncio.to_thread(
-            self._db.raise_alarm, alarm_type, subject, severity, message, ts,
+            self._db.raise_alarm, alarm_type, subject, severity, message.plain(), ts,
             auto_clear,
         )
         if not inserted:
@@ -1215,7 +1192,7 @@ class AlarmEngine:
             return
         if not auto_clear:
             self._active.add((alarm_type, subject))
-            self._texts[key] = message
+            self._texts[key] = message.plain()
             self._raised_at[key] = ts
         await asyncio.to_thread(
             self._db.add_event, ts, "alarm_raised", subject,
@@ -1230,7 +1207,7 @@ class AlarmEngine:
         )
 
     async def _restate(
-        self, alarm_type: str, subject: str, message: str,
+        self, alarm_type: str, subject: str, message: Text,
         level: int = logging.DEBUG,
     ) -> bool:
         """Brings the text of a standing alarm up to date (v0.8.9).
@@ -1239,12 +1216,12 @@ class AlarmEngine:
         not a raise for flap damping, and nothing at all when the words
         are the ones already there."""
         key = (alarm_type, subject)
-        if key not in self._active or self._texts.get(key) == message:
+        if key not in self._active or self._texts.get(key) == message.plain():
             return False
         updated = await asyncio.to_thread(
-            self._db.refresh_alarm_message, alarm_type, subject, message
+            self._db.refresh_alarm_message, alarm_type, subject, message.plain()
         )
-        self._texts[key] = message
+        self._texts[key] = message.plain()
         if updated:
             log.log(
                 level, "Alarm text brought up to date: %s %s — %s",
@@ -1260,7 +1237,7 @@ class AlarmEngine:
         return min(first, raised) if raised else first
 
     async def _clear(
-        self, alarm_type: str, subject: str, message: str, note: str = ""
+        self, alarm_type: str, subject: str, message: Text, note: str = ""
     ) -> None:
         if (alarm_type, subject) not in self._active:
             return
@@ -1291,7 +1268,7 @@ class AlarmEngine:
         )
 
     async def service_alarm(
-        self, alarm_type: str, subject: str, active: bool, message: str
+        self, alarm_type: str, subject: str, active: bool, message: Text
     ) -> None:
         """An alarm about MoonLan itself rather than the network — the
         certificate it serves running out, say: raised or cleared by
@@ -1345,8 +1322,8 @@ class AlarmEngine:
             )
             await self._notifier.notify(
                 alarm_type, subject, severity,
-                f"{len(history)} raises in "
-                f"{_fmt_window(cfg.flap_window_seconds)}, notifications muted",
+                Text("flapping.raise", count=len(history),
+                     window=cfg.flap_window_seconds),
                 head="FLAPPING", display=display_subject(subject),
             )
             return True
@@ -1366,6 +1343,6 @@ class AlarmEngine:
             log.info("Flapping ended: %s %s", alarm_type, subject)
             await self._notifier.notify(
                 alarm_type, subject, SEVERITIES[alarm_type],
-                "flapping ended", head="FLAPPING",
+                Text("flapping.ended"), head="FLAPPING",
                 display=display_subject(subject),
             )

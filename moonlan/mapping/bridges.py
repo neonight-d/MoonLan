@@ -11,6 +11,7 @@ Nothing here imports moonlan.server.
 from __future__ import annotations
 
 from .. import demo
+from ..alarm_texts import Switch, Text
 from ..derived import _uplink_ports
 from ..runtime import rt
 from ..snmp_collector import SwitchData
@@ -124,14 +125,15 @@ def _suppressed_bridges(
         b["chassis_id"]: (b["switch"], b["port"], b.get("mgmt_ip", ""))
         for b in bridges
     })
-    suppressed: dict[str, str] = {}
+    suppressed: dict[str, Text] = {}
     for chassis_id, (switch_ip, port, mgmt_ip) in located.items():
         if (switch_ip, port) in uplinks:
-            suppressed[chassis_id] = (
-                f"{switch_ip} {port} is listed in uplink_ports"
+            suppressed[chassis_id] = Text(
+                "unmanaged_bridge_detected.uplink", switch=Switch(switch_ip),
+                port=port,
             )
         elif chassis_id.lower() in known or (mgmt_ip or "").lower() in known:
-            suppressed[chassis_id] = "listed in known_bridges"
+            suppressed[chassis_id] = Text("unmanaged_bridge_detected.known")
         elif chassis_id.lower() in ours:
             suppressed[chassis_id] = ours[chassis_id.lower()]
         elif (mgmt_ip or "").lower() in ours:
@@ -155,14 +157,16 @@ def _polled_identities() -> dict[str, str]:
     known by (bridge base MAC, interface MACs, its management-IP MAC
     from ARP) — a neighbour may name any of them as the chassis id.
     """
-    ours: dict[str, str] = {}
+    ours: dict[str, Text] = {}
     for ip in _infrastructure():
-        ours[ip.lower()] = (
-            "it is a router MoonLan polls" if ip in set(rt.config.routers)
-            else "it is a switch MoonLan polls"
+        ours[ip.lower()] = Text(
+            "unmanaged_bridge_detected.router" if ip in set(rt.config.routers)
+            else "unmanaged_bridge_detected.switch"
         )
     for ip, sw in rt.switch_data.items():
-        why = f"it is {sw.sys_name or ip}, a switch MoonLan polls"
+        why = Text(
+            "unmanaged_bridge_detected.polled", switch=Switch(ip, sw.sys_name or ip)
+        )
         for mac in sw.own_macs:
             ours[mac.lower()] = why
         if sw.bridge_mac:
