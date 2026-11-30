@@ -14,6 +14,15 @@ subscription whose set of alarm types has it (moonlan/subscriptions.py).
 An address in both gets one message. Repeats and flapping are damped
 once, for everybody: a subscription does not get round them.
 
+What a notification says (v0.8.15): three lines — the head word and
+the title of the alarm type, what it is about by the names people know
+it by (alarm_names.py, handed in by server.py as `names`), and the
+text, with how long the alarm lasted when it clears. A mail's subject
+is the first line with a short form of the second; syslog gets one
+line with the type's code in it, for filters. Telegram stays within
+its 4096 characters by cutting names, not the message. The demo logs
+the single line MoonLan always sent instead.
+
 Channel check from the command line:
 
     python -m moonlan.notify --test
@@ -34,6 +43,7 @@ import urllib.request
 from dataclasses import dataclass
 from email.message import EmailMessage
 
+from .alarm_texts import TELEGRAM_LIMIT, compose, one_line
 from .config import Config, NotificationsConfig
 
 log = logging.getLogger(__name__)
@@ -53,11 +63,10 @@ def format_text(
     message: str,
     cleared: bool,
     head: str | None = None,
+    lang: str = "en",
 ) -> str:
-    if head is None:
-        head = "CLEARED" if cleared else severity.upper()
-    text = f"[MoonLan] {head} {alarm_type}: {subject}"
-    return f"{text} — {message}" if message else text
+    """The single line: [MoonLan] CRITICAL <type>: <subject> — <text>"""
+    return one_line(alarm_type, subject, severity, message, cleared, head, lang)
 
 
 def channel_state(cfg: NotificationsConfig) -> dict[str, dict]:
@@ -110,6 +119,9 @@ class Notifier:
         # [Recipient] — confirmed and enabled ones, of enabled accounts.
         # server.py sets it; None — nobody's.
         self.personal = None
+        # () -> a names function for one notification (alarm_names.py);
+        # server.py sets it. None — addresses, as the journal has them.
+        self.names = None
         # (type, subject, cleared) -> unix time of the last delivery.
         # Raises and clears are throttled separately so a clear arriving
         # right after a raise is not swallowed by the cooldown.
@@ -158,16 +170,18 @@ class Notifier:
         cleared: bool = False,
         head: str | None = None,
         display: str | None = None,
+        raised_at: float | None = None,
     ) -> None:
-        """head overrides the [MoonLan] <HEAD> prefix (e.g. FLAPPING);
-        display replaces the raw subject in the text with a
-        human-readable one (e.g. "LAG Gi0/1+Gi0/2")."""
-        text = format_text(
-            alarm_type, display or subject, severity, message, cleared, head
-        )
+        """head overrides the head word (FLAPPING); display is the
+        subject in the demo's line (e.g. "10.1.0.10 LAG Gi0/1+Gi0/2");
+        raised_at — when a clearing alarm was raised, for how long it
+        lasted."""
         if self._demo:
             if self._routing.get(alarm_type):
-                log.info("NOTIFY (demo): %s", text)
+                log.info("NOTIFY (demo): %s", format_text(
+                    alarm_type, display or subject, severity, message, cleared,
+                    head, self.language(),
+                ))
             return
         # the personal subscriptions are read from the database
         plan = await asyncio.to_thread(self.plan, alarm_type)
@@ -178,10 +192,48 @@ class Notifier:
         if now - self._last_sent.get(key, 0) < self._cfg.cooldown_seconds:
             return
         self._last_sent[key] = now
+        event = {
+            "alarm_type": alarm_type, "subject": subject, "severity": severity,
+            "message": message, "cleared": cleared, "head": head,
+            "raised_at": raised_at, "now": now,
+        }
+        names = await asyncio.to_thread(self.namer)
         await asyncio.gather(*(
-            asyncio.to_thread(self.deliver, channel, recipients, text, severity)
+            asyncio.to_thread(self.send_channel, channel, recipients, event, names)
             for channel, recipients in plan.items()
         ))
+
+    def language(self) -> str:
+        """The language of the shared channels"""
+        return "en"
+
+    def namer(self):
+        """A names function for one notification, or None. A failure
+        to read the names costs the names, never the notification."""
+        if self.names is None:
+            return None
+        try:
+            return self.names()
+        except Exception as exc:  # noqa: BLE001 — addresses will do
+            log.warning("Notification names could not be read: %s", exc)
+            return None
+
+    def send_channel(self, channel: str, recipients: list[Recipient],
+                     event: dict, names=None) -> None:
+        """One alarm event to the recipients of one channel, in the
+        channel's own form"""
+        lang = self.language()
+        severity = event["severity"]
+        if channel == "telegram":
+            notice = compose(**event, lang=lang, names=names, limit=TELEGRAM_LIMIT)
+            self.deliver(channel, recipients, notice.text(), severity)
+            return
+        notice = compose(**event, lang=lang, names=names)
+        if channel == "email":
+            self.deliver(channel, recipients, notice.text(), severity,
+                         notice.mail_subject)
+        else:
+            self.deliver(channel, recipients, notice.syslog, severity)
 
     def deliver(self, channel: str, recipients: list[Recipient], text: str,
                 severity: str = "info", subject: str | None = None) -> int:

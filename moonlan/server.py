@@ -21,8 +21,8 @@ import types
 from fastapi import FastAPI
 
 from . import (
-    __version__, counters, demo, https, oui, probes, routes, settings, signin,
-    subscriptions,
+    __version__, alarm_names, counters, demo, https, oui, probes, routes,
+    settings, signin, subscriptions,
 )
 from .alarms import AlarmEngine
 from .config import Config, load_config
@@ -195,6 +195,8 @@ rt.personal = subscriptions.Subscriptions(
     rt.accounts, rt.db, rt.config, rt.notifier, demo=rt.config.demo
 )
 rt.notifier.personal = rt.personal.recipients
+# a notification names what it is about as the map does (v0.8.15)
+rt.notifier.names = alarm_names.namer
 rt.alarm_engine = AlarmEngine(
     rt.db, rt.notifier, rt.config.thresholds, rt.config.notifications
 )

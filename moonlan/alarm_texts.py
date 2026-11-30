@@ -21,8 +21,15 @@ finished names, so one Text is written two ways:
 Template fields are str.format fields with conversions of this module's
 own: !w a moment ("2026-11-30 14:05"), !S a moment with seconds, !T the
 time of day or "?" for none, !D a date, !W a configured window ("2h",
-"10m"), !H how long something held ("1 m 12 s"). A Text among the
-parameters is written in the same language as the one holding it.
+"10m"), !H how long something held ("1 m 12 s"). A format spec of
+"#one|few|many" writes the number with the word in its plural form
+("#one|other" in English). A Text among the parameters is written in
+the same language as the one holding it.
+
+`compose()` puts a notification together (v0.8.15): the head line with
+the title of the type, the line of what it is about — a switch, its
+port, an aggregate, a device, a bridge, by the names a notification
+uses — and the text, with how long the alarm lasted when it clears.
 
 Layer 0: nothing here reads the running service.
 """
@@ -73,6 +80,35 @@ class Devices:
 
     def __str__(self) -> str:
         return written_list([str(d) for d in self.items])
+
+
+@dataclass(frozen=True)
+class Port:
+    """A switch's port; names() of it is the label of what is drawn
+    on it (a note) or the port's own description, None for neither"""
+
+    ip: str
+    port: str
+
+
+@dataclass(frozen=True)
+class Lag:
+    """An aggregate by its members ("Gi0/1+Gi0/2"); names() of it is
+    the switch's own number of the group, None where it gave none"""
+
+    ip: str
+    members: str
+
+
+@dataclass(frozen=True)
+class Bridge:
+    """A neighbour by its chassis id; names() of it — its LLDP name or
+    a note's label"""
+
+    chassis: str
+
+    def __str__(self) -> str:
+        return self.chassis
 
 
 LIST_SHOWN = 5
@@ -250,7 +286,179 @@ EN: dict[str, str] = {
     "flapping.ended": "flapping ended",
 }
 
-TEMPLATES: dict[str, dict[str, str]] = {"en": EN}
+RU: dict[str, str] = {
+    # host_down
+    "host_down.raise": "{device} не отвечает на пинг с {since!w}",
+    "host_down.clear": "{device} снова отвечает на пинг",
+    "host_down.removed": "хост удалён из учёта",
+    # port_hosts_down
+    "port_hosts_down.raise": (
+        "{devices:#устройство замолчало|устройства замолчали|устройств замолчали} "
+        "разом в {at!w}; молчат {count} из {devices}: {silent}"
+    ),
+    "port_hosts_down.clear": "{answering} из {devices} снова отвечают",
+    # switch_down
+    "switch_down.raise": "{switch} не отвечает по SNMP с {since!w}",
+    "switch_down.clear": "опрос по SNMP восстановлен",
+    # switch_stale
+    "switch_stale.raise": "{head}. {tail}",
+    "switch_stale.since_poll": (
+        "{switch} {did} полный опрос с {at!w}; на карте {shown}"
+    ),
+    "switch_stale.since_start": (
+        "{switch} {did} полный опрос с запуска службы в {at!w}; на карте "
+        "пустой узел"
+    ),
+    "switch_stale.did_not": "не завершил",
+    "switch_stale.did_answer": "отвечает, но не завершил",
+    "switch_stale.shown_saved": "данные того опроса, сохранённые до перезапуска",
+    "switch_stale.shown_run": "тот опрос, сделанный этим запуском службы",
+    "switch_stale.tail_unknown": (
+        "Время опроса кончилось раньше первого ответа, поэтому неизвестно, "
+        "доступен ли он, — дайте ему больше времени"
+    ),
+    "switch_stale.tail_reachable": (
+        "Он доступен — для него мало времени опроса, это не упавший коммутатор"
+    ),
+    "switch_stale.unlisted": "его больше нет в switches:",
+    "switch_stale.silent": (
+        "он перестал отвечать — со второго пропущенного опроса за ним "
+        "следит switch_down"
+    ),
+    "switch_stale.polled": "полный опрос снова завершился",
+    # port counters
+    "port_discards.raise": (
+        "{discards:.0f} отбрасываний в минуту (вход: {in_rate:.0f}, выход: "
+        "{out_rate:.0f}) в {at!w} (порог {limit:g} в минуту)"
+    ),
+    "port_util.raise": (
+        "загрузка {util:.0f}% от {speed} Мбит/с в {at!w} (порог {limit:g}%)"
+    ),
+    "port_errors.raise": (
+        "{errors:.1f} ошибок в минуту (вход: {in_rate:.1f}, выход: "
+        "{out_rate:.1f}{share}) в {at!w} (порог {limit})"
+    ),
+    "port_errors.share": ", {percent:.3f}% кадров",
+    "port_errors.limit": "{per_minute:g} в минуту",
+    "port_errors.limit_share": "{per_minute:g} в минуту и {percent:g}% кадров",
+    "threshold.clear": "снова ниже порога",
+    # lag_degraded
+    "lag_degraded.raise": "в работе {up} из {total} участников LAG",
+    "lag_degraded.clear": "в работе все участники LAG ({total})",
+    # port_frame_corruption
+    "port_frame_corruption.raise": "{finding}{errors}{confirmed}",
+    "port_frame_corruption.one": (
+        "{count:#искажённая копия|искажённые копии|искажённых копий} "
+        "{sample}{maker} в таблице MAC ({copies}) — все одного адреса: "
+        "вероятнее неисправен его сетевой адаптер; попробуйте устройство "
+        "через другой адаптер"
+    ),
+    "port_frame_corruption.maker": " ({maker})",
+    "port_frame_corruption.many": (
+        "{count:#искажённая копия|искажённые копии|искажённых копий} "
+        "{addresses:#адреса|адресов|адресов} в таблице MAC ({copies}) — "
+        "вероятнее кабель, патч-корд, порт или неуправляемый коммутатор за ним"
+    ),
+    "port_frame_corruption.errors": "; входящих ошибок за {minutes:g} мин: {errors}",
+    "port_frame_corruption.confirmed": "; подтверждено счётчиками ошибок порта",
+    "port_frame_corruption.clear": "ни одного искажённого MAC за {window!W}",
+    # port_flapping
+    "port_flapping.raise": (
+        "линк сменил состояние {flaps:#раз|раза|раз} за {window:g} мин, "
+        "последний — в {last!T}"
+    ),
+    "port_flapping.clear": "ни одной смены линка за {window:g} мин",
+    # unmanaged_bridge_detected
+    "unmanaged_bridge_detected.raise": (
+        "{name} ({chassis}{address}) объявляет себя мостом за {switch}, "
+        "порт {port}, — коммутатор, который никто не опрашивает"
+    ),
+    "unmanaged_bridge_detected.assumed": (
+        "{name} ({chassis}{address}) за {switch}, порт {port}, — вероятно, "
+        "мост: коммутатор не сообщает возможностей ни одного соседа, так что "
+        "это вывод, а не его собственное заявление"
+    ),
+    "unmanaged_bridge_detected.address": ", {ip}",
+    "unmanaged_bridge_detected.clear": "пропал из LLDP на {window!W}",
+    "unmanaged_bridge_detected.uplink": "{switch} {port} указан в uplink_ports",
+    "unmanaged_bridge_detected.known": "указан в known_bridges",
+    "unmanaged_bridge_detected.router": "это маршрутизатор, который опрашивает MoonLan",
+    "unmanaged_bridge_detected.switch": "это коммутатор, который опрашивает MoonLan",
+    "unmanaged_bridge_detected.polled": "это {switch}, коммутатор, который опрашивает MoonLan",
+    # spanning tree
+    "stp_root_changed.raise": "{switch} теперь следует за корнем {root} (был {was})",
+    "stp_root_changed.clear": "корень {root} снова стабилен",
+    "stp_topology_change.raise": (
+        "{switch} в {at!w}: {delta:#изменение|изменения|изменений} топологии "
+        "за один скан (предел {limit})"
+    ),
+    "stp_topology_change.clear": (
+        "{delta:#изменение|изменения|изменений} топологии с прошлого скана"
+    ),
+    "stp.no_tree": "коммутатор больше не в дереве",
+    "stp_fragmented.raise": (
+        "{count:#отдельное остовное дерево|отдельных остовных дерева|"
+        "отдельных остовных деревьев} — {detail}. Не обязательно "
+        "неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на "
+        "который пришли, поэтому сегменты, чьи магистральные порты в разных "
+        "VLAN, образуют отдельные деревья по замыслу. Проверьте членство "
+        "магистралей в VLAN, прежде чем считать это неисправностью"
+    ),
+    "stp_fragmented.single": "одно дерево",
+    "stp_fragmented.none": "ни на одном коммутаторе не работает остовное дерево",
+    # loop detection
+    "loop_detection_disabled.raise": (
+        "{switch}: Loop Detection выключен глобально, и {stp} — петли на нём "
+        "никто не отслеживает"
+    ),
+    "loop_detection_disabled.stp_hidden": (
+        "остовное дерево на этом коммутаторе не видно по SNMP"
+    ),
+    "loop_detection_disabled.stp_off": "остовное дерево на этом коммутаторе не работает",
+    "loop_detection_disabled.stp_on": "на этом коммутаторе работает остовное дерево",
+    "loop_detection_disabled.clear": "Loop Detection снова включён",
+    "loop_detected.raise": (
+        "{switch}, порт {port}: Loop Detection сообщает о петле (сырой статус "
+        "{raw}) с {since!S}. Коммутатор заблокировал порт{recovery}"
+    ),
+    "loop_detected.recovery": (
+        " и освободит его через {seconds} с после того, как петля пропадёт"
+    ),
+    "loop_detected.clear": "петля пропала{held}; порт снова сообщает {raw}",
+    "loop_detected.held": " через {seconds!H}",
+    # new_mac
+    "new_mac.by": "новое устройство производства {maker}",
+    "new_mac.unregistered": "новое устройство, его производителя нет в реестре IEEE,",
+    "new_mac.local": "новое устройство со случайным или заданным вручную адресом",
+    "new_mac.unknown": "новое устройство",
+    "new_mac.on_switch": "{who} на {switch}",
+    "new_mac.on_port": "{who} на {switch} {port}",
+    "new_mac.none": "",
+    # about MoonLan itself
+    "tls_cert_expiring.raise": (
+        "сертификат, который отдаёт MoonLan, кончается {ends!D}. Замените "
+        "{path} и перезапустите MoonLan: сертификат читается при запуске, "
+        "одного нового файла мало"
+    ),
+    "tls_cert_expiring.clear": "отдаётся сертификат, действующий до {ends!D}",
+    "passkey_clone_suspected.raise": (
+        "ключ {label!r} пользователя {account} ответил со счётчиком подписей "
+        "{counter} после {stored} (с {address}): возможно, есть копия ключа. "
+        "Вход с ним отклонён; если ключ не у владельца, удалите его — "
+        "python -m moonlan.users remove-passkey {account} {number}"
+    ),
+    # any alarm
+    "manual.clear": "снята вручную",
+    "janitor.gone": "предмета тревоги больше нет",
+    "legacy.subject": "устаревший ключ предмета",
+    "legacy.errors": "поднята по сумме ошибок и отбрасываний",
+    "flapping.raise": (
+        "{count:#подъём|подъёма|подъёмов} за {window!W}, уведомления приглушены"
+    ),
+    "flapping.ended": "флаппинг закончился",
+}
+
+TEMPLATES: dict[str, dict[str, str]] = {"en": EN, "ru": RU}
 LANGUAGES = tuple(TEMPLATES)
 
 # The title of each alarm type, the page's al_<type> (web/i18n.js)
@@ -276,6 +484,27 @@ TITLES: dict[str, dict[str, str]] = {
         "tls_cert_expiring": "Certificate ending",
         "passkey_clone_suspected": "Key may be copied",
     },
+    "ru": {
+        "host_down": "Хост недоступен",
+        "switch_down": "Коммутатор недоступен",
+        "switch_stale": "Данные коммутатора не обновляются",
+        "port_errors": "Ошибки на порту",
+        "port_discards": "Отбрасывания на порту",
+        "port_util": "Высокая загрузка порта",
+        "new_mac": "Новое устройство",
+        "port_hosts_down": "Массовое отключение хостов",
+        "lag_degraded": "Деградация LAG",
+        "port_frame_corruption": "Повреждение кадров",
+        "unmanaged_bridge_detected": "Неучтённый мост",
+        "stp_root_changed": "Смена корня STP",
+        "stp_topology_change": "Изменения топологии STP",
+        "stp_fragmented": "Фрагментация STP",
+        "port_flapping": "Флаппинг порта",
+        "loop_detected": "Петля на порту",
+        "loop_detection_disabled": "Loop Detection выключен",
+        "tls_cert_expiring": "Сертификат кончается",
+        "passkey_clone_suspected": "Ключ, возможно, скопирован",
+    },
 }
 
 # The head word of a notification line
@@ -284,7 +513,26 @@ HEADS: dict[str, dict[str, str]] = {
         "critical": "CRITICAL", "warning": "WARNING", "info": "INFO",
         "cleared": "CLEARED", "flapping": "FLAPPING",
     },
+    "ru": {
+        "critical": "КРИТИЧНО", "warning": "ВНИМАНИЕ", "info": "ИНФО",
+        "cleared": "СНЯТА", "flapping": "ФЛАППИНГ",
+    },
 }
+
+# The other words of a notification
+WORDS: dict[str, dict[str, str]] = {
+    "en": {
+        "port": "port", "lasted": "cleared after {duration}",
+        "network": "the network", "open": "“", "close": "”",
+    },
+    "ru": {
+        "port": "порт", "lasted": "длилась {duration}",
+        "network": "вся сеть", "open": "«", "close": "»",
+    },
+}
+
+# The units of a duration: seconds, minutes, hours
+UNITS = {"en": ("s", "min", "h"), "ru": ("с", "мин", "ч")}
 
 
 # ---------- units ----------
@@ -292,13 +540,22 @@ HEADS: dict[str, dict[str, str]] = {
 def window(seconds: float, lang: str = "en") -> str:
     """A configured window: whole hours or whole minutes"""
     seconds = int(seconds)
+    if lang != "en":
+        _s, minutes, hours = UNITS.get(lang, UNITS["en"])
+        if seconds % 3600 == 0:
+            return f"{seconds // 3600} {hours}"
+        return f"{seconds // 60} {minutes}"
     if seconds % 3600 == 0:
         return f"{seconds // 3600}h"
     return f"{seconds // 60}m"
 
 
 def held(seconds: float, lang: str = "en") -> str:
-    """How long something lasted, to the second under a minute"""
+    """How long something lasted, to the second under a minute. The
+    English words are the ones the engine always wrote ("1 m 12 s");
+    a notification uses duration()."""
+    if lang != "en":
+        return duration(seconds, lang)
     seconds = max(0, int(seconds))
     if seconds < 60:
         return f"{seconds} s"
@@ -307,18 +564,79 @@ def held(seconds: float, lang: str = "en") -> str:
     return f"{seconds // 3600} h {(seconds % 3600) // 60} m"
 
 
+def duration(seconds: float, lang: str = "en") -> str:
+    """How long an alarm lasted, for a notification read off the page:
+    "45 s", "1 min 12 s", "2 h 5 min" — the page's fmtDuration is
+    shorter ("1m"), too short for a message on its own"""
+    s, minutes, hours = UNITS.get(lang, UNITS["en"])
+    seconds = max(0, int(seconds))
+    if seconds < 60:
+        return f"{seconds} {s}"
+    if seconds < 3600:
+        return f"{seconds // 60} {minutes} {seconds % 60} {s}"
+    return f"{seconds // 3600} {hours} {(seconds % 3600) // 60} {minutes}"
+
+
+def plural(n, forms: list[str], lang: str) -> str:
+    """The form of a word for the number n: one|few|many in Russian,
+    one|other in English; a fraction takes the last"""
+    if n != int(n):
+        return forms[-1]
+    n = abs(int(n))
+    if lang == "ru" and len(forms) == 3:
+        if n % 10 == 1 and n % 100 != 11:
+            return forms[0]
+        if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+            return forms[1]
+        return forms[2]
+    return forms[0] if n == 1 else forms[-1]
+
+
 def moment(ts: float) -> str:
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
 
 
 # ---------- Text ----------
 
+def cut(text: str, width: int | None) -> str:
+    """A name shortened to `width` characters, "…" included"""
+    if width is None or len(text) <= width:
+        return text
+    return text[:max(1, width - 1)].rstrip() + "…"
+
+
+def written(ref, names: Names | None, short: bool = False,
+            width: int | None = None) -> str:
+    """A reference as a notification writes it: "<name> (<address>)",
+    or the address alone when nothing names it; `short` — the name
+    alone. Without names, as plain() writes it."""
+    if names is None:
+        return cut(str(ref), width)
+    name = names(ref)
+    if isinstance(ref, Device):
+        address = ref.ip or ref.mac
+        name = name or (ref.plain if ref.plain not in ("", ref.ip, ref.mac) else "")
+    elif isinstance(ref, Switch):
+        address = ref.ip
+        name = name or (ref.plain if ref.plain != ref.ip else "")
+    elif isinstance(ref, Bridge):
+        address = ref.chassis
+    else:
+        return cut(name or str(ref), width)
+    if name == address:
+        name = ""
+    if short:
+        return cut(name or address, width)
+    return f"{cut(name, width)} ({address})" if name else address
+
+
 class _Writer(string.Formatter):
     """str.format with this module's conversions and references"""
 
-    def __init__(self, lang: str, names: Names | None):
+    def __init__(self, lang: str, names: Names | None, width: int | None = None):
         self.lang = lang
         self.names = names
+        self.width = width
 
     def convert_field(self, value, conversion):
         if conversion == "w":
@@ -337,22 +655,23 @@ class _Writer(string.Formatter):
 
     def format_field(self, value, format_spec):
         if isinstance(value, Text):
-            return value.render(self.lang, self.names)
-        if isinstance(value, (Device, Switch)):
-            return self.name(value)
+            return _write(value.key, value.params, self.lang, self.names, self.width)
+        if isinstance(value, (Device, Switch, Bridge)):
+            return written(value, self.names, width=self.width)
         if isinstance(value, Devices):
-            return written_list([self.name(d) for d in value.items])
+            return written_list([written(d, self.names, width=self.width)
+                                 for d in value.items])
+        if format_spec.startswith("#"):
+            forms = format_spec[1:].split("|")
+            return f"{value} {plural(value, forms, self.lang)}"
         return super().format_field(value, format_spec)
 
-    def name(self, ref) -> str:
-        named = self.names(ref) if self.names is not None else None
-        return named or str(ref)
 
-
-def _write(key: str, params: dict, lang: str, names: Names | None) -> str:
+def _write(key: str, params: dict, lang: str, names: Names | None,
+           width: int | None = None) -> str:
     templates = TEMPLATES.get(lang, EN)
     template = templates.get(key, EN[key])
-    return _Writer(lang, names).vformat(template, (), params)
+    return _Writer(lang, names, width).vformat(template, (), params)
 
 
 class Text(str):
@@ -374,10 +693,11 @@ class Text(str):
     def plain(self) -> str:
         return str.__str__(self)
 
-    def render(self, lang: str = "en", names: Names | None = None) -> str:
-        if lang == "en" and names is None:
+    def render(self, lang: str = "en", names: Names | None = None,
+               width: int | None = None) -> str:
+        if lang == "en" and names is None and width is None:
             return self.plain()
-        return _write(self.key, self.params, lang, names)
+        return _write(self.key, self.params, lang, names, width)
 
 
 def title(alarm_type: str, lang: str = "en") -> str:
@@ -394,3 +714,154 @@ def fields(template: str) -> set[str]:
         name for _text, name, _spec, _conv in string.Formatter().parse(template)
         if name
     }
+
+
+# ---------- a notification ----------
+
+# what the subject of each kind of alarm is
+SWITCH_SUBJECTS = frozenset({
+    "switch_down", "switch_stale", "stp_root_changed", "stp_topology_change",
+    "loop_detection_disabled",
+})
+DEVICE_SUBJECTS = frozenset({"host_down", "new_mac"})
+BRIDGE_SUBJECTS = frozenset({"unmanaged_bridge_detected"})
+PORT_SUBJECTS = frozenset({
+    "port_errors", "port_discards", "port_util", "port_hosts_down",
+    "lag_degraded", "port_frame_corruption", "port_flapping", "loop_detected",
+})
+
+TELEGRAM_LIMIT = 4096
+# how far names are cut, one step after another, while a message is
+# longer than its channel takes
+WIDTHS = (48, 32, 20, 12, 6)
+
+
+def subject_ref(alarm_type: str, subject: str, message=None):
+    """What an alarm is about, as a reference; None — the subject is
+    written as it is. A device is the one in the text when the text
+    has it, with its address."""
+    if alarm_type in SWITCH_SUBJECTS:
+        return Switch(subject)
+    if alarm_type in DEVICE_SUBJECTS:
+        for value in getattr(message, "params", {}).values():
+            if isinstance(value, Device) and value.mac == subject:
+                return value
+        return Device(subject)
+    if alarm_type in BRIDGE_SUBJECTS:
+        return Bridge(subject)
+    if alarm_type in PORT_SUBJECTS:
+        ip, sep, port = subject.partition(":")
+        if not sep:
+            return None
+        if port.startswith("lag[") and port.endswith("]"):
+            return Lag(ip, port[4:-1])
+        return Port(ip, port)
+    return None
+
+
+def write_subject(alarm_type: str, subject: str, lang: str = "en",
+                  names: Names | None = None, message=None, short: bool = False,
+                  width: int | None = None) -> str:
+    """The line of what an alarm is about: "core-sw (10.1.0.10), port
+    Gi0/8 “Room 2”", "core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2", a
+    device, a bridge; `short` — names without addresses or labels, for
+    a mail's subject"""
+    words = WORDS.get(lang, WORDS["en"])
+    ref = subject_ref(alarm_type, subject, message)
+    if ref is None:
+        if alarm_type == "stp_fragmented" and subject == "network":
+            return words["network"]
+        return subject
+    if isinstance(ref, (Port, Lag)):
+        switch = written(Switch(ref.ip), names, short, width)
+        if isinstance(ref, Lag):
+            number = names(ref) if names is not None else None
+            lag = f"LAG {number} · {ref.members}" if number else f"LAG {ref.members}"
+            return f"{switch}, {lag}"
+        line = f"{switch}, {words['port']} {ref.port}"
+        label = names(ref) if names is not None and not short else None
+        if label:
+            line += f" {words['open']}{cut(label, width)}{words['close']}"
+        return line
+    return written(ref, names, short, width)
+
+
+def head_word(severity: str, cleared: bool = False, head: str | None = None,
+              lang: str = "en") -> str:
+    """CRITICAL / CLEARED / FLAPPING … in the language"""
+    if head is not None:
+        return HEADS.get(lang, HEADS["en"]).get(head.lower(), head)
+    return HEADS.get(lang, HEADS["en"]).get(
+        "cleared" if cleared else severity, severity.upper()
+    )
+
+
+def one_line(alarm_type: str, subject: str, severity: str, message,
+             cleared: bool = False, head: str | None = None,
+             lang: str = "en") -> str:
+    """The notification line as it always was, in a language:
+    "[MoonLan] CRITICAL port_hosts_down: <subject> — <text>". In English
+    it is the line MoonLan has sent since v0.4; the demo logs it."""
+    text = f"[MoonLan] {head_word(severity, cleared, head, lang)} {alarm_type}: {subject}"
+    body = message.render(lang) if isinstance(message, Text) else str(message or "")
+    return f"{text} — {body}" if body else text
+
+
+@dataclass(frozen=True)
+class Notice:
+    """One notification in one language: the head line, the line of
+    what it is about, the text; a mail's subject and the syslog line"""
+
+    head: str
+    subject: str
+    body: str
+    mail_subject: str
+    syslog: str
+
+    def text(self) -> str:
+        return "\n".join(line for line in (self.head, self.subject, self.body) if line)
+
+
+def compose(alarm_type: str, subject: str, severity: str, message,
+            lang: str = "en", names: Names | None = None, *,
+            cleared: bool = False, head: str | None = None,
+            raised_at: float | None = None, now: float | None = None,
+            limit: int | None = None) -> Notice:
+    """A notification of one alarm event, `limit` characters at most
+    for text(): names are cut, step by step, rather than the message"""
+    for width in (None, *WIDTHS):
+        notice = _compose(alarm_type, subject, severity, message, lang, names,
+                          cleared, head, raised_at, now, width)
+        if limit is None or len(notice.text()) <= limit:
+            return notice
+    over = len(notice.text()) - limit
+    body = notice.body[:max(0, len(notice.body) - over - 1)] + "…"
+    return Notice(notice.head, notice.subject, body, notice.mail_subject,
+                  notice.syslog)
+
+
+def _compose(alarm_type, subject, severity, message, lang, names, cleared,
+             head, raised_at, now, width) -> Notice:
+    words = WORDS.get(lang, WORDS["en"])
+    word = head_word(severity, cleared, head, lang)
+    name = title(alarm_type, lang)
+    first = f"[MoonLan] {word} — {name}"
+    about = write_subject(alarm_type, subject, lang, names, message, width=width)
+    if isinstance(message, Text):
+        body = message.render(lang, names, width)
+    else:
+        body = str(message or "")
+    if cleared and head is None and raised_at:
+        lasted = words["lasted"].format(
+            duration=duration((now or time.time()) - raised_at, lang)
+        )
+        body = f"{body} · {lasted}" if body else lasted
+    short = write_subject(alarm_type, subject, lang, names, message, short=True,
+                          width=width)
+    quoted = f"{words['open']}{name}{words['close']}"
+    syslog = f"[MoonLan] {word} {alarm_type} {quoted}: {about}"
+    return Notice(
+        head=first, subject=about, body=body,
+        mail_subject=f"{first}: {short}",
+        syslog=f"{syslog} — {body}" if body else syslog,
+    )

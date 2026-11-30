@@ -1,0 +1,404 @@
+"""What a notification says, in English and in Russian (v0.8.15).
+
+A notification used to be one line with the code of the alarm type and
+bare addresses: "[MoonLan] CRITICAL port_hosts_down: 10.1.0.21:Gi0/8 —
+6 devices went silent …". Now Telegram and a mail get three lines —
+the head word and the title of the type, what it is about by the names
+people know it by, the text — and a clear says how long the alarm
+lasted. Syslog keeps one line, with the type's code for filters.
+
+The samples of every alarm type, both languages, with names and
+without, are held to tests/fixtures/notification-samples.txt, written
+only on request:
+
+    MOONLAN_RECORD_SAMPLES=1 python -m unittest tests.test_notification_texts
+
+Run with:  python -m unittest discover -s tests
+"""
+
+import asyncio
+import logging
+import os
+import sys
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import service_fixture  # noqa: E402,F401  (a config for server)
+
+from moonlan import alarm_names, server  # noqa: E402
+from moonlan.alarm_texts import (  # noqa: E402
+    TELEGRAM_LIMIT, Bridge, Device, Devices, Lag, Port, Switch, Text, compose,
+    duration, one_line,
+)
+from moonlan.alarms import (  # noqa: E402
+    FLAP_TYPES, SEVERITIES, _mass_text, stale_cleared_words, stale_switch_message,
+)
+from moonlan.config import Config  # noqa: E402
+from moonlan.notify import Notifier, Recipient  # noqa: E402
+from moonlan.snmp_collector import PortInfo, SwitchData  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+SAMPLES = HERE / "fixtures" / "notification-samples.txt"
+RECORD = os.environ.get("MOONLAN_RECORD_SAMPLES") == "1"
+
+T = 1798761600  # 2027-01-01 00:00 UTC
+ACCESS, CORE = "10.1.0.21", "10.1.0.10"
+PRINTER = Device("02:ee:00:00:00:05", "10.1.6.5", "10.1.6.5")
+
+
+def names(ref):
+    """A names function as alarm_names gives, over a small network"""
+    if isinstance(ref, Switch):
+        return {ACCESS: "access-sw-1", CORE: "core-sw"}.get(ref.ip)
+    if isinstance(ref, Device):
+        return {"02:ee:00:00:00:05": "Printer, room 2"}.get(ref.mac)
+    if isinstance(ref, Port):
+        return "Room 2" if ref.port == "Gi0/8" else None
+    if isinstance(ref, Lag):
+        return "1"
+    if isinstance(ref, Bridge):
+        return "ap-hall"
+    return None
+
+
+def silent():
+    others = [Device(f"02:ee:00:00:00:{i:02x}", f"10.1.6.{i}", f"10.1.6.{i}")
+              for i in range(6, 11)]
+    return [PRINTER] + others
+
+
+BRIDGE_WORDS = {
+    "name": "ap-hall", "chassis": "02:ee:00:00:55:01",
+    "address": Text("unmanaged_bridge_detected.address", ip="10.1.6.40"),
+    "switch": Switch(ACCESS), "port": "Gi0/9",
+}
+
+# type -> (subject, raise, clear or None)
+CASES = {
+    "host_down": ("02:ee:00:00:00:05",
+                  Text("host_down.raise", device=PRINTER, since=T),
+                  Text("host_down.clear", device=PRINTER)),
+    "switch_down": (ACCESS,
+                    Text("switch_down.raise", switch=Switch(ACCESS, "access-sw-1"), since=T),
+                    Text("switch_down.clear")),
+    "switch_stale": (ACCESS,
+                     stale_switch_message("access-sw-1", {"answered": True, "polled_at": T}, ACCESS),
+                     stale_cleared_words({"answered": True})),
+    "port_errors": (f"{ACCESS}:Gi0/8",
+                    Text("port_errors.raise", errors=12.5, in_rate=12.0, out_rate=0.5,
+                         share=Text("port_errors.share", percent=0.25), at=T,
+                         limit=Text("port_errors.limit_share", per_minute=10, percent=0.1)),
+                    Text("threshold.clear")),
+    "port_discards": (f"{ACCESS}:Gi0/8",
+                      Text("port_discards.raise", discards=150, in_rate=100, out_rate=50,
+                           at=T, limit=100),
+                      Text("threshold.clear")),
+    "port_util": (f"{ACCESS}:Gi0/25",
+                  Text("port_util.raise", util=93.4, speed=1000, at=T, limit=90),
+                  Text("threshold.clear")),
+    "new_mac": ("02:ee:00:00:00:07",
+                Text("new_mac.on_port", who=Text("new_mac.by", maker="Example Corp"),
+                     switch=Switch(ACCESS, f"access-sw-1 ({ACCESS})"), port="Gi0/9"),
+                None),
+    "port_hosts_down": (f"{ACCESS}:Gi0/8", _mass_text(T, 6, silent()),
+                        Text("port_hosts_down.clear", answering=6, devices=6)),
+    "lag_degraded": (f"{CORE}:lag[Gi0/1+Gi0/2]",
+                     Text("lag_degraded.raise", up=1, total=2),
+                     Text("lag_degraded.clear", total=2)),
+    "port_frame_corruption": (
+        f"{ACCESS}:Gi0/11",
+        Text("port_frame_corruption.raise",
+             finding=Text("port_frame_corruption.one", count=6, sample="02:ee:00:00:00:21",
+                          maker=Text("port_frame_corruption.maker", maker="Example Corp"),
+                          copies="02:ee:00:00:01:21, 02:ee:00:00:02:21"),
+             errors=Text("port_frame_corruption.errors", minutes=10, errors=31),
+             confirmed=Text("port_frame_corruption.confirmed")),
+        Text("port_frame_corruption.clear", window=600)),
+    "unmanaged_bridge_detected": (
+        "02:ee:00:00:55:01", Text("unmanaged_bridge_detected.raise", **BRIDGE_WORDS),
+        Text("unmanaged_bridge_detected.clear", window=600)),
+    "stp_root_changed": (CORE,
+                         Text("stp_root_changed.raise", switch=Switch(CORE, "core-sw"),
+                              root="8000.02ee00000001", was="8000.02ee00000002"),
+                         Text("stp_root_changed.clear", root="8000.02ee00000001")),
+    "stp_topology_change": (CORE,
+                            Text("stp_topology_change.raise", switch=Switch(CORE, "core-sw"),
+                                 at=T, delta=5, limit=2),
+                            Text("stp_topology_change.clear", delta=0)),
+    "stp_fragmented": ("network",
+                       Text("stp_fragmented.raise", count=2,
+                            detail=f"8000.02ee00000001: {CORE}; 8000.02ee00000003: 10.1.0.22"),
+                       Text("stp_fragmented.single")),
+    "port_flapping": (f"{ACCESS}:Gi0/3",
+                      Text("port_flapping.raise", flaps=4, window=10.0, last=T),
+                      Text("port_flapping.clear", window=10.0)),
+    "loop_detected": (f"{ACCESS}:Gi0/4",
+                      Text("loop_detected.raise", switch=Switch(ACCESS, "access-sw-1"),
+                           port="Gi0/4", raw="2", since=T,
+                           recovery=Text("loop_detected.recovery", seconds=60)),
+                      Text("loop_detected.clear", held=Text("loop_detected.held", seconds=72),
+                           raw="1")),
+    "loop_detection_disabled": (
+        "10.1.0.22",
+        Text("loop_detection_disabled.raise", switch=Switch("10.1.0.22", "access-sw-2"),
+             stp=Text("loop_detection_disabled.stp_off")),
+        Text("loop_detection_disabled.clear")),
+    "tls_cert_expiring": ("moonlan.test",
+                          Text("tls_cert_expiring.raise", ends=T, path="/etc/moonlan/cert.pem"),
+                          Text("tls_cert_expiring.clear", ends=T + 86400 * 365)),
+    "passkey_clone_suspected": (
+        "vera: key 1",
+        Text("passkey_clone_suspected.raise", label="key 1", account="vera", counter=3,
+             stored=9, address="10.1.6.5", number=1),
+        None),
+}
+
+
+def notice_lines(notice):
+    return [*notice.text().splitlines(), "  mail: " + notice.mail_subject,
+            "  syslog: " + notice.syslog]
+
+
+def samples() -> list[str]:
+    lines = []
+    for alarm_type, (subject, raised, cleared) in CASES.items():
+        severity = SEVERITIES[alarm_type]
+        events = [("raise", raised, {})]
+        if cleared is not None:
+            events.append(("clear", cleared, {"cleared": True, "raised_at": T, "now": T + 72}))
+        if alarm_type in FLAP_TYPES:
+            events.append(("flapping", Text("flapping.raise", count=3, window=7200),
+                           {"head": "FLAPPING"}))
+        for event, message, extra in events:
+            for lang in ("en", "ru"):
+                for named, how in ((names, "names"), (None, "addresses")):
+                    lines.append(f"## {alarm_type} {event} {lang} {how}")
+                    lines += notice_lines(compose(
+                        alarm_type, subject, severity, message, lang, named, **extra))
+    return lines
+
+
+class UtcTest(unittest.TestCase):
+    """Times in the samples are written in UTC"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tz = os.environ.get("TZ")
+        os.environ["TZ"] = "UTC"
+        time.tzset()
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._tz is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = cls._tz
+        time.tzset()
+
+
+class SamplesTest(UtcTest):
+    def test_every_type_in_both_languages(self):
+        lines = samples()
+        if RECORD:
+            SAMPLES.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            return
+        kept = SAMPLES.read_text(encoding="utf-8").splitlines()
+        for index, (old, new) in enumerate(zip(kept, lines)):
+            self.assertEqual(new, old, f"line {index + 1} of {SAMPLES.name}")
+        self.assertEqual(len(lines), len(kept))
+
+    def test_the_look_of_a_raise_and_a_clear(self):
+        subject, raised, cleared = CASES["port_hosts_down"]
+        notice = compose("port_hosts_down", subject, "critical", raised, "ru", names)
+        self.assertEqual(notice.head, "[MoonLan] КРИТИЧНО — Массовое отключение хостов")
+        self.assertEqual(notice.subject, "access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»")
+        self.assertTrue(notice.body.startswith(
+            "6 устройств замолчали разом в 2027-01-01 00:00; молчат 6 из 6: "
+            "Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7"))
+        self.assertEqual(notice.mail_subject,
+                         "[MoonLan] КРИТИЧНО — Массовое отключение хостов: access-sw-1, порт Gi0/8")
+        done = compose("port_hosts_down", subject, "critical", cleared, "en", names,
+                       cleared=True, raised_at=T, now=T + 72)
+        self.assertEqual(done.text().splitlines(), [
+            "[MoonLan] CLEARED — Mass host outage",
+            "access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”",
+            "6 of 6 devices answer again · cleared after 1 min 12 s",
+        ])
+        flap = compose("port_hosts_down", subject, "critical",
+                       Text("flapping.raise", count=3, window=7200), "ru", names, head="FLAPPING")
+        self.assertEqual(flap.body, "3 подъёма за 2 ч, уведомления приглушены")
+        self.assertTrue(flap.head.startswith("[MoonLan] ФЛАППИНГ — "))
+
+    def test_an_aggregate_a_device_a_bridge(self):
+        lag = compose("lag_degraded", f"{CORE}:lag[Gi0/1+Gi0/2]", "warning",
+                      CASES["lag_degraded"][1], "ru", names)
+        self.assertEqual(lag.subject, "core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2")
+        bare = compose("lag_degraded", f"{CORE}:lag[Gi0/1+Gi0/2]", "warning",
+                       CASES["lag_degraded"][1], "en", None)
+        self.assertEqual(bare.subject, "10.1.0.10, LAG Gi0/1+Gi0/2")
+        host = compose("host_down", "02:ee:00:00:00:05", "warning", CASES["host_down"][1], "en", names)
+        self.assertEqual(host.subject, "Printer, room 2 (10.1.6.5)")
+        bridge = compose("unmanaged_bridge_detected", "02:ee:00:00:55:01", "warning",
+                         CASES["unmanaged_bridge_detected"][1], "en", names)
+        self.assertEqual(bridge.subject, "ap-hall (02:ee:00:00:55:01)")
+
+    def test_syslog_has_the_code_of_the_type(self):
+        for lang in ("en", "ru"):
+            notice = compose("port_flapping", f"{ACCESS}:Gi0/3", "warning",
+                             CASES["port_flapping"][1], lang, names)
+            self.assertNotIn("\n", notice.syslog)
+            self.assertIn(" port_flapping ", notice.syslog)
+
+    def test_the_manual_clear_has_no_duration(self):
+        notice = compose("host_down", "02:ee:00:00:00:05", "warning", Text("manual.clear"),
+                         "ru", names, cleared=True)
+        self.assertEqual(notice.body, "снята вручную")
+
+
+class DurationTest(unittest.TestCase):
+    def test_the_three_ranges(self):
+        for seconds, en, ru in ((45, "45 s", "45 с"), (72, "1 min 12 s", "1 мин 12 с"),
+                                (7500, "2 h 5 min", "2 ч 5 мин")):
+            self.assertEqual(duration(seconds, "en"), en)
+            self.assertEqual(duration(seconds, "ru"), ru)
+
+    def test_russian_plurals(self):
+        for n, word in ((1, "1 устройство замолчало"), (3, "3 устройства замолчали"),
+                        (5, "5 устройств замолчали"), (11, "11 устройств замолчали"),
+                        (22, "22 устройства замолчали")):
+            text = _mass_text(T, n, [PRINTER])
+            self.assertTrue(text.render("ru").startswith(word), text.render("ru"))
+
+
+class LengthTest(unittest.TestCase):
+    def test_telegram_fits_with_any_names(self):
+        def long_names(ref):
+            return "N" * 3000 if not isinstance(ref, Lag) else None
+
+        subject, raised, _ = CASES["port_hosts_down"]
+        notice = compose("port_hosts_down", subject, "critical", raised, "ru", long_names,
+                         limit=TELEGRAM_LIMIT)
+        self.assertLessEqual(len(notice.text()), TELEGRAM_LIMIT)
+        self.assertIn("молчат 6 из 6", notice.text())
+        self.assertIn("…", notice.text())
+
+
+class OneLineTest(unittest.TestCase):
+    def test_the_old_line_in_english(self):
+        message = Text("lag_degraded.raise", up=1, total=2)
+        self.assertEqual(
+            one_line("lag_degraded", "10.1.0.10 LAG Gi0/1+Gi0/2", "warning", message),
+            "[MoonLan] WARNING lag_degraded: 10.1.0.10 LAG Gi0/1+Gi0/2 — 1 of 2 LAG members are up")
+        self.assertEqual(
+            one_line("lag_degraded", "x", "warning", message, cleared=True, lang="ru"),
+            "[MoonLan] СНЯТА lag_degraded: x — в работе 1 из 2 участников LAG")
+
+
+class Channels(Notifier):
+    """A notifier whose channels write down what they would send"""
+
+    def __init__(self, config):
+        super().__init__(config)
+        self.sent = []
+
+    def ready(self, channel):
+        return True
+
+    def shared(self, channel):
+        return [Recipient("ops@example.test" if channel == "email" else "1")]
+
+    def deliver(self, channel, recipients, text, severity="info", subject=None):
+        self.sent.append((channel, text, subject))
+        return 0
+
+
+class NotifierTest(unittest.TestCase):
+    def notifier(self):
+        cfg = Config()
+        cfg.alarm_notify = {"port_hosts_down": ["email", "telegram", "syslog"]}
+        notifier = Channels(cfg)
+        notifier.names = lambda: names
+        return notifier
+
+    def test_each_channel_in_its_form(self):
+        notifier = self.notifier()
+        subject, raised, cleared = CASES["port_hosts_down"]
+        asyncio.run(notifier.notify("port_hosts_down", subject, "critical", raised))
+        asyncio.run(notifier.notify("port_hosts_down", subject, "critical", cleared,
+                                    cleared=True, raised_at=time.time() - 72))
+        sent = {(c, i) for i, (c, _t, _s) in enumerate(notifier.sent)}
+        self.assertEqual(len(sent), 6)
+        by = {}
+        for channel, text, mail in notifier.sent:
+            by.setdefault(channel, []).append((text, mail))
+        self.assertEqual(len(by["email"][0][0].splitlines()), 3)
+        self.assertEqual(by["email"][0][1],
+                         "[MoonLan] CRITICAL — Mass host outage: access-sw-1, port Gi0/8")
+        self.assertIn("access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”", by["telegram"][0][0])
+        self.assertIn(" port_hosts_down ", by["syslog"][0][0])
+        self.assertIn("cleared after 1 min 1", by["telegram"][1][0])
+
+    def test_names_that_fail_cost_the_names_only(self):
+        notifier = self.notifier()
+
+        def broken():
+            raise OSError("the database is locked")
+        notifier.names = broken
+        subject, raised, _ = CASES["port_hosts_down"]
+        with self.assertLogs("moonlan.notify", logging.WARNING):
+            asyncio.run(notifier.notify("port_hosts_down", subject, "critical", raised))
+        self.assertIn("10.1.0.21, port Gi0/8", notifier.sent[0][1])
+
+    def test_the_demo_logs_the_old_line(self):
+        cfg = Config()
+        cfg.alarm_notify = {"lag_degraded": ["syslog"]}
+        notifier = Notifier(cfg, demo=True)
+        with self.assertLogs("moonlan.notify", logging.INFO) as logs:
+            asyncio.run(notifier.notify(
+                "lag_degraded", f"{CORE}:lag[Gi0/1+Gi0/2]", "warning",
+                Text("lag_degraded.raise", up=1, total=2), display="10.1.0.10 LAG Gi0/1+Gi0/2"))
+        self.assertEqual(logs.records[0].getMessage(),
+                         "NOTIFY (demo): [MoonLan] WARNING lag_degraded: 10.1.0.10 LAG "
+                         "Gi0/1+Gi0/2 — 1 of 2 LAG members are up")
+
+
+class NamesTest(unittest.TestCase):
+    """alarm_names reads the notes and the switches when asked"""
+
+    def test_from_the_notes_and_the_switches(self):
+        rt = server.rt
+        data = SwitchData(ip=ACCESS)
+        data.sys_name = "access-sw-1"
+        data.ports = {8: PortInfo(if_index=8, name="Gi0/8"),
+                      9: PortInfo(if_index=9, name="Gi0/9")}
+        data.port_labels = {9: "uplink to room 3"}
+        notes = {
+            f"sw:{CORE}": {"label": "core in the server room"},
+            "host:02:ee:00:00:00:05": {"label": "Printer, room 2"},
+            f"pseudo:{ACCESS}:Gi0/8": {"label": "Room 2"},
+        }
+        topology = {
+            "hosts": [{"mac": "02:ee:00:00:00:06", "name": "pc-6.example.test"}],
+            "bridges": [{"chassis_id": "02:ee:00:00:55:01", "name": "ap-hall"}],
+            "switches": [],
+        }
+        with mock.patch.object(rt.db, "notes", return_value=notes), \
+                mock.patch.object(rt.state, "as_dict", return_value=topology), \
+                mock.patch.dict(rt.switch_data, {ACCESS: data}, clear=True):
+            name = alarm_names.namer()
+            self.assertEqual(name(Switch(ACCESS)), "access-sw-1")
+            self.assertEqual(name(Switch(CORE)), "core in the server room")
+            self.assertEqual(name(Device("02:ee:00:00:00:05")), "Printer, room 2")
+            self.assertEqual(name(Device("02:ee:00:00:00:06")), "pc-6.example.test")
+            self.assertIsNone(name(Device("02:ee:00:00:00:99")))
+            self.assertEqual(name(Port(ACCESS, "Gi0/8")), "Room 2")
+            self.assertEqual(name(Port(ACCESS, "Gi0/9")), "uplink to room 3")
+            self.assertIsNone(name(Lag(ACCESS, "Gi0/1+Gi0/2")))
+            self.assertEqual(name(Bridge("02:ee:00:00:55:01")), "ap-hall")
+
+
+if __name__ == "__main__":
+    unittest.main()

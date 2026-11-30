@@ -141,17 +141,19 @@ class TextTest(unittest.TestCase):
         self.assertTrue(text.endswith(
             "7 of 7: 10.1.6.1, 10.1.6.2, 10.1.6.3, 10.1.6.4, 10.1.6.5 …"))
         named = text.render("en", lambda ref: f"pc-{ref.ip}")
-        self.assertIn("pc-10.1.6.1, pc-10.1.6.2", named)
+        self.assertIn("pc-10.1.6.1 (10.1.6.1), pc-10.1.6.2 (10.1.6.2)", named)
         self.assertNotIn("pc-10.1.6.6", named)
         # a reference the names do not know is written as plain() does
         stale = Text("switch_stale.raise",
                      head=Text("switch_stale.since_start", switch=Switch("10.1.0.21", "access-sw-1"),
                                did=Text("switch_stale.did_not"), at=0),
                      tail=Text("switch_stale.tail_unknown"))
+        self.assertTrue(stale.startswith("access-sw-1 has not finished a full poll"))
+        # a name the names do not know: the one it had, with its address
         self.assertTrue(stale.render("en", lambda ref: None).startswith(
-            "access-sw-1 has not finished a full poll"))
-        self.assertTrue(stale.render("en", lambda ref: "access-sw-1 (10.1.0.21)").startswith(
-            "access-sw-1 (10.1.0.21) has not"))
+            "access-sw-1 (10.1.0.21) has not finished a full poll"))
+        self.assertTrue(stale.render("en", lambda ref: "core-2").startswith(
+            "core-2 (10.1.0.21) has not"))
 
     def test_the_conversions(self):
         at = 1764500000

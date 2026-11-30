@@ -1244,7 +1244,7 @@ class AlarmEngine:
         ts = time.time()
         self._active.discard((alarm_type, subject))
         self._texts.pop((alarm_type, subject), None)
-        self._raised_at.pop((alarm_type, subject), None)
+        raised_at = self._raised_at.pop((alarm_type, subject), None)
         cleared = await asyncio.to_thread(
             self._db.clear_alarm, alarm_type, subject, ts, note
         )
@@ -1264,7 +1264,7 @@ class AlarmEngine:
             return  # muted while the subject is flapping
         await self._notifier.notify(
             alarm_type, subject, severity, message, cleared=True,
-            display=display_subject(subject),
+            display=display_subject(subject), raised_at=raised_at,
         )
 
     async def service_alarm(

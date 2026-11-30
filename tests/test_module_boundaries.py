@@ -46,7 +46,7 @@ NEW_MODULES = [
     "routes.alarms", "routes.topology", "routes.polling",
     "journal", "poller", "lifecycle", "mapping", "mapping.hosts",
     "mapping.switches", "mapping.bridges", "mapping.router_nodes",
-    "mapping.upkeep", "mapping.build",
+    "mapping.upkeep", "mapping.build", "alarm_names",
 ]
 
 # What server.py itself defines (v0.8.14): the strict module with the
@@ -66,6 +66,8 @@ LAYERS = {
     "poller": 3,
     "mapping": 2,
     "derived": 1, "startup": 1, "housekeeping": 1,
+    # what a notification calls a switch, a port, a device (v0.8.15)
+    "alarm_names": 1,
 }
 
 def _is_server(name: str) -> bool:

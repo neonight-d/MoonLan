@@ -1,0 +1,1032 @@
+## host_down raise en names
+[MoonLan] WARNING — Host down
+Printer, room 2 (10.1.6.5)
+Printer, room 2 (10.1.6.5) has not answered ping since 2027-01-01 00:00
+  mail: [MoonLan] WARNING — Host down: Printer, room 2
+  syslog: [MoonLan] WARNING host_down “Host down”: Printer, room 2 (10.1.6.5) — Printer, room 2 (10.1.6.5) has not answered ping since 2027-01-01 00:00
+## host_down raise en addresses
+[MoonLan] WARNING — Host down
+10.1.6.5
+10.1.6.5 has not answered ping since 2027-01-01 03:00
+  mail: [MoonLan] WARNING — Host down: 10.1.6.5
+  syslog: [MoonLan] WARNING host_down “Host down”: 10.1.6.5 — 10.1.6.5 has not answered ping since 2027-01-01 03:00
+## host_down raise ru names
+[MoonLan] ВНИМАНИЕ — Хост недоступен
+Printer, room 2 (10.1.6.5)
+Printer, room 2 (10.1.6.5) не отвечает на пинг с 2027-01-01 00:00
+  mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: Printer, room 2
+  syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: Printer, room 2 (10.1.6.5) — Printer, room 2 (10.1.6.5) не отвечает на пинг с 2027-01-01 00:00
+## host_down raise ru addresses
+[MoonLan] ВНИМАНИЕ — Хост недоступен
+10.1.6.5
+10.1.6.5 не отвечает на пинг с 2027-01-01 00:00
+  mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: 10.1.6.5
+  syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: 10.1.6.5 — 10.1.6.5 не отвечает на пинг с 2027-01-01 00:00
+## host_down clear en names
+[MoonLan] CLEARED — Host down
+Printer, room 2 (10.1.6.5)
+Printer, room 2 (10.1.6.5) answers ping again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Host down: Printer, room 2
+  syslog: [MoonLan] CLEARED host_down “Host down”: Printer, room 2 (10.1.6.5) — Printer, room 2 (10.1.6.5) answers ping again · cleared after 1 min 12 s
+## host_down clear en addresses
+[MoonLan] CLEARED — Host down
+10.1.6.5
+10.1.6.5 answers ping again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Host down: 10.1.6.5
+  syslog: [MoonLan] CLEARED host_down “Host down”: 10.1.6.5 — 10.1.6.5 answers ping again · cleared after 1 min 12 s
+## host_down clear ru names
+[MoonLan] СНЯТА — Хост недоступен
+Printer, room 2 (10.1.6.5)
+Printer, room 2 (10.1.6.5) снова отвечает на пинг · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Хост недоступен: Printer, room 2
+  syslog: [MoonLan] СНЯТА host_down «Хост недоступен»: Printer, room 2 (10.1.6.5) — Printer, room 2 (10.1.6.5) снова отвечает на пинг · длилась 1 мин 12 с
+## host_down clear ru addresses
+[MoonLan] СНЯТА — Хост недоступен
+10.1.6.5
+10.1.6.5 снова отвечает на пинг · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Хост недоступен: 10.1.6.5
+  syslog: [MoonLan] СНЯТА host_down «Хост недоступен»: 10.1.6.5 — 10.1.6.5 снова отвечает на пинг · длилась 1 мин 12 с
+## host_down flapping en names
+[MoonLan] FLAPPING — Host down
+Printer, room 2 (02:ee:00:00:00:05)
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — Host down: Printer, room 2
+  syslog: [MoonLan] FLAPPING host_down “Host down”: Printer, room 2 (02:ee:00:00:00:05) — 3 raises in 2h, notifications muted
+## host_down flapping en addresses
+[MoonLan] FLAPPING — Host down
+02:ee:00:00:00:05
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — Host down: 02:ee:00:00:00:05
+  syslog: [MoonLan] FLAPPING host_down “Host down”: 02:ee:00:00:00:05 — 3 raises in 2h, notifications muted
+## host_down flapping ru names
+[MoonLan] ФЛАППИНГ — Хост недоступен
+Printer, room 2 (02:ee:00:00:00:05)
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Хост недоступен: Printer, room 2
+  syslog: [MoonLan] ФЛАППИНГ host_down «Хост недоступен»: Printer, room 2 (02:ee:00:00:00:05) — 3 подъёма за 2 ч, уведомления приглушены
+## host_down flapping ru addresses
+[MoonLan] ФЛАППИНГ — Хост недоступен
+02:ee:00:00:00:05
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Хост недоступен: 02:ee:00:00:00:05
+  syslog: [MoonLan] ФЛАППИНГ host_down «Хост недоступен»: 02:ee:00:00:00:05 — 3 подъёма за 2 ч, уведомления приглушены
+## switch_down raise en names
+[MoonLan] CRITICAL — Switch down
+access-sw-1 (10.1.0.21)
+access-sw-1 (10.1.0.21) has not answered SNMP since 2027-01-01 00:00
+  mail: [MoonLan] CRITICAL — Switch down: access-sw-1
+  syslog: [MoonLan] CRITICAL switch_down “Switch down”: access-sw-1 (10.1.0.21) — access-sw-1 (10.1.0.21) has not answered SNMP since 2027-01-01 00:00
+## switch_down raise en addresses
+[MoonLan] CRITICAL — Switch down
+10.1.0.21
+access-sw-1 has not answered SNMP since 2027-01-01 03:00
+  mail: [MoonLan] CRITICAL — Switch down: 10.1.0.21
+  syslog: [MoonLan] CRITICAL switch_down “Switch down”: 10.1.0.21 — access-sw-1 has not answered SNMP since 2027-01-01 03:00
+## switch_down raise ru names
+[MoonLan] КРИТИЧНО — Коммутатор недоступен
+access-sw-1 (10.1.0.21)
+access-sw-1 (10.1.0.21) не отвечает по SNMP с 2027-01-01 00:00
+  mail: [MoonLan] КРИТИЧНО — Коммутатор недоступен: access-sw-1
+  syslog: [MoonLan] КРИТИЧНО switch_down «Коммутатор недоступен»: access-sw-1 (10.1.0.21) — access-sw-1 (10.1.0.21) не отвечает по SNMP с 2027-01-01 00:00
+## switch_down raise ru addresses
+[MoonLan] КРИТИЧНО — Коммутатор недоступен
+10.1.0.21
+access-sw-1 не отвечает по SNMP с 2027-01-01 00:00
+  mail: [MoonLan] КРИТИЧНО — Коммутатор недоступен: 10.1.0.21
+  syslog: [MoonLan] КРИТИЧНО switch_down «Коммутатор недоступен»: 10.1.0.21 — access-sw-1 не отвечает по SNMP с 2027-01-01 00:00
+## switch_down clear en names
+[MoonLan] CLEARED — Switch down
+access-sw-1 (10.1.0.21)
+SNMP polling restored · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Switch down: access-sw-1
+  syslog: [MoonLan] CLEARED switch_down “Switch down”: access-sw-1 (10.1.0.21) — SNMP polling restored · cleared after 1 min 12 s
+## switch_down clear en addresses
+[MoonLan] CLEARED — Switch down
+10.1.0.21
+SNMP polling restored · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Switch down: 10.1.0.21
+  syslog: [MoonLan] CLEARED switch_down “Switch down”: 10.1.0.21 — SNMP polling restored · cleared after 1 min 12 s
+## switch_down clear ru names
+[MoonLan] СНЯТА — Коммутатор недоступен
+access-sw-1 (10.1.0.21)
+опрос по SNMP восстановлен · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Коммутатор недоступен: access-sw-1
+  syslog: [MoonLan] СНЯТА switch_down «Коммутатор недоступен»: access-sw-1 (10.1.0.21) — опрос по SNMP восстановлен · длилась 1 мин 12 с
+## switch_down clear ru addresses
+[MoonLan] СНЯТА — Коммутатор недоступен
+10.1.0.21
+опрос по SNMP восстановлен · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Коммутатор недоступен: 10.1.0.21
+  syslog: [MoonLan] СНЯТА switch_down «Коммутатор недоступен»: 10.1.0.21 — опрос по SNMP восстановлен · длилась 1 мин 12 с
+## switch_stale raise en names
+[MoonLan] WARNING — Switch data not refreshing
+access-sw-1 (10.1.0.21)
+access-sw-1 (10.1.0.21) has answered but not finished a full poll since 2027-01-01 00:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
+  mail: [MoonLan] WARNING — Switch data not refreshing: access-sw-1
+  syslog: [MoonLan] WARNING switch_stale “Switch data not refreshing”: access-sw-1 (10.1.0.21) — access-sw-1 (10.1.0.21) has answered but not finished a full poll since 2027-01-01 00:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
+## switch_stale raise en addresses
+[MoonLan] WARNING — Switch data not refreshing
+10.1.0.21
+access-sw-1 has answered but not finished a full poll since 2027-01-01 03:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
+  mail: [MoonLan] WARNING — Switch data not refreshing: 10.1.0.21
+  syslog: [MoonLan] WARNING switch_stale “Switch data not refreshing”: 10.1.0.21 — access-sw-1 has answered but not finished a full poll since 2027-01-01 03:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
+## switch_stale raise ru names
+[MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются
+access-sw-1 (10.1.0.21)
+access-sw-1 (10.1.0.21) отвечает, но не завершил полный опрос с 2027-01-01 00:00; на карте тот опрос, сделанный этим запуском службы. Он доступен — для него мало времени опроса, это не упавший коммутатор
+  mail: [MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются: access-sw-1
+  syslog: [MoonLan] ВНИМАНИЕ switch_stale «Данные коммутатора не обновляются»: access-sw-1 (10.1.0.21) — access-sw-1 (10.1.0.21) отвечает, но не завершил полный опрос с 2027-01-01 00:00; на карте тот опрос, сделанный этим запуском службы. Он доступен — для него мало времени опроса, это не упавший коммутатор
+## switch_stale raise ru addresses
+[MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются
+10.1.0.21
+access-sw-1 отвечает, но не завершил полный опрос с 2027-01-01 00:00; на карте тот опрос, сделанный этим запуском службы. Он доступен — для него мало времени опроса, это не упавший коммутатор
+  mail: [MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются: 10.1.0.21
+  syslog: [MoonLan] ВНИМАНИЕ switch_stale «Данные коммутатора не обновляются»: 10.1.0.21 — access-sw-1 отвечает, но не завершил полный опрос с 2027-01-01 00:00; на карте тот опрос, сделанный этим запуском службы. Он доступен — для него мало времени опроса, это не упавший коммутатор
+## switch_stale clear en names
+[MoonLan] CLEARED — Switch data not refreshing
+access-sw-1 (10.1.0.21)
+a full poll finished again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Switch data not refreshing: access-sw-1
+  syslog: [MoonLan] CLEARED switch_stale “Switch data not refreshing”: access-sw-1 (10.1.0.21) — a full poll finished again · cleared after 1 min 12 s
+## switch_stale clear en addresses
+[MoonLan] CLEARED — Switch data not refreshing
+10.1.0.21
+a full poll finished again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Switch data not refreshing: 10.1.0.21
+  syslog: [MoonLan] CLEARED switch_stale “Switch data not refreshing”: 10.1.0.21 — a full poll finished again · cleared after 1 min 12 s
+## switch_stale clear ru names
+[MoonLan] СНЯТА — Данные коммутатора не обновляются
+access-sw-1 (10.1.0.21)
+полный опрос снова завершился · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Данные коммутатора не обновляются: access-sw-1
+  syslog: [MoonLan] СНЯТА switch_stale «Данные коммутатора не обновляются»: access-sw-1 (10.1.0.21) — полный опрос снова завершился · длилась 1 мин 12 с
+## switch_stale clear ru addresses
+[MoonLan] СНЯТА — Данные коммутатора не обновляются
+10.1.0.21
+полный опрос снова завершился · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Данные коммутатора не обновляются: 10.1.0.21
+  syslog: [MoonLan] СНЯТА switch_stale «Данные коммутатора не обновляются»: 10.1.0.21 — полный опрос снова завершился · длилась 1 мин 12 с
+## port_errors raise en names
+[MoonLan] WARNING — Port errors
+access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 2027-01-01 00:00 (threshold 10 per minute and 0.1% of frames)
+  mail: [MoonLan] WARNING — Port errors: access-sw-1, port Gi0/8
+  syslog: [MoonLan] WARNING port_errors “Port errors”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 2027-01-01 00:00 (threshold 10 per minute and 0.1% of frames)
+## port_errors raise en addresses
+[MoonLan] WARNING — Port errors
+10.1.0.21, port Gi0/8
+12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 2027-01-01 03:00 (threshold 10 per minute and 0.1% of frames)
+  mail: [MoonLan] WARNING — Port errors: 10.1.0.21, port Gi0/8
+  syslog: [MoonLan] WARNING port_errors “Port errors”: 10.1.0.21, port Gi0/8 — 12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 2027-01-01 03:00 (threshold 10 per minute and 0.1% of frames)
+## port_errors raise ru names
+[MoonLan] ВНИМАНИЕ — Ошибки на порту
+access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+12.5 ошибок в минуту (вход: 12.0, выход: 0.5, 0.250% кадров) в 2027-01-01 00:00 (порог 10 в минуту и 0.1% кадров)
+  mail: [MoonLan] ВНИМАНИЕ — Ошибки на порту: access-sw-1, порт Gi0/8
+  syslog: [MoonLan] ВНИМАНИЕ port_errors «Ошибки на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 12.5 ошибок в минуту (вход: 12.0, выход: 0.5, 0.250% кадров) в 2027-01-01 00:00 (порог 10 в минуту и 0.1% кадров)
+## port_errors raise ru addresses
+[MoonLan] ВНИМАНИЕ — Ошибки на порту
+10.1.0.21, порт Gi0/8
+12.5 ошибок в минуту (вход: 12.0, выход: 0.5, 0.250% кадров) в 2027-01-01 00:00 (порог 10 в минуту и 0.1% кадров)
+  mail: [MoonLan] ВНИМАНИЕ — Ошибки на порту: 10.1.0.21, порт Gi0/8
+  syslog: [MoonLan] ВНИМАНИЕ port_errors «Ошибки на порту»: 10.1.0.21, порт Gi0/8 — 12.5 ошибок в минуту (вход: 12.0, выход: 0.5, 0.250% кадров) в 2027-01-01 00:00 (порог 10 в минуту и 0.1% кадров)
+## port_errors clear en names
+[MoonLan] CLEARED — Port errors
+access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+back below the threshold · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Port errors: access-sw-1, port Gi0/8
+  syslog: [MoonLan] CLEARED port_errors “Port errors”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — back below the threshold · cleared after 1 min 12 s
+## port_errors clear en addresses
+[MoonLan] CLEARED — Port errors
+10.1.0.21, port Gi0/8
+back below the threshold · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Port errors: 10.1.0.21, port Gi0/8
+  syslog: [MoonLan] CLEARED port_errors “Port errors”: 10.1.0.21, port Gi0/8 — back below the threshold · cleared after 1 min 12 s
+## port_errors clear ru names
+[MoonLan] СНЯТА — Ошибки на порту
+access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+снова ниже порога · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Ошибки на порту: access-sw-1, порт Gi0/8
+  syslog: [MoonLan] СНЯТА port_errors «Ошибки на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — снова ниже порога · длилась 1 мин 12 с
+## port_errors clear ru addresses
+[MoonLan] СНЯТА — Ошибки на порту
+10.1.0.21, порт Gi0/8
+снова ниже порога · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Ошибки на порту: 10.1.0.21, порт Gi0/8
+  syslog: [MoonLan] СНЯТА port_errors «Ошибки на порту»: 10.1.0.21, порт Gi0/8 — снова ниже порога · длилась 1 мин 12 с
+## port_errors flapping en names
+[MoonLan] FLAPPING — Port errors
+access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — Port errors: access-sw-1, port Gi0/8
+  syslog: [MoonLan] FLAPPING port_errors “Port errors”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 3 raises in 2h, notifications muted
+## port_errors flapping en addresses
+[MoonLan] FLAPPING — Port errors
+10.1.0.21, port Gi0/8
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — Port errors: 10.1.0.21, port Gi0/8
+  syslog: [MoonLan] FLAPPING port_errors “Port errors”: 10.1.0.21, port Gi0/8 — 3 raises in 2h, notifications muted
+## port_errors flapping ru names
+[MoonLan] ФЛАППИНГ — Ошибки на порту
+access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Ошибки на порту: access-sw-1, порт Gi0/8
+  syslog: [MoonLan] ФЛАППИНГ port_errors «Ошибки на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 3 подъёма за 2 ч, уведомления приглушены
+## port_errors flapping ru addresses
+[MoonLan] ФЛАППИНГ — Ошибки на порту
+10.1.0.21, порт Gi0/8
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Ошибки на порту: 10.1.0.21, порт Gi0/8
+  syslog: [MoonLan] ФЛАППИНГ port_errors «Ошибки на порту»: 10.1.0.21, порт Gi0/8 — 3 подъёма за 2 ч, уведомления приглушены
+## port_discards raise en names
+[MoonLan] INFO — Port discards
+access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+150 discards per minute (in: 100, out: 50) at 2027-01-01 00:00 (threshold 100 per minute)
+  mail: [MoonLan] INFO — Port discards: access-sw-1, port Gi0/8
+  syslog: [MoonLan] INFO port_discards “Port discards”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 150 discards per minute (in: 100, out: 50) at 2027-01-01 00:00 (threshold 100 per minute)
+## port_discards raise en addresses
+[MoonLan] INFO — Port discards
+10.1.0.21, port Gi0/8
+150 discards per minute (in: 100, out: 50) at 2027-01-01 03:00 (threshold 100 per minute)
+  mail: [MoonLan] INFO — Port discards: 10.1.0.21, port Gi0/8
+  syslog: [MoonLan] INFO port_discards “Port discards”: 10.1.0.21, port Gi0/8 — 150 discards per minute (in: 100, out: 50) at 2027-01-01 03:00 (threshold 100 per minute)
+## port_discards raise ru names
+[MoonLan] ИНФО — Отбрасывания на порту
+access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+150 отбрасываний в минуту (вход: 100, выход: 50) в 2027-01-01 00:00 (порог 100 в минуту)
+  mail: [MoonLan] ИНФО — Отбрасывания на порту: access-sw-1, порт Gi0/8
+  syslog: [MoonLan] ИНФО port_discards «Отбрасывания на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 150 отбрасываний в минуту (вход: 100, выход: 50) в 2027-01-01 00:00 (порог 100 в минуту)
+## port_discards raise ru addresses
+[MoonLan] ИНФО — Отбрасывания на порту
+10.1.0.21, порт Gi0/8
+150 отбрасываний в минуту (вход: 100, выход: 50) в 2027-01-01 00:00 (порог 100 в минуту)
+  mail: [MoonLan] ИНФО — Отбрасывания на порту: 10.1.0.21, порт Gi0/8
+  syslog: [MoonLan] ИНФО port_discards «Отбрасывания на порту»: 10.1.0.21, порт Gi0/8 — 150 отбрасываний в минуту (вход: 100, выход: 50) в 2027-01-01 00:00 (порог 100 в минуту)
+## port_discards clear en names
+[MoonLan] CLEARED — Port discards
+access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+back below the threshold · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Port discards: access-sw-1, port Gi0/8
+  syslog: [MoonLan] CLEARED port_discards “Port discards”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — back below the threshold · cleared after 1 min 12 s
+## port_discards clear en addresses
+[MoonLan] CLEARED — Port discards
+10.1.0.21, port Gi0/8
+back below the threshold · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Port discards: 10.1.0.21, port Gi0/8
+  syslog: [MoonLan] CLEARED port_discards “Port discards”: 10.1.0.21, port Gi0/8 — back below the threshold · cleared after 1 min 12 s
+## port_discards clear ru names
+[MoonLan] СНЯТА — Отбрасывания на порту
+access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+снова ниже порога · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Отбрасывания на порту: access-sw-1, порт Gi0/8
+  syslog: [MoonLan] СНЯТА port_discards «Отбрасывания на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — снова ниже порога · длилась 1 мин 12 с
+## port_discards clear ru addresses
+[MoonLan] СНЯТА — Отбрасывания на порту
+10.1.0.21, порт Gi0/8
+снова ниже порога · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Отбрасывания на порту: 10.1.0.21, порт Gi0/8
+  syslog: [MoonLan] СНЯТА port_discards «Отбрасывания на порту»: 10.1.0.21, порт Gi0/8 — снова ниже порога · длилась 1 мин 12 с
+## port_discards flapping en names
+[MoonLan] FLAPPING — Port discards
+access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — Port discards: access-sw-1, port Gi0/8
+  syslog: [MoonLan] FLAPPING port_discards “Port discards”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 3 raises in 2h, notifications muted
+## port_discards flapping en addresses
+[MoonLan] FLAPPING — Port discards
+10.1.0.21, port Gi0/8
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — Port discards: 10.1.0.21, port Gi0/8
+  syslog: [MoonLan] FLAPPING port_discards “Port discards”: 10.1.0.21, port Gi0/8 — 3 raises in 2h, notifications muted
+## port_discards flapping ru names
+[MoonLan] ФЛАППИНГ — Отбрасывания на порту
+access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Отбрасывания на порту: access-sw-1, порт Gi0/8
+  syslog: [MoonLan] ФЛАППИНГ port_discards «Отбрасывания на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 3 подъёма за 2 ч, уведомления приглушены
+## port_discards flapping ru addresses
+[MoonLan] ФЛАППИНГ — Отбрасывания на порту
+10.1.0.21, порт Gi0/8
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Отбрасывания на порту: 10.1.0.21, порт Gi0/8
+  syslog: [MoonLan] ФЛАППИНГ port_discards «Отбрасывания на порту»: 10.1.0.21, порт Gi0/8 — 3 подъёма за 2 ч, уведомления приглушены
+## port_util raise en names
+[MoonLan] WARNING — High port load
+access-sw-1 (10.1.0.21), port Gi0/25
+utilization 93% of 1000 Mbit/s at 2027-01-01 00:00 (threshold 90%)
+  mail: [MoonLan] WARNING — High port load: access-sw-1, port Gi0/25
+  syslog: [MoonLan] WARNING port_util “High port load”: access-sw-1 (10.1.0.21), port Gi0/25 — utilization 93% of 1000 Mbit/s at 2027-01-01 00:00 (threshold 90%)
+## port_util raise en addresses
+[MoonLan] WARNING — High port load
+10.1.0.21, port Gi0/25
+utilization 93% of 1000 Mbit/s at 2027-01-01 03:00 (threshold 90%)
+  mail: [MoonLan] WARNING — High port load: 10.1.0.21, port Gi0/25
+  syslog: [MoonLan] WARNING port_util “High port load”: 10.1.0.21, port Gi0/25 — utilization 93% of 1000 Mbit/s at 2027-01-01 03:00 (threshold 90%)
+## port_util raise ru names
+[MoonLan] ВНИМАНИЕ — Высокая загрузка порта
+access-sw-1 (10.1.0.21), порт Gi0/25
+загрузка 93% от 1000 Мбит/с в 2027-01-01 00:00 (порог 90%)
+  mail: [MoonLan] ВНИМАНИЕ — Высокая загрузка порта: access-sw-1, порт Gi0/25
+  syslog: [MoonLan] ВНИМАНИЕ port_util «Высокая загрузка порта»: access-sw-1 (10.1.0.21), порт Gi0/25 — загрузка 93% от 1000 Мбит/с в 2027-01-01 00:00 (порог 90%)
+## port_util raise ru addresses
+[MoonLan] ВНИМАНИЕ — Высокая загрузка порта
+10.1.0.21, порт Gi0/25
+загрузка 93% от 1000 Мбит/с в 2027-01-01 00:00 (порог 90%)
+  mail: [MoonLan] ВНИМАНИЕ — Высокая загрузка порта: 10.1.0.21, порт Gi0/25
+  syslog: [MoonLan] ВНИМАНИЕ port_util «Высокая загрузка порта»: 10.1.0.21, порт Gi0/25 — загрузка 93% от 1000 Мбит/с в 2027-01-01 00:00 (порог 90%)
+## port_util clear en names
+[MoonLan] CLEARED — High port load
+access-sw-1 (10.1.0.21), port Gi0/25
+back below the threshold · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — High port load: access-sw-1, port Gi0/25
+  syslog: [MoonLan] CLEARED port_util “High port load”: access-sw-1 (10.1.0.21), port Gi0/25 — back below the threshold · cleared after 1 min 12 s
+## port_util clear en addresses
+[MoonLan] CLEARED — High port load
+10.1.0.21, port Gi0/25
+back below the threshold · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — High port load: 10.1.0.21, port Gi0/25
+  syslog: [MoonLan] CLEARED port_util “High port load”: 10.1.0.21, port Gi0/25 — back below the threshold · cleared after 1 min 12 s
+## port_util clear ru names
+[MoonLan] СНЯТА — Высокая загрузка порта
+access-sw-1 (10.1.0.21), порт Gi0/25
+снова ниже порога · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Высокая загрузка порта: access-sw-1, порт Gi0/25
+  syslog: [MoonLan] СНЯТА port_util «Высокая загрузка порта»: access-sw-1 (10.1.0.21), порт Gi0/25 — снова ниже порога · длилась 1 мин 12 с
+## port_util clear ru addresses
+[MoonLan] СНЯТА — Высокая загрузка порта
+10.1.0.21, порт Gi0/25
+снова ниже порога · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Высокая загрузка порта: 10.1.0.21, порт Gi0/25
+  syslog: [MoonLan] СНЯТА port_util «Высокая загрузка порта»: 10.1.0.21, порт Gi0/25 — снова ниже порога · длилась 1 мин 12 с
+## port_util flapping en names
+[MoonLan] FLAPPING — High port load
+access-sw-1 (10.1.0.21), port Gi0/25
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — High port load: access-sw-1, port Gi0/25
+  syslog: [MoonLan] FLAPPING port_util “High port load”: access-sw-1 (10.1.0.21), port Gi0/25 — 3 raises in 2h, notifications muted
+## port_util flapping en addresses
+[MoonLan] FLAPPING — High port load
+10.1.0.21, port Gi0/25
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — High port load: 10.1.0.21, port Gi0/25
+  syslog: [MoonLan] FLAPPING port_util “High port load”: 10.1.0.21, port Gi0/25 — 3 raises in 2h, notifications muted
+## port_util flapping ru names
+[MoonLan] ФЛАППИНГ — Высокая загрузка порта
+access-sw-1 (10.1.0.21), порт Gi0/25
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Высокая загрузка порта: access-sw-1, порт Gi0/25
+  syslog: [MoonLan] ФЛАППИНГ port_util «Высокая загрузка порта»: access-sw-1 (10.1.0.21), порт Gi0/25 — 3 подъёма за 2 ч, уведомления приглушены
+## port_util flapping ru addresses
+[MoonLan] ФЛАППИНГ — Высокая загрузка порта
+10.1.0.21, порт Gi0/25
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Высокая загрузка порта: 10.1.0.21, порт Gi0/25
+  syslog: [MoonLan] ФЛАППИНГ port_util «Высокая загрузка порта»: 10.1.0.21, порт Gi0/25 — 3 подъёма за 2 ч, уведомления приглушены
+## new_mac raise en names
+[MoonLan] INFO — New device
+02:ee:00:00:00:07
+new device by Example Corp on access-sw-1 (10.1.0.21) Gi0/9
+  mail: [MoonLan] INFO — New device: 02:ee:00:00:00:07
+  syslog: [MoonLan] INFO new_mac “New device”: 02:ee:00:00:00:07 — new device by Example Corp on access-sw-1 (10.1.0.21) Gi0/9
+## new_mac raise en addresses
+[MoonLan] INFO — New device
+02:ee:00:00:00:07
+new device by Example Corp on access-sw-1 (10.1.0.21) Gi0/9
+  mail: [MoonLan] INFO — New device: 02:ee:00:00:00:07
+  syslog: [MoonLan] INFO new_mac “New device”: 02:ee:00:00:00:07 — new device by Example Corp on access-sw-1 (10.1.0.21) Gi0/9
+## new_mac raise ru names
+[MoonLan] ИНФО — Новое устройство
+02:ee:00:00:00:07
+новое устройство производства Example Corp на access-sw-1 (10.1.0.21) Gi0/9
+  mail: [MoonLan] ИНФО — Новое устройство: 02:ee:00:00:00:07
+  syslog: [MoonLan] ИНФО new_mac «Новое устройство»: 02:ee:00:00:00:07 — новое устройство производства Example Corp на access-sw-1 (10.1.0.21) Gi0/9
+## new_mac raise ru addresses
+[MoonLan] ИНФО — Новое устройство
+02:ee:00:00:00:07
+новое устройство производства Example Corp на access-sw-1 (10.1.0.21) Gi0/9
+  mail: [MoonLan] ИНФО — Новое устройство: 02:ee:00:00:00:07
+  syslog: [MoonLan] ИНФО new_mac «Новое устройство»: 02:ee:00:00:00:07 — новое устройство производства Example Corp на access-sw-1 (10.1.0.21) Gi0/9
+## port_hosts_down raise en names
+[MoonLan] CRITICAL — Mass host outage
+access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+6 devices went silent at once at 2027-01-01 00:00; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  mail: [MoonLan] CRITICAL — Mass host outage: access-sw-1, port Gi0/8
+  syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 6 devices went silent at once at 2027-01-01 00:00; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+## port_hosts_down raise en addresses
+[MoonLan] CRITICAL — Mass host outage
+10.1.0.21, port Gi0/8
+6 devices went silent at once at 2027-01-01 03:00; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  mail: [MoonLan] CRITICAL — Mass host outage: 10.1.0.21, port Gi0/8
+  syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 6 devices went silent at once at 2027-01-01 03:00; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+## port_hosts_down raise ru names
+[MoonLan] КРИТИЧНО — Массовое отключение хостов
+access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+6 устройств замолчали разом в 2027-01-01 00:00; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  mail: [MoonLan] КРИТИЧНО — Массовое отключение хостов: access-sw-1, порт Gi0/8
+  syslog: [MoonLan] КРИТИЧНО port_hosts_down «Массовое отключение хостов»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 6 устройств замолчали разом в 2027-01-01 00:00; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+## port_hosts_down raise ru addresses
+[MoonLan] КРИТИЧНО — Массовое отключение хостов
+10.1.0.21, порт Gi0/8
+6 устройств замолчали разом в 2027-01-01 00:00; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  mail: [MoonLan] КРИТИЧНО — Массовое отключение хостов: 10.1.0.21, порт Gi0/8
+  syslog: [MoonLan] КРИТИЧНО port_hosts_down «Массовое отключение хостов»: 10.1.0.21, порт Gi0/8 — 6 устройств замолчали разом в 2027-01-01 00:00; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+## port_hosts_down clear en names
+[MoonLan] CLEARED — Mass host outage
+access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+6 of 6 devices answer again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Mass host outage: access-sw-1, port Gi0/8
+  syslog: [MoonLan] CLEARED port_hosts_down “Mass host outage”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 6 of 6 devices answer again · cleared after 1 min 12 s
+## port_hosts_down clear en addresses
+[MoonLan] CLEARED — Mass host outage
+10.1.0.21, port Gi0/8
+6 of 6 devices answer again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Mass host outage: 10.1.0.21, port Gi0/8
+  syslog: [MoonLan] CLEARED port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 6 of 6 devices answer again · cleared after 1 min 12 s
+## port_hosts_down clear ru names
+[MoonLan] СНЯТА — Массовое отключение хостов
+access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+6 из 6 снова отвечают · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Массовое отключение хостов: access-sw-1, порт Gi0/8
+  syslog: [MoonLan] СНЯТА port_hosts_down «Массовое отключение хостов»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 6 из 6 снова отвечают · длилась 1 мин 12 с
+## port_hosts_down clear ru addresses
+[MoonLan] СНЯТА — Массовое отключение хостов
+10.1.0.21, порт Gi0/8
+6 из 6 снова отвечают · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Массовое отключение хостов: 10.1.0.21, порт Gi0/8
+  syslog: [MoonLan] СНЯТА port_hosts_down «Массовое отключение хостов»: 10.1.0.21, порт Gi0/8 — 6 из 6 снова отвечают · длилась 1 мин 12 с
+## port_hosts_down flapping en names
+[MoonLan] FLAPPING — Mass host outage
+access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — Mass host outage: access-sw-1, port Gi0/8
+  syslog: [MoonLan] FLAPPING port_hosts_down “Mass host outage”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 3 raises in 2h, notifications muted
+## port_hosts_down flapping en addresses
+[MoonLan] FLAPPING — Mass host outage
+10.1.0.21, port Gi0/8
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — Mass host outage: 10.1.0.21, port Gi0/8
+  syslog: [MoonLan] FLAPPING port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 3 raises in 2h, notifications muted
+## port_hosts_down flapping ru names
+[MoonLan] ФЛАППИНГ — Массовое отключение хостов
+access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Массовое отключение хостов: access-sw-1, порт Gi0/8
+  syslog: [MoonLan] ФЛАППИНГ port_hosts_down «Массовое отключение хостов»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 3 подъёма за 2 ч, уведомления приглушены
+## port_hosts_down flapping ru addresses
+[MoonLan] ФЛАППИНГ — Массовое отключение хостов
+10.1.0.21, порт Gi0/8
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Массовое отключение хостов: 10.1.0.21, порт Gi0/8
+  syslog: [MoonLan] ФЛАППИНГ port_hosts_down «Массовое отключение хостов»: 10.1.0.21, порт Gi0/8 — 3 подъёма за 2 ч, уведомления приглушены
+## lag_degraded raise en names
+[MoonLan] WARNING — LAG degraded
+core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+1 of 2 LAG members are up
+  mail: [MoonLan] WARNING — LAG degraded: core-sw, LAG 1 · Gi0/1+Gi0/2
+  syslog: [MoonLan] WARNING lag_degraded “LAG degraded”: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — 1 of 2 LAG members are up
+## lag_degraded raise en addresses
+[MoonLan] WARNING — LAG degraded
+10.1.0.10, LAG Gi0/1+Gi0/2
+1 of 2 LAG members are up
+  mail: [MoonLan] WARNING — LAG degraded: 10.1.0.10, LAG Gi0/1+Gi0/2
+  syslog: [MoonLan] WARNING lag_degraded “LAG degraded”: 10.1.0.10, LAG Gi0/1+Gi0/2 — 1 of 2 LAG members are up
+## lag_degraded raise ru names
+[MoonLan] ВНИМАНИЕ — Деградация LAG
+core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+в работе 1 из 2 участников LAG
+  mail: [MoonLan] ВНИМАНИЕ — Деградация LAG: core-sw, LAG 1 · Gi0/1+Gi0/2
+  syslog: [MoonLan] ВНИМАНИЕ lag_degraded «Деградация LAG»: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — в работе 1 из 2 участников LAG
+## lag_degraded raise ru addresses
+[MoonLan] ВНИМАНИЕ — Деградация LAG
+10.1.0.10, LAG Gi0/1+Gi0/2
+в работе 1 из 2 участников LAG
+  mail: [MoonLan] ВНИМАНИЕ — Деградация LAG: 10.1.0.10, LAG Gi0/1+Gi0/2
+  syslog: [MoonLan] ВНИМАНИЕ lag_degraded «Деградация LAG»: 10.1.0.10, LAG Gi0/1+Gi0/2 — в работе 1 из 2 участников LAG
+## lag_degraded clear en names
+[MoonLan] CLEARED — LAG degraded
+core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+all 2 LAG members are up · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — LAG degraded: core-sw, LAG 1 · Gi0/1+Gi0/2
+  syslog: [MoonLan] CLEARED lag_degraded “LAG degraded”: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — all 2 LAG members are up · cleared after 1 min 12 s
+## lag_degraded clear en addresses
+[MoonLan] CLEARED — LAG degraded
+10.1.0.10, LAG Gi0/1+Gi0/2
+all 2 LAG members are up · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — LAG degraded: 10.1.0.10, LAG Gi0/1+Gi0/2
+  syslog: [MoonLan] CLEARED lag_degraded “LAG degraded”: 10.1.0.10, LAG Gi0/1+Gi0/2 — all 2 LAG members are up · cleared after 1 min 12 s
+## lag_degraded clear ru names
+[MoonLan] СНЯТА — Деградация LAG
+core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+в работе все участники LAG (2) · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Деградация LAG: core-sw, LAG 1 · Gi0/1+Gi0/2
+  syslog: [MoonLan] СНЯТА lag_degraded «Деградация LAG»: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — в работе все участники LAG (2) · длилась 1 мин 12 с
+## lag_degraded clear ru addresses
+[MoonLan] СНЯТА — Деградация LAG
+10.1.0.10, LAG Gi0/1+Gi0/2
+в работе все участники LAG (2) · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Деградация LAG: 10.1.0.10, LAG Gi0/1+Gi0/2
+  syslog: [MoonLan] СНЯТА lag_degraded «Деградация LAG»: 10.1.0.10, LAG Gi0/1+Gi0/2 — в работе все участники LAG (2) · длилась 1 мин 12 с
+## lag_degraded flapping en names
+[MoonLan] FLAPPING — LAG degraded
+core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — LAG degraded: core-sw, LAG 1 · Gi0/1+Gi0/2
+  syslog: [MoonLan] FLAPPING lag_degraded “LAG degraded”: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — 3 raises in 2h, notifications muted
+## lag_degraded flapping en addresses
+[MoonLan] FLAPPING — LAG degraded
+10.1.0.10, LAG Gi0/1+Gi0/2
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — LAG degraded: 10.1.0.10, LAG Gi0/1+Gi0/2
+  syslog: [MoonLan] FLAPPING lag_degraded “LAG degraded”: 10.1.0.10, LAG Gi0/1+Gi0/2 — 3 raises in 2h, notifications muted
+## lag_degraded flapping ru names
+[MoonLan] ФЛАППИНГ — Деградация LAG
+core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Деградация LAG: core-sw, LAG 1 · Gi0/1+Gi0/2
+  syslog: [MoonLan] ФЛАППИНГ lag_degraded «Деградация LAG»: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — 3 подъёма за 2 ч, уведомления приглушены
+## lag_degraded flapping ru addresses
+[MoonLan] ФЛАППИНГ — Деградация LAG
+10.1.0.10, LAG Gi0/1+Gi0/2
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Деградация LAG: 10.1.0.10, LAG Gi0/1+Gi0/2
+  syslog: [MoonLan] ФЛАППИНГ lag_degraded «Деградация LAG»: 10.1.0.10, LAG Gi0/1+Gi0/2 — 3 подъёма за 2 ч, уведомления приглушены
+## port_frame_corruption raise en names
+[MoonLan] WARNING — Frame corruption
+access-sw-1 (10.1.0.21), port Gi0/11
+6 distorted copies of 02:ee:00:00:00:21 (Example Corp) in the MAC table (02:ee:00:00:01:21, 02:ee:00:00:02:21) — all of one address: its network adapter is the likelier fault; try the device through another adapter; inbound errors in 10 min: 31; confirmed by the port's error counters
+  mail: [MoonLan] WARNING — Frame corruption: access-sw-1, port Gi0/11
+  syslog: [MoonLan] WARNING port_frame_corruption “Frame corruption”: access-sw-1 (10.1.0.21), port Gi0/11 — 6 distorted copies of 02:ee:00:00:00:21 (Example Corp) in the MAC table (02:ee:00:00:01:21, 02:ee:00:00:02:21) — all of one address: its network adapter is the likelier fault; try the device through another adapter; inbound errors in 10 min: 31; confirmed by the port's error counters
+## port_frame_corruption raise en addresses
+[MoonLan] WARNING — Frame corruption
+10.1.0.21, port Gi0/11
+6 distorted copies of 02:ee:00:00:00:21 (Example Corp) in the MAC table (02:ee:00:00:01:21, 02:ee:00:00:02:21) — all of one address: its network adapter is the likelier fault; try the device through another adapter; inbound errors in 10 min: 31; confirmed by the port's error counters
+  mail: [MoonLan] WARNING — Frame corruption: 10.1.0.21, port Gi0/11
+  syslog: [MoonLan] WARNING port_frame_corruption “Frame corruption”: 10.1.0.21, port Gi0/11 — 6 distorted copies of 02:ee:00:00:00:21 (Example Corp) in the MAC table (02:ee:00:00:01:21, 02:ee:00:00:02:21) — all of one address: its network adapter is the likelier fault; try the device through another adapter; inbound errors in 10 min: 31; confirmed by the port's error counters
+## port_frame_corruption raise ru names
+[MoonLan] ВНИМАНИЕ — Повреждение кадров
+access-sw-1 (10.1.0.21), порт Gi0/11
+6 искажённых копий 02:ee:00:00:00:21 (Example Corp) в таблице MAC (02:ee:00:00:01:21, 02:ee:00:00:02:21) — все одного адреса: вероятнее неисправен его сетевой адаптер; попробуйте устройство через другой адаптер; входящих ошибок за 10 мин: 31; подтверждено счётчиками ошибок порта
+  mail: [MoonLan] ВНИМАНИЕ — Повреждение кадров: access-sw-1, порт Gi0/11
+  syslog: [MoonLan] ВНИМАНИЕ port_frame_corruption «Повреждение кадров»: access-sw-1 (10.1.0.21), порт Gi0/11 — 6 искажённых копий 02:ee:00:00:00:21 (Example Corp) в таблице MAC (02:ee:00:00:01:21, 02:ee:00:00:02:21) — все одного адреса: вероятнее неисправен его сетевой адаптер; попробуйте устройство через другой адаптер; входящих ошибок за 10 мин: 31; подтверждено счётчиками ошибок порта
+## port_frame_corruption raise ru addresses
+[MoonLan] ВНИМАНИЕ — Повреждение кадров
+10.1.0.21, порт Gi0/11
+6 искажённых копий 02:ee:00:00:00:21 (Example Corp) в таблице MAC (02:ee:00:00:01:21, 02:ee:00:00:02:21) — все одного адреса: вероятнее неисправен его сетевой адаптер; попробуйте устройство через другой адаптер; входящих ошибок за 10 мин: 31; подтверждено счётчиками ошибок порта
+  mail: [MoonLan] ВНИМАНИЕ — Повреждение кадров: 10.1.0.21, порт Gi0/11
+  syslog: [MoonLan] ВНИМАНИЕ port_frame_corruption «Повреждение кадров»: 10.1.0.21, порт Gi0/11 — 6 искажённых копий 02:ee:00:00:00:21 (Example Corp) в таблице MAC (02:ee:00:00:01:21, 02:ee:00:00:02:21) — все одного адреса: вероятнее неисправен его сетевой адаптер; попробуйте устройство через другой адаптер; входящих ошибок за 10 мин: 31; подтверждено счётчиками ошибок порта
+## port_frame_corruption clear en names
+[MoonLan] CLEARED — Frame corruption
+access-sw-1 (10.1.0.21), port Gi0/11
+no distorted MAC in 10m · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Frame corruption: access-sw-1, port Gi0/11
+  syslog: [MoonLan] CLEARED port_frame_corruption “Frame corruption”: access-sw-1 (10.1.0.21), port Gi0/11 — no distorted MAC in 10m · cleared after 1 min 12 s
+## port_frame_corruption clear en addresses
+[MoonLan] CLEARED — Frame corruption
+10.1.0.21, port Gi0/11
+no distorted MAC in 10m · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Frame corruption: 10.1.0.21, port Gi0/11
+  syslog: [MoonLan] CLEARED port_frame_corruption “Frame corruption”: 10.1.0.21, port Gi0/11 — no distorted MAC in 10m · cleared after 1 min 12 s
+## port_frame_corruption clear ru names
+[MoonLan] СНЯТА — Повреждение кадров
+access-sw-1 (10.1.0.21), порт Gi0/11
+ни одного искажённого MAC за 10 мин · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Повреждение кадров: access-sw-1, порт Gi0/11
+  syslog: [MoonLan] СНЯТА port_frame_corruption «Повреждение кадров»: access-sw-1 (10.1.0.21), порт Gi0/11 — ни одного искажённого MAC за 10 мин · длилась 1 мин 12 с
+## port_frame_corruption clear ru addresses
+[MoonLan] СНЯТА — Повреждение кадров
+10.1.0.21, порт Gi0/11
+ни одного искажённого MAC за 10 мин · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Повреждение кадров: 10.1.0.21, порт Gi0/11
+  syslog: [MoonLan] СНЯТА port_frame_corruption «Повреждение кадров»: 10.1.0.21, порт Gi0/11 — ни одного искажённого MAC за 10 мин · длилась 1 мин 12 с
+## unmanaged_bridge_detected raise en names
+[MoonLan] WARNING — Unmanaged bridge
+ap-hall (02:ee:00:00:55:01)
+ap-hall (02:ee:00:00:55:01, 10.1.6.40) announces itself as a bridge behind access-sw-1 (10.1.0.21) port Gi0/9 — a switch nobody polls
+  mail: [MoonLan] WARNING — Unmanaged bridge: ap-hall
+  syslog: [MoonLan] WARNING unmanaged_bridge_detected “Unmanaged bridge”: ap-hall (02:ee:00:00:55:01) — ap-hall (02:ee:00:00:55:01, 10.1.6.40) announces itself as a bridge behind access-sw-1 (10.1.0.21) port Gi0/9 — a switch nobody polls
+## unmanaged_bridge_detected raise en addresses
+[MoonLan] WARNING — Unmanaged bridge
+02:ee:00:00:55:01
+ap-hall (02:ee:00:00:55:01, 10.1.6.40) announces itself as a bridge behind 10.1.0.21 port Gi0/9 — a switch nobody polls
+  mail: [MoonLan] WARNING — Unmanaged bridge: 02:ee:00:00:55:01
+  syslog: [MoonLan] WARNING unmanaged_bridge_detected “Unmanaged bridge”: 02:ee:00:00:55:01 — ap-hall (02:ee:00:00:55:01, 10.1.6.40) announces itself as a bridge behind 10.1.0.21 port Gi0/9 — a switch nobody polls
+## unmanaged_bridge_detected raise ru names
+[MoonLan] ВНИМАНИЕ — Неучтённый мост
+ap-hall (02:ee:00:00:55:01)
+ap-hall (02:ee:00:00:55:01, 10.1.6.40) объявляет себя мостом за access-sw-1 (10.1.0.21), порт Gi0/9, — коммутатор, который никто не опрашивает
+  mail: [MoonLan] ВНИМАНИЕ — Неучтённый мост: ap-hall
+  syslog: [MoonLan] ВНИМАНИЕ unmanaged_bridge_detected «Неучтённый мост»: ap-hall (02:ee:00:00:55:01) — ap-hall (02:ee:00:00:55:01, 10.1.6.40) объявляет себя мостом за access-sw-1 (10.1.0.21), порт Gi0/9, — коммутатор, который никто не опрашивает
+## unmanaged_bridge_detected raise ru addresses
+[MoonLan] ВНИМАНИЕ — Неучтённый мост
+02:ee:00:00:55:01
+ap-hall (02:ee:00:00:55:01, 10.1.6.40) объявляет себя мостом за 10.1.0.21, порт Gi0/9, — коммутатор, который никто не опрашивает
+  mail: [MoonLan] ВНИМАНИЕ — Неучтённый мост: 02:ee:00:00:55:01
+  syslog: [MoonLan] ВНИМАНИЕ unmanaged_bridge_detected «Неучтённый мост»: 02:ee:00:00:55:01 — ap-hall (02:ee:00:00:55:01, 10.1.6.40) объявляет себя мостом за 10.1.0.21, порт Gi0/9, — коммутатор, который никто не опрашивает
+## unmanaged_bridge_detected clear en names
+[MoonLan] CLEARED — Unmanaged bridge
+ap-hall (02:ee:00:00:55:01)
+gone from LLDP for 10m · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Unmanaged bridge: ap-hall
+  syslog: [MoonLan] CLEARED unmanaged_bridge_detected “Unmanaged bridge”: ap-hall (02:ee:00:00:55:01) — gone from LLDP for 10m · cleared after 1 min 12 s
+## unmanaged_bridge_detected clear en addresses
+[MoonLan] CLEARED — Unmanaged bridge
+02:ee:00:00:55:01
+gone from LLDP for 10m · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Unmanaged bridge: 02:ee:00:00:55:01
+  syslog: [MoonLan] CLEARED unmanaged_bridge_detected “Unmanaged bridge”: 02:ee:00:00:55:01 — gone from LLDP for 10m · cleared after 1 min 12 s
+## unmanaged_bridge_detected clear ru names
+[MoonLan] СНЯТА — Неучтённый мост
+ap-hall (02:ee:00:00:55:01)
+пропал из LLDP на 10 мин · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Неучтённый мост: ap-hall
+  syslog: [MoonLan] СНЯТА unmanaged_bridge_detected «Неучтённый мост»: ap-hall (02:ee:00:00:55:01) — пропал из LLDP на 10 мин · длилась 1 мин 12 с
+## unmanaged_bridge_detected clear ru addresses
+[MoonLan] СНЯТА — Неучтённый мост
+02:ee:00:00:55:01
+пропал из LLDP на 10 мин · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Неучтённый мост: 02:ee:00:00:55:01
+  syslog: [MoonLan] СНЯТА unmanaged_bridge_detected «Неучтённый мост»: 02:ee:00:00:55:01 — пропал из LLDP на 10 мин · длилась 1 мин 12 с
+## stp_root_changed raise en names
+[MoonLan] CRITICAL — STP root changed
+core-sw (10.1.0.10)
+core-sw (10.1.0.10) now follows root 8000.02ee00000001 (was 8000.02ee00000002)
+  mail: [MoonLan] CRITICAL — STP root changed: core-sw
+  syslog: [MoonLan] CRITICAL stp_root_changed “STP root changed”: core-sw (10.1.0.10) — core-sw (10.1.0.10) now follows root 8000.02ee00000001 (was 8000.02ee00000002)
+## stp_root_changed raise en addresses
+[MoonLan] CRITICAL — STP root changed
+10.1.0.10
+core-sw now follows root 8000.02ee00000001 (was 8000.02ee00000002)
+  mail: [MoonLan] CRITICAL — STP root changed: 10.1.0.10
+  syslog: [MoonLan] CRITICAL stp_root_changed “STP root changed”: 10.1.0.10 — core-sw now follows root 8000.02ee00000001 (was 8000.02ee00000002)
+## stp_root_changed raise ru names
+[MoonLan] КРИТИЧНО — Смена корня STP
+core-sw (10.1.0.10)
+core-sw (10.1.0.10) теперь следует за корнем 8000.02ee00000001 (был 8000.02ee00000002)
+  mail: [MoonLan] КРИТИЧНО — Смена корня STP: core-sw
+  syslog: [MoonLan] КРИТИЧНО stp_root_changed «Смена корня STP»: core-sw (10.1.0.10) — core-sw (10.1.0.10) теперь следует за корнем 8000.02ee00000001 (был 8000.02ee00000002)
+## stp_root_changed raise ru addresses
+[MoonLan] КРИТИЧНО — Смена корня STP
+10.1.0.10
+core-sw теперь следует за корнем 8000.02ee00000001 (был 8000.02ee00000002)
+  mail: [MoonLan] КРИТИЧНО — Смена корня STP: 10.1.0.10
+  syslog: [MoonLan] КРИТИЧНО stp_root_changed «Смена корня STP»: 10.1.0.10 — core-sw теперь следует за корнем 8000.02ee00000001 (был 8000.02ee00000002)
+## stp_root_changed clear en names
+[MoonLan] CLEARED — STP root changed
+core-sw (10.1.0.10)
+root 8000.02ee00000001 is stable again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — STP root changed: core-sw
+  syslog: [MoonLan] CLEARED stp_root_changed “STP root changed”: core-sw (10.1.0.10) — root 8000.02ee00000001 is stable again · cleared after 1 min 12 s
+## stp_root_changed clear en addresses
+[MoonLan] CLEARED — STP root changed
+10.1.0.10
+root 8000.02ee00000001 is stable again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — STP root changed: 10.1.0.10
+  syslog: [MoonLan] CLEARED stp_root_changed “STP root changed”: 10.1.0.10 — root 8000.02ee00000001 is stable again · cleared after 1 min 12 s
+## stp_root_changed clear ru names
+[MoonLan] СНЯТА — Смена корня STP
+core-sw (10.1.0.10)
+корень 8000.02ee00000001 снова стабилен · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Смена корня STP: core-sw
+  syslog: [MoonLan] СНЯТА stp_root_changed «Смена корня STP»: core-sw (10.1.0.10) — корень 8000.02ee00000001 снова стабилен · длилась 1 мин 12 с
+## stp_root_changed clear ru addresses
+[MoonLan] СНЯТА — Смена корня STP
+10.1.0.10
+корень 8000.02ee00000001 снова стабилен · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Смена корня STP: 10.1.0.10
+  syslog: [MoonLan] СНЯТА stp_root_changed «Смена корня STP»: 10.1.0.10 — корень 8000.02ee00000001 снова стабилен · длилась 1 мин 12 с
+## stp_topology_change raise en names
+[MoonLan] WARNING — STP topology changes
+core-sw (10.1.0.10)
+core-sw (10.1.0.10) at 2027-01-01 00:00: 5 topology changes in one scan (limit 2)
+  mail: [MoonLan] WARNING — STP topology changes: core-sw
+  syslog: [MoonLan] WARNING stp_topology_change “STP topology changes”: core-sw (10.1.0.10) — core-sw (10.1.0.10) at 2027-01-01 00:00: 5 topology changes in one scan (limit 2)
+## stp_topology_change raise en addresses
+[MoonLan] WARNING — STP topology changes
+10.1.0.10
+core-sw at 2027-01-01 03:00: 5 topology changes in one scan (limit 2)
+  mail: [MoonLan] WARNING — STP topology changes: 10.1.0.10
+  syslog: [MoonLan] WARNING stp_topology_change “STP topology changes”: 10.1.0.10 — core-sw at 2027-01-01 03:00: 5 topology changes in one scan (limit 2)
+## stp_topology_change raise ru names
+[MoonLan] ВНИМАНИЕ — Изменения топологии STP
+core-sw (10.1.0.10)
+core-sw (10.1.0.10) в 2027-01-01 00:00: 5 изменений топологии за один скан (предел 2)
+  mail: [MoonLan] ВНИМАНИЕ — Изменения топологии STP: core-sw
+  syslog: [MoonLan] ВНИМАНИЕ stp_topology_change «Изменения топологии STP»: core-sw (10.1.0.10) — core-sw (10.1.0.10) в 2027-01-01 00:00: 5 изменений топологии за один скан (предел 2)
+## stp_topology_change raise ru addresses
+[MoonLan] ВНИМАНИЕ — Изменения топологии STP
+10.1.0.10
+core-sw в 2027-01-01 00:00: 5 изменений топологии за один скан (предел 2)
+  mail: [MoonLan] ВНИМАНИЕ — Изменения топологии STP: 10.1.0.10
+  syslog: [MoonLan] ВНИМАНИЕ stp_topology_change «Изменения топологии STP»: 10.1.0.10 — core-sw в 2027-01-01 00:00: 5 изменений топологии за один скан (предел 2)
+## stp_topology_change clear en names
+[MoonLan] CLEARED — STP topology changes
+core-sw (10.1.0.10)
+0 topology changes since the previous scan · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — STP topology changes: core-sw
+  syslog: [MoonLan] CLEARED stp_topology_change “STP topology changes”: core-sw (10.1.0.10) — 0 topology changes since the previous scan · cleared after 1 min 12 s
+## stp_topology_change clear en addresses
+[MoonLan] CLEARED — STP topology changes
+10.1.0.10
+0 topology changes since the previous scan · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — STP topology changes: 10.1.0.10
+  syslog: [MoonLan] CLEARED stp_topology_change “STP topology changes”: 10.1.0.10 — 0 topology changes since the previous scan · cleared after 1 min 12 s
+## stp_topology_change clear ru names
+[MoonLan] СНЯТА — Изменения топологии STP
+core-sw (10.1.0.10)
+0 изменений топологии с прошлого скана · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Изменения топологии STP: core-sw
+  syslog: [MoonLan] СНЯТА stp_topology_change «Изменения топологии STP»: core-sw (10.1.0.10) — 0 изменений топологии с прошлого скана · длилась 1 мин 12 с
+## stp_topology_change clear ru addresses
+[MoonLan] СНЯТА — Изменения топологии STP
+10.1.0.10
+0 изменений топологии с прошлого скана · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Изменения топологии STP: 10.1.0.10
+  syslog: [MoonLan] СНЯТА stp_topology_change «Изменения топологии STP»: 10.1.0.10 — 0 изменений топологии с прошлого скана · длилась 1 мин 12 с
+## stp_topology_change flapping en names
+[MoonLan] FLAPPING — STP topology changes
+core-sw (10.1.0.10)
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — STP topology changes: core-sw
+  syslog: [MoonLan] FLAPPING stp_topology_change “STP topology changes”: core-sw (10.1.0.10) — 3 raises in 2h, notifications muted
+## stp_topology_change flapping en addresses
+[MoonLan] FLAPPING — STP topology changes
+10.1.0.10
+3 raises in 2h, notifications muted
+  mail: [MoonLan] FLAPPING — STP topology changes: 10.1.0.10
+  syslog: [MoonLan] FLAPPING stp_topology_change “STP topology changes”: 10.1.0.10 — 3 raises in 2h, notifications muted
+## stp_topology_change flapping ru names
+[MoonLan] ФЛАППИНГ — Изменения топологии STP
+core-sw (10.1.0.10)
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Изменения топологии STP: core-sw
+  syslog: [MoonLan] ФЛАППИНГ stp_topology_change «Изменения топологии STP»: core-sw (10.1.0.10) — 3 подъёма за 2 ч, уведомления приглушены
+## stp_topology_change flapping ru addresses
+[MoonLan] ФЛАППИНГ — Изменения топологии STP
+10.1.0.10
+3 подъёма за 2 ч, уведомления приглушены
+  mail: [MoonLan] ФЛАППИНГ — Изменения топологии STP: 10.1.0.10
+  syslog: [MoonLan] ФЛАППИНГ stp_topology_change «Изменения топологии STP»: 10.1.0.10 — 3 подъёма за 2 ч, уведомления приглушены
+## stp_fragmented raise en names
+[MoonLan] WARNING — STP fragmented
+the network
+2 separate spanning trees — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Not necessarily a fault: BPDUs are untagged and handled in the VLAN of the port they arrive on, so segments whose trunk ports sit in different VLANs form separate trees by design. Check the VLAN membership of the trunks before treating it as one
+  mail: [MoonLan] WARNING — STP fragmented: the network
+  syslog: [MoonLan] WARNING stp_fragmented “STP fragmented”: the network — 2 separate spanning trees — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Not necessarily a fault: BPDUs are untagged and handled in the VLAN of the port they arrive on, so segments whose trunk ports sit in different VLANs form separate trees by design. Check the VLAN membership of the trunks before treating it as one
+## stp_fragmented raise en addresses
+[MoonLan] WARNING — STP fragmented
+the network
+2 separate spanning trees — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Not necessarily a fault: BPDUs are untagged and handled in the VLAN of the port they arrive on, so segments whose trunk ports sit in different VLANs form separate trees by design. Check the VLAN membership of the trunks before treating it as one
+  mail: [MoonLan] WARNING — STP fragmented: the network
+  syslog: [MoonLan] WARNING stp_fragmented “STP fragmented”: the network — 2 separate spanning trees — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Not necessarily a fault: BPDUs are untagged and handled in the VLAN of the port they arrive on, so segments whose trunk ports sit in different VLANs form separate trees by design. Check the VLAN membership of the trunks before treating it as one
+## stp_fragmented raise ru names
+[MoonLan] ВНИМАНИЕ — Фрагментация STP
+вся сеть
+2 отдельных остовных дерева — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Не обязательно неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на который пришли, поэтому сегменты, чьи магистральные порты в разных VLAN, образуют отдельные деревья по замыслу. Проверьте членство магистралей в VLAN, прежде чем считать это неисправностью
+  mail: [MoonLan] ВНИМАНИЕ — Фрагментация STP: вся сеть
+  syslog: [MoonLan] ВНИМАНИЕ stp_fragmented «Фрагментация STP»: вся сеть — 2 отдельных остовных дерева — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Не обязательно неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на который пришли, поэтому сегменты, чьи магистральные порты в разных VLAN, образуют отдельные деревья по замыслу. Проверьте членство магистралей в VLAN, прежде чем считать это неисправностью
+## stp_fragmented raise ru addresses
+[MoonLan] ВНИМАНИЕ — Фрагментация STP
+вся сеть
+2 отдельных остовных дерева — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Не обязательно неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на который пришли, поэтому сегменты, чьи магистральные порты в разных VLAN, образуют отдельные деревья по замыслу. Проверьте членство магистралей в VLAN, прежде чем считать это неисправностью
+  mail: [MoonLan] ВНИМАНИЕ — Фрагментация STP: вся сеть
+  syslog: [MoonLan] ВНИМАНИЕ stp_fragmented «Фрагментация STP»: вся сеть — 2 отдельных остовных дерева — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Не обязательно неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на который пришли, поэтому сегменты, чьи магистральные порты в разных VLAN, образуют отдельные деревья по замыслу. Проверьте членство магистралей в VLAN, прежде чем считать это неисправностью
+## stp_fragmented clear en names
+[MoonLan] CLEARED — STP fragmented
+the network
+one tree · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — STP fragmented: the network
+  syslog: [MoonLan] CLEARED stp_fragmented “STP fragmented”: the network — one tree · cleared after 1 min 12 s
+## stp_fragmented clear en addresses
+[MoonLan] CLEARED — STP fragmented
+the network
+one tree · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — STP fragmented: the network
+  syslog: [MoonLan] CLEARED stp_fragmented “STP fragmented”: the network — one tree · cleared after 1 min 12 s
+## stp_fragmented clear ru names
+[MoonLan] СНЯТА — Фрагментация STP
+вся сеть
+одно дерево · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Фрагментация STP: вся сеть
+  syslog: [MoonLan] СНЯТА stp_fragmented «Фрагментация STP»: вся сеть — одно дерево · длилась 1 мин 12 с
+## stp_fragmented clear ru addresses
+[MoonLan] СНЯТА — Фрагментация STP
+вся сеть
+одно дерево · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Фрагментация STP: вся сеть
+  syslog: [MoonLan] СНЯТА stp_fragmented «Фрагментация STP»: вся сеть — одно дерево · длилась 1 мин 12 с
+## port_flapping raise en names
+[MoonLan] WARNING — Port flapping
+access-sw-1 (10.1.0.21), port Gi0/3
+the link changed state 4 times in 10 min, last at 00:00:00
+  mail: [MoonLan] WARNING — Port flapping: access-sw-1, port Gi0/3
+  syslog: [MoonLan] WARNING port_flapping “Port flapping”: access-sw-1 (10.1.0.21), port Gi0/3 — the link changed state 4 times in 10 min, last at 00:00:00
+## port_flapping raise en addresses
+[MoonLan] WARNING — Port flapping
+10.1.0.21, port Gi0/3
+the link changed state 4 times in 10 min, last at 03:00:00
+  mail: [MoonLan] WARNING — Port flapping: 10.1.0.21, port Gi0/3
+  syslog: [MoonLan] WARNING port_flapping “Port flapping”: 10.1.0.21, port Gi0/3 — the link changed state 4 times in 10 min, last at 03:00:00
+## port_flapping raise ru names
+[MoonLan] ВНИМАНИЕ — Флаппинг порта
+access-sw-1 (10.1.0.21), порт Gi0/3
+линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+  mail: [MoonLan] ВНИМАНИЕ — Флаппинг порта: access-sw-1, порт Gi0/3
+  syslog: [MoonLan] ВНИМАНИЕ port_flapping «Флаппинг порта»: access-sw-1 (10.1.0.21), порт Gi0/3 — линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+## port_flapping raise ru addresses
+[MoonLan] ВНИМАНИЕ — Флаппинг порта
+10.1.0.21, порт Gi0/3
+линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+  mail: [MoonLan] ВНИМАНИЕ — Флаппинг порта: 10.1.0.21, порт Gi0/3
+  syslog: [MoonLan] ВНИМАНИЕ port_flapping «Флаппинг порта»: 10.1.0.21, порт Gi0/3 — линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+## port_flapping clear en names
+[MoonLan] CLEARED — Port flapping
+access-sw-1 (10.1.0.21), port Gi0/3
+no link transition in 10 min · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Port flapping: access-sw-1, port Gi0/3
+  syslog: [MoonLan] CLEARED port_flapping “Port flapping”: access-sw-1 (10.1.0.21), port Gi0/3 — no link transition in 10 min · cleared after 1 min 12 s
+## port_flapping clear en addresses
+[MoonLan] CLEARED — Port flapping
+10.1.0.21, port Gi0/3
+no link transition in 10 min · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Port flapping: 10.1.0.21, port Gi0/3
+  syslog: [MoonLan] CLEARED port_flapping “Port flapping”: 10.1.0.21, port Gi0/3 — no link transition in 10 min · cleared after 1 min 12 s
+## port_flapping clear ru names
+[MoonLan] СНЯТА — Флаппинг порта
+access-sw-1 (10.1.0.21), порт Gi0/3
+ни одной смены линка за 10 мин · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Флаппинг порта: access-sw-1, порт Gi0/3
+  syslog: [MoonLan] СНЯТА port_flapping «Флаппинг порта»: access-sw-1 (10.1.0.21), порт Gi0/3 — ни одной смены линка за 10 мин · длилась 1 мин 12 с
+## port_flapping clear ru addresses
+[MoonLan] СНЯТА — Флаппинг порта
+10.1.0.21, порт Gi0/3
+ни одной смены линка за 10 мин · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Флаппинг порта: 10.1.0.21, порт Gi0/3
+  syslog: [MoonLan] СНЯТА port_flapping «Флаппинг порта»: 10.1.0.21, порт Gi0/3 — ни одной смены линка за 10 мин · длилась 1 мин 12 с
+## loop_detected raise en names
+[MoonLan] CRITICAL — Loop detected
+access-sw-1 (10.1.0.21), port Gi0/4
+access-sw-1 (10.1.0.21), port Gi0/4: Loop Detection reports a loop (raw status 2) since 2027-01-01 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+  mail: [MoonLan] CRITICAL — Loop detected: access-sw-1, port Gi0/4
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — access-sw-1 (10.1.0.21), port Gi0/4: Loop Detection reports a loop (raw status 2) since 2027-01-01 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+## loop_detected raise en addresses
+[MoonLan] CRITICAL — Loop detected
+10.1.0.21, port Gi0/4
+access-sw-1, port Gi0/4: Loop Detection reports a loop (raw status 2) since 2027-01-01 03:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+  mail: [MoonLan] CRITICAL — Loop detected: 10.1.0.21, port Gi0/4
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — access-sw-1, port Gi0/4: Loop Detection reports a loop (raw status 2) since 2027-01-01 03:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+## loop_detected raise ru names
+[MoonLan] КРИТИЧНО — Петля на порту
+access-sw-1 (10.1.0.21), порт Gi0/4
+access-sw-1 (10.1.0.21), порт Gi0/4: Loop Detection сообщает о петле (сырой статус 2) с 2027-01-01 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+  mail: [MoonLan] КРИТИЧНО — Петля на порту: access-sw-1, порт Gi0/4
+  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — access-sw-1 (10.1.0.21), порт Gi0/4: Loop Detection сообщает о петле (сырой статус 2) с 2027-01-01 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+## loop_detected raise ru addresses
+[MoonLan] КРИТИЧНО — Петля на порту
+10.1.0.21, порт Gi0/4
+access-sw-1, порт Gi0/4: Loop Detection сообщает о петле (сырой статус 2) с 2027-01-01 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+  mail: [MoonLan] КРИТИЧНО — Петля на порту: 10.1.0.21, порт Gi0/4
+  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — access-sw-1, порт Gi0/4: Loop Detection сообщает о петле (сырой статус 2) с 2027-01-01 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+## loop_detected clear en names
+[MoonLan] CLEARED — Loop detected
+access-sw-1 (10.1.0.21), port Gi0/4
+the loop is gone after 1 m 12 s; the port reports 1 again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Loop detected: access-sw-1, port Gi0/4
+  syslog: [MoonLan] CLEARED loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — the loop is gone after 1 m 12 s; the port reports 1 again · cleared after 1 min 12 s
+## loop_detected clear en addresses
+[MoonLan] CLEARED — Loop detected
+10.1.0.21, port Gi0/4
+the loop is gone after 1 m 12 s; the port reports 1 again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Loop detected: 10.1.0.21, port Gi0/4
+  syslog: [MoonLan] CLEARED loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — the loop is gone after 1 m 12 s; the port reports 1 again · cleared after 1 min 12 s
+## loop_detected clear ru names
+[MoonLan] СНЯТА — Петля на порту
+access-sw-1 (10.1.0.21), порт Gi0/4
+петля пропала через 1 мин 12 с; порт снова сообщает 1 · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Петля на порту: access-sw-1, порт Gi0/4
+  syslog: [MoonLan] СНЯТА loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — петля пропала через 1 мин 12 с; порт снова сообщает 1 · длилась 1 мин 12 с
+## loop_detected clear ru addresses
+[MoonLan] СНЯТА — Петля на порту
+10.1.0.21, порт Gi0/4
+петля пропала через 1 мин 12 с; порт снова сообщает 1 · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Петля на порту: 10.1.0.21, порт Gi0/4
+  syslog: [MoonLan] СНЯТА loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — петля пропала через 1 мин 12 с; порт снова сообщает 1 · длилась 1 мин 12 с
+## loop_detection_disabled raise en names
+[MoonLan] INFO — Loop detection off
+10.1.0.22
+access-sw-2 (10.1.0.22): Loop Detection is switched off globally and spanning tree is not running on this switch — nothing is watching for loops on it
+  mail: [MoonLan] INFO — Loop detection off: 10.1.0.22
+  syslog: [MoonLan] INFO loop_detection_disabled “Loop detection off”: 10.1.0.22 — access-sw-2 (10.1.0.22): Loop Detection is switched off globally and spanning tree is not running on this switch — nothing is watching for loops on it
+## loop_detection_disabled raise en addresses
+[MoonLan] INFO — Loop detection off
+10.1.0.22
+access-sw-2: Loop Detection is switched off globally and spanning tree is not running on this switch — nothing is watching for loops on it
+  mail: [MoonLan] INFO — Loop detection off: 10.1.0.22
+  syslog: [MoonLan] INFO loop_detection_disabled “Loop detection off”: 10.1.0.22 — access-sw-2: Loop Detection is switched off globally and spanning tree is not running on this switch — nothing is watching for loops on it
+## loop_detection_disabled raise ru names
+[MoonLan] ИНФО — Loop Detection выключен
+10.1.0.22
+access-sw-2 (10.1.0.22): Loop Detection выключен глобально, и остовное дерево на этом коммутаторе не работает — петли на нём никто не отслеживает
+  mail: [MoonLan] ИНФО — Loop Detection выключен: 10.1.0.22
+  syslog: [MoonLan] ИНФО loop_detection_disabled «Loop Detection выключен»: 10.1.0.22 — access-sw-2 (10.1.0.22): Loop Detection выключен глобально, и остовное дерево на этом коммутаторе не работает — петли на нём никто не отслеживает
+## loop_detection_disabled raise ru addresses
+[MoonLan] ИНФО — Loop Detection выключен
+10.1.0.22
+access-sw-2: Loop Detection выключен глобально, и остовное дерево на этом коммутаторе не работает — петли на нём никто не отслеживает
+  mail: [MoonLan] ИНФО — Loop Detection выключен: 10.1.0.22
+  syslog: [MoonLan] ИНФО loop_detection_disabled «Loop Detection выключен»: 10.1.0.22 — access-sw-2: Loop Detection выключен глобально, и остовное дерево на этом коммутаторе не работает — петли на нём никто не отслеживает
+## loop_detection_disabled clear en names
+[MoonLan] CLEARED — Loop detection off
+10.1.0.22
+Loop Detection is switched on again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Loop detection off: 10.1.0.22
+  syslog: [MoonLan] CLEARED loop_detection_disabled “Loop detection off”: 10.1.0.22 — Loop Detection is switched on again · cleared after 1 min 12 s
+## loop_detection_disabled clear en addresses
+[MoonLan] CLEARED — Loop detection off
+10.1.0.22
+Loop Detection is switched on again · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Loop detection off: 10.1.0.22
+  syslog: [MoonLan] CLEARED loop_detection_disabled “Loop detection off”: 10.1.0.22 — Loop Detection is switched on again · cleared after 1 min 12 s
+## loop_detection_disabled clear ru names
+[MoonLan] СНЯТА — Loop Detection выключен
+10.1.0.22
+Loop Detection снова включён · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Loop Detection выключен: 10.1.0.22
+  syslog: [MoonLan] СНЯТА loop_detection_disabled «Loop Detection выключен»: 10.1.0.22 — Loop Detection снова включён · длилась 1 мин 12 с
+## loop_detection_disabled clear ru addresses
+[MoonLan] СНЯТА — Loop Detection выключен
+10.1.0.22
+Loop Detection снова включён · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Loop Detection выключен: 10.1.0.22
+  syslog: [MoonLan] СНЯТА loop_detection_disabled «Loop Detection выключен»: 10.1.0.22 — Loop Detection снова включён · длилась 1 мин 12 с
+## tls_cert_expiring raise en names
+[MoonLan] WARNING — Certificate ending
+moonlan.test
+the certificate MoonLan serves expires on 2027-01-01. Replace /etc/moonlan/cert.pem and restart MoonLan: the certificate is read at startup, so a new file alone changes nothing
+  mail: [MoonLan] WARNING — Certificate ending: moonlan.test
+  syslog: [MoonLan] WARNING tls_cert_expiring “Certificate ending”: moonlan.test — the certificate MoonLan serves expires on 2027-01-01. Replace /etc/moonlan/cert.pem and restart MoonLan: the certificate is read at startup, so a new file alone changes nothing
+## tls_cert_expiring raise en addresses
+[MoonLan] WARNING — Certificate ending
+moonlan.test
+the certificate MoonLan serves expires on 2027-01-01. Replace /etc/moonlan/cert.pem and restart MoonLan: the certificate is read at startup, so a new file alone changes nothing
+  mail: [MoonLan] WARNING — Certificate ending: moonlan.test
+  syslog: [MoonLan] WARNING tls_cert_expiring “Certificate ending”: moonlan.test — the certificate MoonLan serves expires on 2027-01-01. Replace /etc/moonlan/cert.pem and restart MoonLan: the certificate is read at startup, so a new file alone changes nothing
+## tls_cert_expiring raise ru names
+[MoonLan] ВНИМАНИЕ — Сертификат кончается
+moonlan.test
+сертификат, который отдаёт MoonLan, кончается 2027-01-01. Замените /etc/moonlan/cert.pem и перезапустите MoonLan: сертификат читается при запуске, одного нового файла мало
+  mail: [MoonLan] ВНИМАНИЕ — Сертификат кончается: moonlan.test
+  syslog: [MoonLan] ВНИМАНИЕ tls_cert_expiring «Сертификат кончается»: moonlan.test — сертификат, который отдаёт MoonLan, кончается 2027-01-01. Замените /etc/moonlan/cert.pem и перезапустите MoonLan: сертификат читается при запуске, одного нового файла мало
+## tls_cert_expiring raise ru addresses
+[MoonLan] ВНИМАНИЕ — Сертификат кончается
+moonlan.test
+сертификат, который отдаёт MoonLan, кончается 2027-01-01. Замените /etc/moonlan/cert.pem и перезапустите MoonLan: сертификат читается при запуске, одного нового файла мало
+  mail: [MoonLan] ВНИМАНИЕ — Сертификат кончается: moonlan.test
+  syslog: [MoonLan] ВНИМАНИЕ tls_cert_expiring «Сертификат кончается»: moonlan.test — сертификат, который отдаёт MoonLan, кончается 2027-01-01. Замените /etc/moonlan/cert.pem и перезапустите MoonLan: сертификат читается при запуске, одного нового файла мало
+## tls_cert_expiring clear en names
+[MoonLan] CLEARED — Certificate ending
+moonlan.test
+a certificate valid until 2028-01-01 is being served · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Certificate ending: moonlan.test
+  syslog: [MoonLan] CLEARED tls_cert_expiring “Certificate ending”: moonlan.test — a certificate valid until 2028-01-01 is being served · cleared after 1 min 12 s
+## tls_cert_expiring clear en addresses
+[MoonLan] CLEARED — Certificate ending
+moonlan.test
+a certificate valid until 2028-01-01 is being served · cleared after 1 min 12 s
+  mail: [MoonLan] CLEARED — Certificate ending: moonlan.test
+  syslog: [MoonLan] CLEARED tls_cert_expiring “Certificate ending”: moonlan.test — a certificate valid until 2028-01-01 is being served · cleared after 1 min 12 s
+## tls_cert_expiring clear ru names
+[MoonLan] СНЯТА — Сертификат кончается
+moonlan.test
+отдаётся сертификат, действующий до 2028-01-01 · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Сертификат кончается: moonlan.test
+  syslog: [MoonLan] СНЯТА tls_cert_expiring «Сертификат кончается»: moonlan.test — отдаётся сертификат, действующий до 2028-01-01 · длилась 1 мин 12 с
+## tls_cert_expiring clear ru addresses
+[MoonLan] СНЯТА — Сертификат кончается
+moonlan.test
+отдаётся сертификат, действующий до 2028-01-01 · длилась 1 мин 12 с
+  mail: [MoonLan] СНЯТА — Сертификат кончается: moonlan.test
+  syslog: [MoonLan] СНЯТА tls_cert_expiring «Сертификат кончается»: moonlan.test — отдаётся сертификат, действующий до 2028-01-01 · длилась 1 мин 12 с
+## passkey_clone_suspected raise en names
+[MoonLan] CRITICAL — Key may be copied
+vera: key 1
+key 'key 1' of vera answered with signature counter 3 after 9 (from 10.1.6.5): a copy of the key may exist. Signing in with it was refused; if the key is not with its owner, remove it — python -m moonlan.users remove-passkey vera 1
+  mail: [MoonLan] CRITICAL — Key may be copied: vera: key 1
+  syslog: [MoonLan] CRITICAL passkey_clone_suspected “Key may be copied”: vera: key 1 — key 'key 1' of vera answered with signature counter 3 after 9 (from 10.1.6.5): a copy of the key may exist. Signing in with it was refused; if the key is not with its owner, remove it — python -m moonlan.users remove-passkey vera 1
+## passkey_clone_suspected raise en addresses
+[MoonLan] CRITICAL — Key may be copied
+vera: key 1
+key 'key 1' of vera answered with signature counter 3 after 9 (from 10.1.6.5): a copy of the key may exist. Signing in with it was refused; if the key is not with its owner, remove it — python -m moonlan.users remove-passkey vera 1
+  mail: [MoonLan] CRITICAL — Key may be copied: vera: key 1
+  syslog: [MoonLan] CRITICAL passkey_clone_suspected “Key may be copied”: vera: key 1 — key 'key 1' of vera answered with signature counter 3 after 9 (from 10.1.6.5): a copy of the key may exist. Signing in with it was refused; if the key is not with its owner, remove it — python -m moonlan.users remove-passkey vera 1
+## passkey_clone_suspected raise ru names
+[MoonLan] КРИТИЧНО — Ключ, возможно, скопирован
+vera: key 1
+ключ 'key 1' пользователя vera ответил со счётчиком подписей 3 после 9 (с 10.1.6.5): возможно, есть копия ключа. Вход с ним отклонён; если ключ не у владельца, удалите его — python -m moonlan.users remove-passkey vera 1
+  mail: [MoonLan] КРИТИЧНО — Ключ, возможно, скопирован: vera: key 1
+  syslog: [MoonLan] КРИТИЧНО passkey_clone_suspected «Ключ, возможно, скопирован»: vera: key 1 — ключ 'key 1' пользователя vera ответил со счётчиком подписей 3 после 9 (с 10.1.6.5): возможно, есть копия ключа. Вход с ним отклонён; если ключ не у владельца, удалите его — python -m moonlan.users remove-passkey vera 1
+## passkey_clone_suspected raise ru addresses
+[MoonLan] КРИТИЧНО — Ключ, возможно, скопирован
+vera: key 1
+ключ 'key 1' пользователя vera ответил со счётчиком подписей 3 после 9 (с 10.1.6.5): возможно, есть копия ключа. Вход с ним отклонён; если ключ не у владельца, удалите его — python -m moonlan.users remove-passkey vera 1
+  mail: [MoonLan] КРИТИЧНО — Ключ, возможно, скопирован: vera: key 1
+  syslog: [MoonLan] КРИТИЧНО passkey_clone_suspected «Ключ, возможно, скопирован»: vera: key 1 — ключ 'key 1' пользователя vera ответил со счётчиком подписей 3 после 9 (с 10.1.6.5): возможно, есть копия ключа. Вход с ним отклонён; если ключ не у владельца, удалите его — python -m moonlan.users remove-passkey vera 1
