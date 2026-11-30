@@ -398,7 +398,13 @@ const I18N = {
     externalNetwork: "External network",
     // an inferred aggregate's row in the ports panel (v0.8.6)
     portAggregate: "aggregate",
-    portAggregateMembers: "members: {members}",
+    // its members folded under it (v0.8.15): how many are up, of all
+    portMembersUp_one: "{up} of {n} member up",
+    portMembersUp_other: "{up} of {n} members up",
+    portMembersDown: "{down} of {total} down",
+    portMemberOf: "member of {lag}",
+    portFoldShow: "Show the members",
+    portFoldHide: "Hide the members",
     portAggregateHint:
       "An aggregate the switch does not name: its members' bridge-ports "
       + "are missing from dot1dBasePortIfIndex, and the MAC table of the "
@@ -1692,7 +1698,14 @@ const I18N = {
     nameFromLldpHintShort: "Имя из LLDP: IP-адрес и DNS-имя неизвестны",
     externalNetwork: "Внешняя сеть",
     portAggregate: "агрегат",
-    portAggregateMembers: "участники: {members}",
+    portMembersUp_one: "участник {up} из {n}",
+    portMembersUp_few: "участников {up} из {n}",
+    portMembersUp_many: "участников {up} из {n}",
+    portMembersUp_other: "участников {up} из {n}",
+    portMembersDown: "{down} из {total} не в работе",
+    portMemberOf: "участник {lag}",
+    portFoldShow: "Показать участников",
+    portFoldHide: "Скрыть участников",
     portAggregateHint:
       "Агрегат, которого коммутатор не называет: bridge-порты его "
       + "участников пропали из dot1dBasePortIfIndex, а таблица MAC транка "

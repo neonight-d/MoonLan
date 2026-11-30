@@ -121,6 +121,10 @@ let portsTimer = null; // its 30 s auto-refresh
 let lastPorts = null; // cached ports payload for re-render
 let portsSort = null; // {key, dir} chosen by clicking a column header
 let portsHighlight = null; // port name to mark, e.g. the one an alarm is on
+// aggregates unfolded in the ports panel, "ip|name", until the page
+// is closed (v0.8.15): the table is redrawn every few seconds
+const portsUnfolded = new Set();
+let portsHighlightUnfolded = null; // the highlight its aggregate was opened for
 let selectedNodeId = null; // its caption gets a backdrop and brighter text
 let hoveredNodeId = null; // the same, weaker, while the mouse is over it
 
@@ -3253,7 +3257,21 @@ function linkPortLabel(link, port) {
   if (link.lag && link.lag.trunk && /^bridge-port \d+$/.test(port)) {
     return port + " (LAG)";
   }
+  // the switch's own number of the aggregate, where it said (v0.8.15)
+  if (link.lag && port === link.a_port && link.lag.a_id != null) {
+    return lagLabel(port, link.lag.a_id);
+  }
+  if (link.lag && port === link.b_port && link.lag.b_id != null) {
+    return lagLabel(port, link.lag.b_id);
+  }
   return port;
+}
+
+/* "LAG Gi0/1+Gi0/2" with the switch's own number of the group:
+   "LAG 1 · Gi0/1+Gi0/2" (v0.8.15); the name as it is without one */
+function lagLabel(name, id) {
+  if (id == null) return name;
+  return "LAG " + id + " · " + (name.startsWith("LAG ") ? name.slice(4) : name);
 }
 
 /* Status dot class: alive / silent / no IP (cannot ping) */
@@ -8621,6 +8639,7 @@ async function openPorts(ip, highlightPort) {
   portsTimer = null;
   portsIp = ip;
   portsHighlight = highlightPort || null;
+  portsHighlightUnfolded = null;
   hideDetails();
   els.journal.classList.add("hidden");
   hideAccountPanels();
@@ -8813,11 +8832,36 @@ function renderPorts(data) {
   let highlighted = null;
   // physical ports and the aggregates inferred from their bridge-ports
   // (v0.8.6); the server puts active ones first
-  const rows = sortPorts(
-    data.ports.filter((p) => p.is_physical || p.aggregate)
-  ).map((p) => {
+  const shown = data.ports.filter((p) => p.is_physical || p.aggregate);
+  // An aggregate's members go under its row, folded (v0.8.15): three
+  // rows about one cable were three rows to read. A member whose
+  // aggregate is not in the table stays where the order puts it.
+  const aggregates = new Set(shown.filter((p) => p.aggregate).map((p) => p.name));
+  const memberOf = (p) => (!p.aggregate && p.lag && aggregates.has(p.lag) ? p.lag : null);
+  const byName = new Map(shown.map((p) => [p.name, p]));
+  const foldKey = (name) => data.switch + "|" + name;
+  const unfold = (name) => {
+    const key = foldKey(name);
+    if (portsUnfolded.has(key)) portsUnfolded.delete(key);
+    else portsUnfolded.add(key);
+    renderPorts(data);
+  };
+  // the port asked for is a member: its aggregate is opened for it
+  // — once: the person may fold it again, and the next redraw must not
+  // open it behind their back
+  const asked = portsHighlight && byName.get(portsHighlight);
+  if (asked && memberOf(asked) && portsHighlightUnfolded !== portsHighlight) {
+    portsUnfolded.add(foldKey(asked.lag));
+    portsHighlightUnfolded = portsHighlight;
+  }
+  const portRow = (p, member) => {
       const tr = document.createElement("tr");
       if (!p.oper_up) tr.className = "port-down";
+      if (member) tr.classList.add("port-member");
+      const parts = p.aggregate
+        ? (p.members || []).map((name) => byName.get(name)).filter(Boolean)
+        : [];
+      const unfolded = p.aggregate && portsUnfolded.has(foldKey(p.name));
       if (portsHighlight && p.name === portsHighlight) {
         tr.classList.add("highlight");
         highlighted = tr;
@@ -8858,8 +8902,9 @@ function renderPorts(data) {
           });
         }
       };
-      let name = p.name;
-      if (p.lag) name += " (" + p.lag + ")";
+      let name = p.aggregate ? lagLabel(p.name, p.lag_id) : p.name;
+      // under its aggregate a member does not repeat whose it is
+      if (p.lag && !member) name += " (" + p.lag + ")";
       if (p.monitored_hosts) {
         // monitored devices behind this port
         name += " ★" + (p.monitored_hosts > 1 ? p.monitored_hosts : "");
@@ -8873,21 +8918,46 @@ function renderPorts(data) {
       const marks = document.createElement("span");
       marks.className = "port-marks";
       nameCell.append(nameText, marks);
-      // an inferred aggregate: said so, and its members on the second
-      // line — its own name already lists them, the marks say what
-      // the row is made of
+      if (member) {
+        nameCell.title = fmt("portMemberOf", {
+          lag: lagLabel(p.lag, p.lag_id),
+        });
+      }
+      // an inferred aggregate: said so, a button that unfolds its
+      // members, and on the second line what it is made of — how many
+      // members are up, and a warning when one is not
       if (p.aggregate) {
         tr.classList.add("port-aggregate");
+        const fold = document.createElement("button");
+        fold.type = "button";
+        fold.className = "port-fold";
+        fold.textContent = unfolded ? "▾" : "▸";
+        fold.setAttribute("aria-expanded", unfolded ? "true" : "false");
+        fold.setAttribute("aria-label", t(unfolded ? "portFoldHide" : "portFoldShow"));
+        fold.title = t(unfolded ? "portFoldHide" : "portFoldShow");
+        fold.addEventListener("click", () => unfold(p.name));
+        nameCell.insertBefore(fold, nameText);
+        nameText.classList.add("port-fold-name");
+        nameText.addEventListener("click", () => unfold(p.name));
         const chip = document.createElement("span");
         chip.className = "chip";
         chip.textContent = t("portAggregate");
         chip.title = t("portAggregateHint");
+        const total = (p.members || []).length;
+        const down = parts.filter((m) => !m.oper_up);
         const members = document.createElement("span");
-        members.className = "port-label";
-        members.textContent = fmt("portAggregateMembers", {
-          members: (p.members || []).join(", "),
-        });
+        members.className = "port-members";
+        members.textContent = plural("portMembersUp", total)
+          .replace("{up}", total - down.length);
+        members.title = (p.members || []).join(", ");
         marks.append(" ", chip, " ", members);
+        if (down.length) {
+          const warn = document.createElement("span");
+          warn.className = "chip warn";
+          warn.textContent = fmt("portMembersDown", { down: down.length, total: total });
+          warn.title = down.map((m) => m.name).join(", ");
+          marks.append(" ", warn);
+        }
       }
       // lldpLocPortDesc: what the operator called this port on the
       // switch itself ("Library", "403 audit")
@@ -8994,11 +9064,27 @@ function renderPorts(data) {
       rateTd(p.errors_per_min, "num" + (overErr ? " over-error" : ""));
       rateTd(p.discards_per_min, "num" + (overDisc ? " over-discard" : ""));
       // loop detection is a property of a physical port: the members'
-      // rows have it, the aggregate's says nothing
-      if (p.aggregate) tr.append(document.createElement("td"));
+      // rows have it, the aggregate's says nothing — but folded, it says
+      // a member's loop, with the member's name (v0.8.15)
+      const looping = p.aggregate && !unfolded
+        ? parts.find((m) => m.loop && m.loop.state === "loop") : null;
+      if (looping) {
+        loopCell(tr, looping.loop, data.loop_detection);
+        tr.lastChild.title = looping.name + (tr.lastChild.title ? "\n" + tr.lastChild.title : "");
+      } else if (p.aggregate) tr.append(document.createElement("td"));
       else loopCell(tr, p.loop, data.loop_detection);
       return tr;
-    });
+    };
+  const rows = [];
+  for (const p of sortPorts(shown.filter((p) => !memberOf(p)))) {
+    rows.push(portRow(p, false));
+    if (!p.aggregate || !portsUnfolded.has(foldKey(p.name))) continue;
+    // its members under it, in the aggregate's own order
+    for (const name of p.members || []) {
+      const m = byName.get(name);
+      if (m && memberOf(m) === p.name) rows.push(portRow(m, true));
+    }
+  }
   els.portsBody.replaceChildren(...rows);
   if (highlighted) highlighted.scrollIntoView({ block: "center" });
 }
@@ -9015,7 +9101,9 @@ function showLinkDetails(edgeId) {
     rows.push(html`<dt>${t("speed")}</dt><dd>${fmtSpeed(link.speed_mbps) || "—"}</dd>`);
   }
   if (link.lag && link.lag.count > 1) {
-    rows.push(html`<dt>${t("lagAggregate")}</dt><dd>${linkLabel(link)}</dd>`);
+    const ids = [link.lag.a_id, link.lag.b_id].filter((id) => id != null);
+    const numbered = ids.length ? [...new Set(ids)].map((id) => "LAG " + id).join(" / ") + " · " : "";
+    rows.push(html`<dt>${t("lagAggregate")}</dt><dd>${numbered}${linkLabel(link)}</dd>`);
     // each member with its oper state: green = up, grey = down
     const memberList = (members, states) => html`${htmlJoin(members.map((m, i) => {
       const up = !states || states[i] == null || states[i];
@@ -9165,7 +9253,7 @@ function renderAlarms() {
       if (a.port) {
         const port = document.createElement("div");
         port.className = "alarm-port";
-        port.textContent = t("portLabel") + ": " + a.port;
+        port.textContent = t("portLabel") + ": " + lagLabel(a.port, a.lag_id);
         li.append(port);
       }
       const why = corruptionAlarmText(a.corruption);

@@ -468,12 +468,13 @@ class AggregateRowPageTest(unittest.TestCase):
         source = function("renderPorts")
         self.assertIn("p.is_physical || p.aggregate", source)
         self.assertIn('t("portAggregate")', source)
-        self.assertIn('"portAggregateMembers"', source)
+        # its members folded under it since v0.8.15: how many are up
+        self.assertIn('"portMembersUp"', source)
         # no loop column for it
         self.assertIn("if (p.aggregate) tr.append(", source)
         for lang in ("en", "ru"):
             table = strings(lang)
-            for key in ("portAggregate", "portAggregateMembers",
+            for key in ("portAggregate", "portMembersUp_other",
                         "portAggregateHint"):
                 self.assertTrue(table.get(key), (lang, key))
 

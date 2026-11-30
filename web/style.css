@@ -937,6 +937,13 @@ body.gated .toolbar > button { display: none; }
   color: #d96b6b; font-size: 0.8rem; white-space: normal;
 }
 
+/* an aggregate's "2 of 2 members up": whole, unlike a port's label */
+.port-members {
+  color: var(--text-dim);
+  font-style: italic;
+  font-family: system-ui, sans-serif;
+}
+
 /* lldpLocPortDesc — the operator's own name for the port */
 .port-label {
   color: var(--text-dim);
@@ -1672,3 +1679,18 @@ body.gated .toolbar > button { display: none; }
   .more-switch.on::after { left: 18px; background: #d9b26b; }
   .more-sep { height: 1px; margin: 6px 4px; background: var(--line); }
 }
+
+/* An aggregate's members, folded under its row (v0.8.15): the button
+   before its name unfolds them, indented under it */
+.port-fold {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font: inherit;
+  padding: 0 0.3em 0 0;
+}
+.port-fold:hover,
+.port-fold:focus-visible { color: var(--text); }
+.port-fold-name { cursor: pointer; }
+.ports-table tr.port-member td:first-child { padding-left: 1.6em; }
