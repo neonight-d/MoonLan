@@ -566,7 +566,7 @@ async def run_ping() -> None:
 
 
 def _lag_label(sw: SwitchData, members: list[int]) -> str:
-    """Stable alarm label of a LAG, e.g. "lag[Slot0/1+Slot0/2]".
+    """Stable alarm label of a LAG, e.g. "lag[Gi0/1+Gi0/2]".
 
     Built from the member port names: a member going down changes only
     its oper status, never the composition, while the synthetic
@@ -647,7 +647,7 @@ async def run_counters() -> None:
         collector = get_collector()
         ips = list(rt.config.switches)
         # One switch failing must not cost the others their counters:
-        # a single malformed OID on sw1 emptied every column on all
+        # a single malformed OID on access-sw-1 emptied every column on all
         # five for as long as the service ran.
         collected = await asyncio.gather(
             *(_counters_locked(collector, ip) for ip in ips),

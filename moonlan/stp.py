@@ -90,7 +90,7 @@ class StpPort:
 
     @property
     def state_name(self) -> str:
-        # sw5 answers dot1dStpPortState with 0, which is outside the
+        # access-sw-5 answers dot1dStpPortState with 0, which is outside the
         # enum. Printing the raw number invites it to be read as a
         # state; it is the absence of one.
         return PORT_STATES.get(self.state, "n/a")

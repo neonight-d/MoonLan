@@ -222,7 +222,7 @@ def _fmt_held(seconds: float) -> str:
 
 def display_subject(subject: str) -> str | None:
     """Human-readable form of composite subjects for notifications:
-    "10.0.0.10:lag[Slot0/1+Slot0/2]" -> "10.0.0.10 LAG Slot0/1+Slot0/2".
+    "10.0.0.10:lag[Gi0/1+Gi0/2]" -> "10.0.0.10 LAG Gi0/1+Gi0/2".
     None means the raw subject is already readable."""
     ip, sep, rest = subject.partition(":")
     if sep and rest.startswith("lag[") and rest.endswith("]"):
@@ -878,7 +878,7 @@ class AlarmEngine:
         """Closes alarms the configuration has just made pointless.
 
         A change to the config should close what it makes moot. The
-        CE6851 alarm was raised before sw0 Slot0/25 went into
+        CE6851 alarm was raised before core-sw Gi0/25 went into
         uplink_ports and then sat in the active list for a day: the
         only clear condition was the neighbour disappearing from LLDP,
         which a provider handover never does. The subject is now

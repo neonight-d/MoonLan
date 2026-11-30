@@ -444,8 +444,8 @@ class Database:
         A host marked `approximate` was placed on a trunk by guesswork
         because nothing better was available. Its sighting is recorded,
         but it does NOT overwrite a location the database already
-        holds: doing so replaced "sw2 port 1/3", which was true, with
-        "sw0 Slot0/3", which was a guess — and the guess then became
+        holds: doing so replaced "access-sw-2 port 1/3", which was true, with
+        "core-sw Gi0/3", which was a guess — and the guess then became
         what the next scan remembered.
 
         vouched are MACs a router of `routers:` reports as its own

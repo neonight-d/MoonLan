@@ -227,7 +227,7 @@ BRIDGE_MGMT_IP = "10.1.5.6"
 
 # The chain behind access-sw-1 Gi0/14: an unmanaged box on the cable
 # with TWO MikroTik bridges behind it, plus four ordinary devices.
-# This is sw1 port 28 (RouterOS-A -> RouterOS-B -> 10.1.6.124) and the shape
+# This is access-sw-1 port 28 (RouterOS-A -> RouterOS-B -> 10.1.6.124) and the shape
 # that crashed build_topology in v0.6.0: one port, one pseudo-switch
 # and several bridges.
 CHAIN_PORT = 14
@@ -241,7 +241,7 @@ CHAIN_BRIDGES = (
 
 # Ten IP cameras behind an unmanaged switch on access-sw-3 Gi0/9.
 # They speak LLDP but send no optional TLVs — a bare chassis MAC, no
-# name, no capabilities. This is sw2 1/6 and sw4 1/2 on the real
+# name, no capabilities. This is access-sw-2 1/6 and access-sw-4 1/2 on the real
 # network, where v0.6.0 would have drawn ten bridge nodes and fired ten
 # alarms. They must produce neither: the LLDP data belongs on each
 # camera's own host card.
@@ -332,7 +332,7 @@ ASSUMED_NAME = "RouterOS-D"
 ASSUMED_MGMT_IP = "10.1.7.15"
 
 # A port whose link goes up and down on every counters cycle ->
-# port_flapping. Modelled on sw5 port 21, which managed four cycles in
+# port_flapping. Modelled on access-sw-5 port 21, which managed four cycles in
 # thirty seconds.
 FLAP_SWITCH = "10.0.0.22"
 FLAP_PORT = 7
@@ -373,7 +373,7 @@ REMEMBERED_PORT = "Gi0/11"
 # Every one of these is seen on both ends of that trunk and on no host
 # port anywhere, so they are placed on the trunk and drawn as one node
 # past it — with the real switch on the same port, beside it rather
-# than above it. The layout of sw1 1/28 on the production network.
+# than above it. The layout of access-sw-1 1/28 on the production network.
 BEYOND_TRUNK_MACS = [f"9c:95:6e:be:{n:02x}:40" for n in range(1, 6)]
 BEYOND_TRUNK_IPS = [f"10.1.6.{200 + n}" for n in range(1, 6)]
 # one of them is not answering: the group counts it, it does not get a
@@ -918,7 +918,7 @@ def _add_lldp(core, ray1, ray2, ray3, ray4, core_port_to_ray) -> None:
         # Both members of the LACP bundle to ray1 see the neighbour.
         # That is one logical port, not a neighbour on two ports, and
         # v0.6.0 read it as forwarded LLDP — which cost the real
-        # network its sw0—sw1 uplink source.
+        # network its core-sw—access-sw-1 uplink source.
         *(
             _neighbor(
                 member, ray1.bridge_mac, remote, sys_name=ray1.sys_name,
@@ -927,7 +927,7 @@ def _add_lldp(core, ray1, ray2, ray3, ray4, core_port_to_ray) -> None:
             for member, remote in ((1, "Gi0/25"), (25, "Gi0/26"))
         ),
         # One device sending one row per VLAN interface, each with its
-        # own management address — the shape sw0 Slot0/21 really has.
+        # own management address — the shape core-sw Gi0/21 really has.
         # merge_rows below turns them back into one device.
         *(
             _neighbor(

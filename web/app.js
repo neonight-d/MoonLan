@@ -4365,7 +4365,7 @@ function buildGraphData() {
       id: "extedge:" + external.id,
       semantic: ["external"],
       // the provider's switch is on the cable and everything else is
-      // behind IT: sw0 -> CE6851 -> external network
+      // behind IT: core-sw -> CE6851 -> external network
       from: external.via || "sw:" + external.switch,
       to: external.id,
       color: { color: colors.warn || "#d9a86b", opacity: 0.7 },

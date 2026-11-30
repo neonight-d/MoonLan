@@ -256,7 +256,7 @@ def _column_report(ip: str) -> dict:
     """Per table column: did the agent answer, and for which OIDs not.
 
     "no answer" and "all zeros" produce the same empty column and mean
-    opposite things — sw0 reported honest zeros for errors while its
+    opposite things — core-sw reported honest zeros for errors while its
     outbound octets were simply never returned.
     """
     columns = rt.counter_columns.get(ip) or {}

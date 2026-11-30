@@ -397,10 +397,10 @@ class Config:
 
 
 def parse_uplink_ports(entries: list[str]) -> set[tuple[str, str]]:
-    """"10.0.0.10:Slot0/25" -> {("10.0.0.10", "Slot0/25")}.
+    """"10.0.0.10:Gi0/25" -> {("10.0.0.10", "Gi0/25")}.
 
     Split on the first colon: switch addresses have none and port names
-    ("Slot0/25", "1/25", "24") have none either.
+    ("Gi0/25", "1/25", "24") have none either.
     """
     parsed: set[tuple[str, str]] = set()
     for entry in entries:

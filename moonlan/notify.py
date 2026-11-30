@@ -161,7 +161,7 @@ class Notifier:
     ) -> None:
         """head overrides the [MoonLan] <HEAD> prefix (e.g. FLAPPING);
         display replaces the raw subject in the text with a
-        human-readable one (e.g. "LAG Slot0/1+Slot0/2")."""
+        human-readable one (e.g. "LAG Gi0/1+Gi0/2")."""
         text = format_text(
             alarm_type, display or subject, severity, message, cleared, head
         )

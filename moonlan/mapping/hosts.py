@@ -311,7 +311,7 @@ def _group_offline(
 
     `nodes_on_port` is what build_topology put on each port — a named
     bridge, or an anonymous pseudo-switch. The group hangs off that
-    node rather than off the switch. Behind sw1 1/27 there were three
+    node rather than off the switch. Behind access-sw-1 1/27 there were three
     neighbours of the switch at once: RouterOS-C with 22 live
     devices, a "switch without SNMP", and an "Offline · 19" of
     10.1.5.x addresses standing beside them — one segment drawn as

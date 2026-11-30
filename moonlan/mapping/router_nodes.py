@@ -34,7 +34,7 @@ def _router_addresses(
     """MAC -> the address config.routers actually reaches it at.
 
     A router announces a management address per VLAN interface — the
-    MikroTik behind sw0 Slot0/21 sends 38 — and the first one the walk
+    MikroTik behind core-sw Gi0/21 sends 38 — and the first one the walk
     returns is as likely to be a segment gateway as the address anyone
     uses. The one in `routers:` is the one the operator types, so that
     is what goes under the node's name.

@@ -279,7 +279,7 @@ known_bridges: []
 # коммутатор не поднимает тревогу о мосте: это граница вашей сети, а не
 # чья-то забытая настройка.
 uplink_ports: []
-#  - 10.0.0.10:Slot0/25
+#  - 10.0.0.10:Gi0/25
 
 # Loop Detection (Loopback Detection, LBD) read from the vendors' own
 # private MIBs — there is no standard one. Each profile says which
