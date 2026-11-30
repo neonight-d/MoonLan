@@ -1694,3 +1694,9 @@ body.gated .toolbar > button { display: none; }
 .port-fold:focus-visible { color: var(--text); }
 .port-fold-name { cursor: pointer; }
 .ports-table tr.port-member td:first-child { padding-left: 1.6em; }
+
+/* The account card's settings of this browser (v0.8.15) */
+.device-settings { margin-top: 1rem; border-top: 1px solid var(--line, #2a3342); padding-top: 0.6rem; }
+.device-settings h4 { margin: 0 0 0.4rem; font-size: 0.85rem; color: var(--text-dim); font-weight: 600; }
+.device-setting { display: flex; gap: 0.4rem; align-items: center; cursor: pointer; }
+.context-menu-none { padding: 0.45rem 0.8rem; color: var(--text-dim); cursor: default; }

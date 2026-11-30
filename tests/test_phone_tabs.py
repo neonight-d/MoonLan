@@ -265,6 +265,8 @@ out.badge = {
 const rowsOf = () => els.moreBody.children.filter((row) => row.dataset && row.dataset.key);
 const seps = () => els.moreBody.children.map((row) => (row.getAttribute && row.getAttribute("role") === "separator" ? "|" : row.dataset && row.dataset.key)).filter(Boolean);
 me = { sign_in: true, name: "claude", role: "viewer" };
+// as in v0.8.14: the account's "hide what my role cannot use" off (v0.8.15)
+localStorage.setItem("moonlan-hide-unavailable", "0");
 renderMoreView();
 out.viewer = {
   keys: rowsOf().map((row) => row.dataset.key),

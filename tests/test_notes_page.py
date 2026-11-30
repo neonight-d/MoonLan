@@ -100,7 +100,8 @@ class SearchTest(unittest.TestCase):
 
 class EditorTest(unittest.TestCase):
     def test_greyed_with_the_reason(self):
-        reason = function("noteReason")
+        # the reasons that are not the role's apart since v0.8.15
+        reason = function("noteReason") + function("noteBlock")
         self.assertIn('nodeId.startsWith("offline:")', reason)
         self.assertIn('needRole("user")', reason)
         self.assertIn("disabled: noteReason(single)", function("menuItemsFor"))

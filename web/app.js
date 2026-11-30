@@ -263,6 +263,48 @@ function needRole(role) {
   return fmt("reasonNeedRole", { role: t("role_" + role) });
 }
 
+/* "Hide menu items my role cannot use" (v0.8.15): a setting of this
+   browser, on unless it was turned off. Without sign-in everything is
+   allowed and there is nothing to hide. */
+const HIDE_UNAVAILABLE_KEY = "moonlan-hide-unavailable";
+
+function hideUnavailable() {
+  try {
+    return localStorage.getItem(HIDE_UNAVAILABLE_KEY) !== "0";
+  } catch (e) {
+    return true;
+  }
+}
+
+/* The items a menu draws: those this role may use, and — the setting
+   off — the others too, greyed with the role they need. Only the role
+   hides an item (its `needs`): one that cannot run for any other
+   reason stays, greyed with the reason. */
+function forRole(items) {
+  if (!hideUnavailable()) return items;
+  return items.filter((item) => !(item.needs && needRole(item.needs)));
+}
+
+/* The setting changed: every place it hides something drawn again */
+function setHideUnavailable(on) {
+  try {
+    localStorage.setItem(HIDE_UNAVAILABLE_KEY, on ? "1" : "0");
+  } catch (e) { /* this browser keeps nothing: on, as by default */ }
+  applyArrangeVisibility();
+  if (!els.moreMenu.classList.contains("hidden")) openMoreMenu();
+  closeNodeMenu();
+  if (els.moreView && !els.moreView.classList.contains("hidden")) renderMoreView();
+  fitHeader();
+}
+
+/* The header's Arrange button: hidden when the role may not use it
+   and the setting says so, greyed with the reason otherwise */
+function applyArrangeVisibility() {
+  const why = needRole("user");
+  gateButton(els.arrangeBtn, why);
+  els.arrangeBtn.classList.toggle("hidden", !!why && hideUnavailable());
+}
+
 /* Accounts are never open: not before sign-in exists, and not below
    an administrator. */
 function accountsReason() {
@@ -1338,7 +1380,7 @@ function applyRole() {
     );
     els.userChip.title = t("userChipHint");
   }
-  gateButton(els.arrangeBtn, needRole("user"));
+  applyArrangeVisibility();
   // what the Actions menu offers is decided when it opens; one open now
   // was drawn for another role
   closeMoreMenu(false);
@@ -1478,7 +1520,20 @@ function renderAccount() {
     h("button", { class: "panel-btn", text: t("logoutBtn"), onclick: signOut }),
     why ? keyWhyLine(why) : null,
     done, form, adding.form,
+    deviceSettings(),
   ].filter(Boolean));
+}
+
+/* The account card's settings of this browser (v0.8.15): whether the
+   menus show what the role cannot use */
+function deviceSettings() {
+  const box = h("input", { type: "checkbox", class: "hide-unavailable" });
+  box.checked = hideUnavailable();
+  box.addEventListener("change", () => setHideUnavailable(box.checked));
+  return h("section", { class: "device-settings" },
+    h("h4", { text: t("onThisDevice") }),
+    h("label", { class: "device-setting" }, box, " " + t("hideUnavailable")),
+    h("p", { class: "hint-line", text: t("hideUnavailableHint") }));
 }
 
 /* Keys: the name, what it may do, when added and last used — and a
@@ -2438,12 +2493,12 @@ function menuItemsFor(ids, info, tools) {
   if (single && !isGroupNode(single)) {
     const noIp = node && !node.ip ? missingReason("ip") : null;
     items.push({
-      key: "ping", group: "actions", label: t("menuPing"),
+      key: "ping", group: "actions", label: t("menuPing"), needs: "user",
       disabled: noRole || offline || noPing || noIp,
       run: () => startAction("ping", [single]),
     });
     items.push({
-      key: "traceroute", group: "actions", label: t("menuTraceroute"),
+      key: "traceroute", group: "actions", label: t("menuTraceroute"), needs: "user",
       disabled:
         noRole || offline ||
         (tools && !tools.traceroute ? t("reasonNoTraceroute") : null) || noIp,
@@ -2452,7 +2507,7 @@ function menuItemsFor(ids, info, tools) {
   } else if (single) {
     const devices = addressable(devicesUnder(single));
     items.push({
-      key: "pingGroup", group: "actions",
+      key: "pingGroup", group: "actions", needs: "user",
       label: fmt("menuPingGroup", { n: devices.length }),
       disabled:
         noRole || offline || noPing ||
@@ -2463,7 +2518,7 @@ function menuItemsFor(ids, info, tools) {
   } else {
     const targets = addressable(ids);
     items.push({
-      key: "pingSelection", group: "actions",
+      key: "pingSelection", group: "actions", needs: "user",
       label: fmt("menuPingSelection", { n: targets.length }),
       disabled:
         noRole || offline || noPing ||
@@ -2515,7 +2570,7 @@ function menuItemsFor(ids, info, tools) {
 
   const loose = ids.filter((id) => !isPinned(id));
   items.push({
-    key: "pin", group: "layout",
+    key: "pin", group: "layout", needs: "user",
     label: loose.length ? t("menuPin") : t("menuUnpin"),
     disabled: noRole,
     run: () => togglePinOnSelection(),
@@ -2526,6 +2581,7 @@ function menuItemsFor(ids, info, tools) {
     const around = neighboursAround([single])[single] || {};
     items.push({
       key: "neighbours", group: "layout", label: t("menuRememberNeighbours"),
+      needs: "user",
       disabled:
         noRole || (Object.keys(around).length ? null : t("reasonNoNeighbours")),
       run: () => rememberNeighbours(single),
@@ -2535,6 +2591,8 @@ function menuItemsFor(ids, info, tools) {
     items.push({
       key: "note", group: "layout", label: t("noteBtn"),
       disabled: noteReason(single),
+      // the role is what stands in the way only when nothing else does
+      needs: noteBlock(single) ? undefined : "user",
       run: () => {
         setSelectedNode(single);
         openNoteEditor(single);
@@ -2565,9 +2623,10 @@ function menuItemsFor(ids, info, tools) {
    What does something to the whole network or to everybody's picture:
    a rescan, the accounts, a reset. The reset stands below its own line
    — the one thing in it that cannot be undone must not sit among the
-   harmless ones — and keeps its confirmation. What a role may not do is
-   in the menu all the same, greyed out with the role it needs: a viewer
-   opens it and finds every item grey, with the reason. */
+   harmless ones — and keeps its confirmation. What a role may not do
+   carries the role it `needs` (v0.8.15): left out while the account's
+   "Hide menu items my role cannot use" is on, as it is by default, and
+   greyed out with the role otherwise (v0.7.5). */
 
 const MORE_GROUPS = ["network", "notes", "danger", "about"];
 
@@ -2575,14 +2634,14 @@ function moreItems() {
   const scanning = isScanning || topology.scanning;
   return [
     {
-      key: "rescan", group: "network", label: t("rescanBtn"),
+      key: "rescan", group: "network", label: t("rescanBtn"), needs: "user",
       disabled: needRole("user") || (scanning ? t("reasonScanning") : null),
       run: rescan,
     },
     // reads only: for every role
     { key: "exportMap", group: "network", label: t("menuExportMap"), run: openExportDialog },
     {
-      key: "users", group: "network", label: t("usersBtn"),
+      key: "users", group: "network", label: t("usersBtn"), needs: "admin",
       disabled: accountsReason(),
       run: toggleUsers,
     },
@@ -2593,14 +2652,14 @@ function moreItems() {
       run: openOrphans,
     },
     {
-      key: "import", group: "notes", label: t("menuImportNotes"),
+      key: "import", group: "notes", label: t("menuImportNotes"), needs: "admin",
       disabled: needRole("admin"),
       run: chooseNotesFile,
     },
     { key: "export", group: "notes", label: t("menuExportNotes"), run: openNotesExport },
     {
       key: "reset", group: "danger", label: t("resetLayoutBtn"), danger: true,
-      disabled: needRole("admin"),
+      needs: "admin", disabled: needRole("admin"),
       run: resetLayout,
     },
     // last, on their own, for everybody — sign-in off included; what a
@@ -2740,6 +2799,7 @@ async function openNodeMenu(ids, at) {
    line between them, and an item that cannot run greyed out with the
    reason. Both the node menu and the header's Actions use it. */
 function menuButtons(items, groups, pick) {
+  items = forRole(items);
   const parts = [];
   let drawn = 0;
   for (const group of groups) {
@@ -2818,10 +2878,20 @@ function renderNodeMenu(ids, items, at) {
   head.className = "context-menu-head";
   head.textContent =
     ids.length === 1 ? nodeTitle(ids[0]) : fmt("menuSelected", { n: ids.length });
-  const parts = [head, ...menuButtons(items, MENU_GROUPS, (item) => {
+  const buttons = menuButtons(items, MENU_GROUPS, (item) => {
     closeNodeMenu();
     item.run();
-  })];
+  });
+  if (!buttons.length) {
+    // nothing left for this role: a menu that did not open would look
+    // broken, so it opens with one grey line that does nothing
+    const none = document.createElement("div");
+    none.className = "context-menu-none";
+    none.setAttribute("role", "note");
+    none.textContent = fmt("menuNoneForRole", { role: t("role_" + (me && me.role)) });
+    buttons.push(none);
+  }
+  const parts = [head, ...buttons];
   els.nodeMenu.replaceChildren(...parts);
   els.nodeMenu.classList.remove("hidden");
   // Keep it on screen: near the bottom or the right edge it flips
@@ -7663,11 +7733,16 @@ function noteKeyOf(nodeId) {
 
 /* Why this node can get no name or note from here, or null */
 function noteReason(nodeId) {
+  return noteBlock(nodeId) || needRole("user");
+}
+
+/* …the reasons that are not the role's */
+function noteBlock(nodeId) {
   if (nodeId.startsWith("trunk:")) return t("reasonTrunkGroup");
   if (nodeId.startsWith("offline:") && !(noteItemOf(nodeId) || {}).note_key) {
     return t("reasonOfflineGroup");
   }
-  return needRole("user");
+  return null;
 }
 
 /* The item of the topology a card is about, the one with `note` */
@@ -10344,7 +10419,8 @@ function renderTabbar() {
    The account and the language, the STP tree, arranging, and then the
    items of the Actions menu with their groups and lines — moreItems(),
    the same data as the menu: an item added there is here too. What a
-   role may not do is grey with the reason, not left out (v0.7.5). */
+   role may not do is left out or greyed with the reason, as the
+   account's setting says (v0.8.15). */
 function renderMoreView() {
   const parts = [];
   const signedIn = me && me.sign_in && me.name;
@@ -10380,14 +10456,16 @@ function renderMoreView() {
     phoneSync();
   }));
   const arrangeWhy = needRole("user");
-  const arrange = moreRow(
-    { key: "arrange", label: t("arrangeBtn"), disabled: arrangeWhy },
-    () => toggleArrangeMode()
-  );
-  arrange.setAttribute("role", "switch");
-  arrange.setAttribute("aria-checked", String(arrangeMode));
-  arrange.append(h("span", { class: "more-switch" + (arrangeMode ? " on" : ""), "aria-hidden": "true" }));
-  parts.push(arrange);
+  if (!(arrangeWhy && hideUnavailable())) {
+    const arrange = moreRow(
+      { key: "arrange", label: t("arrangeBtn"), disabled: arrangeWhy },
+      () => toggleArrangeMode()
+    );
+    arrange.setAttribute("role", "switch");
+    arrange.setAttribute("aria-checked", String(arrangeMode));
+    arrange.append(h("span", { class: "more-switch" + (arrangeMode ? " on" : ""), "aria-hidden": "true" }));
+    parts.push(arrange);
+  }
   parts.push(moreTextSizeRow({ key: "textSize", label: t("textSize") }));
   parts.push(h("div", { class: "more-sep", role: "separator" }));
   parts.push(...moreViewItems(moreItems(), MORE_GROUPS));
@@ -10436,6 +10514,7 @@ function moreTextSizeRow(item) {
 
 /* The Actions menu's items as rows, by group, a line between groups */
 function moreViewItems(items, groups) {
+  items = forRole(items);
   const parts = [];
   let drawn = 0;
   for (const group of groups) {

@@ -405,6 +405,13 @@ const I18N = {
     portMemberOf: "member of {lag}",
     portFoldShow: "Show the members",
     portFoldHide: "Hide the members",
+    // menus by role (v0.8.15), a setting of this browser
+    onThisDevice: "On this device",
+    hideUnavailable: "Hide menu items my role cannot use",
+    hideUnavailableHint:
+      "Items that need another role are not shown. Turn this off to see "
+      + "them greyed out, with the reason.",
+    menuNoneForRole: "No actions for the role “{role}”",
     portAggregateHint:
       "An aggregate the switch does not name: its members' bridge-ports "
       + "are missing from dot1dBasePortIfIndex, and the MAC table of the "
@@ -1706,6 +1713,12 @@ const I18N = {
     portMemberOf: "участник {lag}",
     portFoldShow: "Показать участников",
     portFoldHide: "Скрыть участников",
+    onThisDevice: "На этом устройстве",
+    hideUnavailable: "Скрыть недоступные элементы меню",
+    hideUnavailableHint:
+      "Пункты, для которых нужна другая роль, не показываются. "
+      + "Выключите, чтобы видеть их серыми, с причиной.",
+    menuNoneForRole: "Нет действий для роли «{role}»",
     portAggregateHint:
       "Агрегат, которого коммутатор не называет: bridge-порты его "
       + "участников пропали из dot1dBasePortIfIndex, а таблица MAC транка "
