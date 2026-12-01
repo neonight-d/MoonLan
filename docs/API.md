@@ -640,6 +640,12 @@ One in `never` has no ports and no links: `ports_total` 0, `attached`
 is seen, or `null` — `started_at` (the service's start) and
 `budget_seconds`.
 
+A node that hangs off a switch's port — in `hosts`, `unlocated`,
+`pseudo_switches`, `offline_groups`, `trunk_groups`, `bridges` and
+`external_networks` — carries `lag_id` (v0.8.16) when its `port` is an
+aggregate the switch gives its own number of; the key is not there
+otherwise.
+
 Every record in `unlocated` carries `recent` (v0.8.7) — whether
 anybody (a switch table, ARP while it holds an address, a ping) saw it inside `host_grace_hours`
 — and `off_map`, why it is not on the map: `uplink_only` (seen only on
@@ -737,6 +743,10 @@ interval), or null when the counters do not know them.
 
 An alarm on an aggregate (`lag[…]` in its subject) carries `lag_id`
 (v0.8.15) when the switch gives its own number of the group.
+
+`switch_stale` is a switch's alarm (v0.8.16), like `switch_down`:
+`switch_ip` is its subject and `display` the switch's name; before, they
+were empty and the address.
 
 ### POST /api/alarms/{id}/clear
 

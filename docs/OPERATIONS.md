@@ -264,6 +264,15 @@ console". `docs/notes_example.csv` is a file to try it on the demo.
 
 Check the startup log first. It reports the configuration path, database path, enabled features, and configuration problems.
 
+Lines said while the app is imported come before uvicorn's `Started
+server process` (v0.8.16): `run.py` — and so systemd and Docker — sets
+the log up first. Among them are the database's migrations, `DB
+migration: added …`, one line each, at the first start of a version
+that adds a column; before v0.8.16 they were lost. An up-to-date
+database, and a new one, say nothing there. `uvicorn
+moonlan.server:app` started by hand sets the log up only at the start,
+and the migration lines are lost there still.
+
 Set the configuration explicitly when needed:
 
 ~~~bash

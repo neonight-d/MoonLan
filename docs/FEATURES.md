@@ -136,7 +136,13 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   card, under "On this device", turns that off for one browser, and
   the items come back greyed with the role they need, as before. An
   item that cannot run for another reason stays, greyed with the
-  reason. Plain HTTP is said to be plain HTTP: see
+  reason. The buttons of the cards and panels follow the same setting
+  (v0.8.16): Clear in an alarm's card, Name and note, Unpin and
+  Monitor in a node's card, Delete under Notes without a node and Scan
+  now in Settings are left out for a role that may not use them, and
+  greyed with the role they need when the setting is off; one stopped
+  for another reason (a trunk group's note) stays greyed with it.
+  Plain HTTP is said to be plain HTTP: see
   [Users and sign-in](SIGN-IN.md).
 - Signing in with a key — a hardware key or a phone's passkey — alone
   or after the password; an administrator's second factor is TOTP or a
@@ -492,8 +498,10 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   the search unfolds its aggregate once.
 - The switch's own number of a LAG group (v0.8.15), where its private
   MIB says it — D-Link DGS-1210 F1 for now: "LAG 1 · Gi0/1+Gi0/2" in
-  the ports panel, the link card, the alarm card and `diag`. Elsewhere
-  an aggregate is named by its members, as before. How the number is
+  the ports panel, the link card, the alarm card and `diag`, and since
+  v0.8.16 in the "Port" line of the card of a device, a switch without
+  SNMP, a group or a bridge on that aggregate. Elsewhere an aggregate is
+  named by its members, as before. How the number is
   read and how to add another model: [NETWORK.md](NETWORK.md#lag-group-numbers).
 - Notifications: email (SMTP), Telegram (Bot API) and Syslog (UDP) with
   per-alarm-type routing (`alarm_notify`) and an anti-spam cooldown.
@@ -513,6 +521,16 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   stays within its 4096 characters by cutting names. The alarms table,
   the journal and the log keep the English words with addresses, as
   before.
+- Since v0.8.16 the text does not name again what the second line says,
+  times are said as people say them — "at 08:55" today, "on 1 Dec at
+  08:55" this year, with the year another year — a loop's clear says
+  how long it lasted once, and a new device is written by its address
+  when the inventory has one.
+- Telegram with a mark and a bold title (v0.8.16): the first line is
+  🔴 critical, 🟠 warning, 🔵 info, ✅ a clear or 🔁 flapping, and the
+  head in bold. A channel's check looks the same. Should Telegram
+  refuse the markup, the message goes again as plain text. A mail and
+  syslog stay plain text.
 - Settings in the page (v0.8.4): the Actions menu → Settings. The map
   and the inventory (grouping thresholds, how long devices stay,
   retention), the polling intervals, every alarm threshold, damping,

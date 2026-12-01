@@ -6,6 +6,47 @@ for before the next one started.
 
 Русская версия — [CHANGELOG_RU.md](CHANGELOG_RU.md).
 
+## v0.8.16 — 2026-12-01
+
+Telegram with a bold title and a mark, clearer notifications, card
+buttons by role, v0.8.15 fixes.
+
+**Telegram with a mark and a bold title.** The first line of a
+Telegram notification is the mark of its kind — 🔴 critical, 🟠
+warning, 🔵 info, ✅ a clear, 🔁 flapping — and the head in bold, in the
+Bot API's HTML. A channel's check is marked the same way; the bot's own
+messages, a code and a link, are as they were. Should Telegram refuse
+the markup, the same message goes again as plain text. A mail and
+syslog stay plain text.
+
+**Clearer notification texts.** The text no longer names again what the
+second line says (a device, a switch, its port, a bridge); a loop's
+clear says how long it lasted once; times read "at 08:55" today, "on 1
+Dec at 08:55" this year and with the year another year; a new device is
+written by its address when the inventory has one. The alarms table,
+the journal and the log keep their words.
+
+**Card buttons by role.** "Hide menu items my role cannot use" now also
+hides the buttons of the cards and panels a role may not use: Clear in
+an alarm's card, Name and note, Unpin and Monitor in a node's card,
+Delete under Notes without a node, Scan now in Settings. Turned off,
+they are greyed with the role they need, as before; one stopped for
+another reason stays greyed with that reason.
+
+**The LAG number in a node's card.** A device, a switch without SNMP, a
+group or a bridge on an aggregate the switch numbers shows its port as
+"LAG 2 · Gi0/15+Gi0/16"; `/api/topology` gives such a node `lag_id`.
+
+**Fixes to v0.8.15.**
+- A long aggregate name no longer runs over the state dot and the speed
+  in the ports panel: on a computer the marks wrap inside the name's
+  cell; on a phone the members and the warning come first and only the
+  marks after them are cut short.
+- `switch_stale` is a switch's alarm in `/api/alarms`: `switch_ip` is
+  its switch and `display` the switch's name.
+- The database's migration lines reach the log: `run.py` sets the log up
+  before the app is imported. A new database says nothing of the kind.
+
 ## v0.8.15 — 2026-11-30
 
 LAG members folded and numbered, menus by role, alarms on the map,
