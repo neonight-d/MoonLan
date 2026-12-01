@@ -14,12 +14,13 @@ Run with:  python -m unittest discover -s tests
 """
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from web_source import NODE, function, run_js, run_page  # noqa: E402
+from web_source import NODE, STYLE, function, run_js, run_page  # noqa: E402
 
 LAG = "LAG Gi0/1+Gi0/2"
 
@@ -66,6 +67,7 @@ els.portsTitle = fake("h3");
 markSilentColumns = () => {};
 const find = (el, cls) => el.classList && el.classList.contains(cls) ? el
   : (el.children || []).map((c) => find(c, cls)).find(Boolean) || null;
+const all = (el) => (el.children || []).flatMap((c) => [c, ...all(c)]);
 const rows = () => els.portsBody.children.map((tr) => {
   const fold = find(tr, "port-fold");
   const marks = find(tr, "port-marks");
@@ -77,7 +79,9 @@ const rows = () => els.portsBody.children.map((tr) => {
     scrolled: !!tr.scrolled,
     fold: fold ? fold.getAttribute("aria-expanded") : null,
     marks: marks && !marks.removed ? marks.textContent.trim() : "",
-    warn: marks ? (marks.children.filter((c) => c.className === "chip warn").map((c) => c.title)) : [],
+    // the warning sits with the members since v0.8.16, a level down
+    warn: marks ? all(marks).filter((c) => c.className === "chip warn").map((c) => c.title) : [],
+    order: marks ? all(marks).map((c) => c.className).filter(Boolean) : [],
     title: cells[0].title,
     loop: cells[cells.length - 1].textContent,
     loopTitle: cells[cells.length - 1].title,
@@ -218,6 +222,29 @@ class NumberTest(unittest.TestCase):
     def test_the_link_card_and_the_alarm_card(self):
         self.assertIn('"LAG " + id', function("showLinkDetails"))
         self.assertIn("lagLabel(a.port, a.lag_id)", function("renderAlarms"))
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class MarksTest(unittest.TestCase):
+    """An aggregate's row never runs into the next column (v0.8.16)"""
+
+    def test_the_members_come_first(self):
+        out = run_page(DOM + "renderPorts(__DATA); __done(rows());", ports(down=True))
+        self.assertEqual(out[0]["order"][:4], ["port-lag-state", "port-members", "chip warn", "chip"])
+        self.assertEqual(out[0]["marks"], "1 of 2 members up 1 of 2 down aggregate")
+
+    def test_the_name_cell_wraps_and_keeps_within_itself(self):
+        rule = re.search(r"\n\.ports-table tbody td:first-child \{([^}]*)\}", STYLE).group(1)
+        self.assertIn("white-space: normal", rule)
+        self.assertIn("overflow: hidden", rule)
+        self.assertRegex(STYLE, r"\.ports-table \.port-name \{ overflow-wrap: anywhere; \}")
+        # each mark whole: the cell breaks between them
+        self.assertRegex(STYLE, r"\.ports-table \.port-marks \.chip,\s*\.ports-table "
+                                r"\.port-marks \.port-members \{ white-space: nowrap; \}")
+        # a phone: the members on lines of their own, the rest cut short
+        phone = STYLE[STYLE.index("@media (max-width: 720px)"):]
+        self.assertIn(".ports-table .port-lag-state { display: block; white-space: normal; }", phone)
+        self.assertIn("text-overflow: ellipsis;", phone[:phone.index(".port-lag-state")])
 
 
 class SourceTest(unittest.TestCase):

@@ -9084,9 +9084,9 @@ function renderPorts(data) {
           lag: lagLabel(p.lag, p.lag_id),
         });
       }
-      // an inferred aggregate: said so, a button that unfolds its
-      // members, and on the second line what it is made of — how many
-      // members are up, and a warning when one is not
+      // an inferred aggregate: a button that unfolds its members, what
+      // it is made of — how many members are up, and a warning when one
+      // is not — and that it is one
       if (p.aggregate) {
         tr.classList.add("port-aggregate");
         const fold = document.createElement("button");
@@ -9111,14 +9111,19 @@ function renderPorts(data) {
         members.textContent = plural("portMembersUp", total)
           .replace("{up}", total - down.length);
         members.title = (p.members || []).join(", ");
-        marks.append(" ", chip, " ", members);
+        // the members first, and the warning: on a phone they are never
+        // cut short, the marks after them are (v0.8.16)
+        const state = document.createElement("span");
+        state.className = "port-lag-state";
+        state.append(" ", members);
         if (down.length) {
           const warn = document.createElement("span");
           warn.className = "chip warn";
           warn.textContent = fmt("portMembersDown", { down: down.length, total: total });
           warn.title = down.map((m) => m.name).join(", ");
-          marks.append(" ", warn);
+          state.append(" ", warn);
         }
+        marks.append(state, " ", chip);
       }
       // lldpLocPortDesc: what the operator called this port on the
       // switch itself ("Library", "403 audit")

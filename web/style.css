@@ -612,6 +612,14 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 /* numbers keep their width; the port name gives way first */
 .ports-table th.num, .ports-table td.num { width: 8ch; }
 .ports-table td:first-child { max-width: 22rem; }
+/* The marks that do not fit after the name go to a second line inside
+   the cell, never over the next column (v0.8.16): an aggregate's
+   "LAG 2 · Gi0/15+Gi0/16 aggregate 2 of 2 members up" ran into the dot
+   and the speed. Each mark stays whole; the cell breaks between them. */
+.ports-table tbody td:first-child { white-space: normal; overflow: hidden; }
+.ports-table .port-name { overflow-wrap: anywhere; }
+.ports-table .port-marks .chip,
+.ports-table .port-marks .port-members { white-space: nowrap; }
 /* a short header for a phone, the full one everywhere else */
 .ports-table .th-short { display: none; }
 .ports-table th[data-sort] { cursor: pointer; user-select: none; }
@@ -894,6 +902,9 @@ body.gated .toolbar > button { display: none; }
     white-space: nowrap;
     font-size: 0.72rem;
   }
+  /* an aggregate's members and the one that is down come first and
+     whole, on lines of their own; the rest is cut short after them */
+  .ports-table .port-lag-state { display: block; white-space: normal; }
   .ports-table .th-full { display: none; }
   .ports-table .th-short { display: inline; }
   /* iOS Safari zooms the page into a field whose text is smaller than
