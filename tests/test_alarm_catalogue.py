@@ -16,6 +16,7 @@ Run with:  python -m unittest discover -s tests
 """
 
 import ast
+import re
 import sys
 import time
 import unittest
@@ -114,6 +115,34 @@ class CatalogueTest(unittest.TestCase):
                 for key, template in templates.items():
                     self.assertEqual(fields(template), fields(alarm_texts.EN[key]), key)
             self.assertEqual(set(alarm_texts.HEADS[lang]), set(alarm_texts.HEADS["en"]))
+
+    def test_a_notifications_own_words(self):
+        """v0.8.16: NOTICE_EN / NOTICE_RU — the same keys in both, each a
+        key of the catalogue, using none but its parameters; a moment
+        there has no preposition before it, it carries its own"""
+        notices = alarm_texts.NOTICES
+        self.assertEqual(set(notices), set(alarm_texts.TEMPLATES))
+        for lang, templates in notices.items():
+            with self.subTest(lang=lang):
+                self.assertEqual(set(templates), set(alarm_texts.NOTICE_EN))
+                for key, template in templates.items():
+                    self.assertIn(key, alarm_texts.EN)
+                    self.assertLessEqual(fields(template), fields(alarm_texts.EN[key]), key)
+                    for word in (" at {", " since {", " в {", " с {", " on {"):
+                        self.assertNotRegex(template, re.escape(word) + r"\w+![wST]", key)
+        # the keys whose words name what the alarm is about, and those with a moment
+        self.assertEqual(set(alarm_texts.NOTICE_EN), {
+            "host_down.raise", "host_down.clear", "port_hosts_down.raise",
+            "switch_down.raise", "switch_stale.since_poll", "switch_stale.since_start",
+            "port_discards.raise", "port_util.raise", "port_errors.raise",
+            "port_flapping.raise", "unmanaged_bridge_detected.raise",
+            "unmanaged_bridge_detected.assumed", "unmanaged_bridge_detected.address",
+            "stp_root_changed.raise", "stp_topology_change.raise",
+            "loop_detection_disabled.raise", "loop_detected.raise", "loop_detected.clear",
+        })
+        for key, template in alarm_texts.EN.items():
+            if re.search(r"![wST]\}", template):
+                self.assertIn(key, alarm_texts.NOTICE_EN, "a moment of " + key)
 
     def test_the_titles_are_the_pages(self):
         for lang, titles in alarm_texts.TITLES.items():

@@ -31,6 +31,13 @@ the title of the type, the line of what it is about — a switch, its
 port, an aggregate, a device, a bridge, by the names a notification
 uses — and the text, with how long the alarm lasted when it clears.
 
+A notification's text (v0.8.16) is written with `notice=True`: a key
+with words of its own in NOTICE_EN / NOTICE_RU takes them — they do not
+name again what the second line already says — and a moment is said
+the way people say it, "at 08:55" today, "on 1 Dec at 08:55" this year
+(when()). A device known by its MAC alone is written by the address the
+inventory has for it (`Address`).
+
 Layer 0: nothing here reads the running service.
 """
 
@@ -109,6 +116,16 @@ class Bridge:
 
     def __str__(self) -> str:
         return self.chassis
+
+
+@dataclass(frozen=True)
+class Address:
+    """The address of a device known here by its MAC alone (v0.8.16):
+    names() of it is the IP the inventory has for that MAC, None for
+    none. A notification writes the device by it, the MAC only when no
+    address is known at all."""
+
+    mac: str
 
 
 LIST_SHOWN = 5
@@ -469,6 +486,126 @@ RU: dict[str, str] = {
 TEMPLATES: dict[str, dict[str, str]] = {"en": EN, "ru": RU}
 LANGUAGES = tuple(TEMPLATES)
 
+# A notification's own words for a key (v0.8.16), where they differ
+# from the ones alarms.message keeps. The second line of a notification
+# already says what the alarm is about, so these do not name it again;
+# and a moment here carries its preposition ("at 08:55", "since 08:55
+# on 1 Dec" — see when()), so the template has none before it: {at!w}
+# is "at …", {since!w:since} is "since …".
+NOTICE_EN: dict[str, str] = {
+    "host_down.raise": "has not answered ping {since!w:since}",
+    "host_down.clear": "answers ping again",
+    "port_hosts_down.raise": (
+        "{devices} devices went silent at once {at!w}; still silent: "
+        "{count} of {devices}: {silent}"
+    ),
+    "switch_down.raise": "has not answered SNMP {since!w:since}",
+    "switch_stale.since_poll": (
+        "{did} finished a full poll {at!w:since}; the map shows {shown}"
+    ),
+    "switch_stale.since_start": (
+        "{did} finished a full poll since the service started {at!w}; the "
+        "map shows an empty node"
+    ),
+    "port_discards.raise": (
+        "{discards:.0f} discards per minute (in: {in_rate:.0f}, out: "
+        "{out_rate:.0f}) {at!w} (threshold {limit:g} per minute)"
+    ),
+    "port_util.raise": (
+        "utilization {util:.0f}% of {speed} Mbit/s {at!w} (threshold {limit:g}%)"
+    ),
+    "port_errors.raise": (
+        "{errors:.1f} errors per minute (in: {in_rate:.1f}, out: "
+        "{out_rate:.1f}{share}) {at!w} (threshold {limit})"
+    ),
+    "port_flapping.raise": (
+        "the link changed state {flaps} times in {window:g} min, last {last!T}"
+    ),
+    "unmanaged_bridge_detected.raise": (
+        "announces itself as a bridge behind {switch} port {port} — a switch "
+        "nobody polls{address}"
+    ),
+    "unmanaged_bridge_detected.assumed": (
+        "is probably a bridge behind {switch} port {port} — the switch "
+        "reports no capabilities for any neighbour, so this is an inference, "
+        "not its own claim{address}"
+    ),
+    "unmanaged_bridge_detected.address": "; its address is {ip}",
+    "stp_root_changed.raise": "now follows root {root} (was {was})",
+    "stp_topology_change.raise": (
+        "{delta} topology changes in one scan {at!w} (limit {limit})"
+    ),
+    "loop_detection_disabled.raise": (
+        "Loop Detection is switched off globally and {stp} — nothing is "
+        "watching for loops on it"
+    ),
+    "loop_detected.raise": (
+        "Loop Detection reports a loop (raw status {raw}) {since!S:since}. "
+        "The port is blocked by the switch{recovery}"
+    ),
+    # how long it lasted is the tail of a clear: said once
+    "loop_detected.clear": (
+        "the loop is gone, the port is back to normal (Loop Detection status {raw})"
+    ),
+}
+
+NOTICE_RU: dict[str, str] = {
+    "host_down.raise": "не отвечает на пинг {since!w:since}",
+    "host_down.clear": "снова отвечает на пинг",
+    "port_hosts_down.raise": (
+        "{devices:#устройство замолчало|устройства замолчали|устройств замолчали} "
+        "разом {at!w}; молчат {count} из {devices}: {silent}"
+    ),
+    "switch_down.raise": "не отвечает по SNMP {since!w:since}",
+    "switch_stale.since_poll": "{did} полный опрос {at!w:since}; на карте {shown}",
+    "switch_stale.since_start": (
+        "{did} полный опрос с запуска службы {at!w}; на карте пустой узел"
+    ),
+    "port_discards.raise": (
+        "{discards:.0f} отбрасываний в минуту (вход: {in_rate:.0f}, выход: "
+        "{out_rate:.0f}) {at!w} (порог {limit:g} в минуту)"
+    ),
+    "port_util.raise": (
+        "загрузка {util:.0f}% от {speed} Мбит/с {at!w} (порог {limit:g}%)"
+    ),
+    "port_errors.raise": (
+        "{errors:.1f} ошибок в минуту (вход: {in_rate:.1f}, выход: "
+        "{out_rate:.1f}{share}) {at!w} (порог {limit})"
+    ),
+    "port_flapping.raise": (
+        "линк сменил состояние {flaps:#раз|раза|раз} за {window:g} мин, "
+        "последний — {last!T}"
+    ),
+    "unmanaged_bridge_detected.raise": (
+        "объявляет себя мостом за {switch}, порт {port}, — коммутатор, "
+        "который никто не опрашивает{address}"
+    ),
+    "unmanaged_bridge_detected.assumed": (
+        "за {switch}, порт {port}, — вероятно, мост: коммутатор не сообщает "
+        "возможностей ни одного соседа, так что это вывод, а не его "
+        "собственное заявление{address}"
+    ),
+    "unmanaged_bridge_detected.address": "; его адрес — {ip}",
+    "stp_root_changed.raise": "теперь следует за корнем {root} (был {was})",
+    "stp_topology_change.raise": (
+        "{delta:#изменение|изменения|изменений} топологии за один скан {at!w} "
+        "(предел {limit})"
+    ),
+    "loop_detection_disabled.raise": (
+        "Loop Detection выключен глобально, и {stp} — петли на нём никто не "
+        "отслеживает"
+    ),
+    "loop_detected.raise": (
+        "Loop Detection сообщает о петле (сырой статус {raw}) {since!S:since}. "
+        "Коммутатор заблокировал порт{recovery}"
+    ),
+    "loop_detected.clear": (
+        "петля пропала, порт снова в норме (статус Loop Detection {raw})"
+    ),
+}
+
+NOTICES: dict[str, dict[str, str]] = {"en": NOTICE_EN, "ru": NOTICE_RU}
+
 # The title of each alarm type, the page's al_<type> (web/i18n.js)
 TITLES: dict[str, dict[str, str]] = {
     "en": {
@@ -542,6 +679,25 @@ WORDS: dict[str, dict[str, str]] = {
 # The units of a duration: seconds, minutes, hours
 UNITS = {"en": ("s", "min", "h"), "ru": ("с", "мин", "ч")}
 
+# A moment in a notification (v0.8.16): today the time alone, this year
+# with the day, another year with the year too — the preposition with it
+MOMENTS: dict[str, dict[str, str]] = {
+    "en": {
+        "at": "at {clock}", "at_day": "on {day} at {clock}",
+        "since": "since {clock}", "since_day": "since {clock} on {day}",
+    },
+    "ru": {
+        "at": "в {clock}", "at_day": "{day} в {clock}",
+        "since": "с {clock}", "since_day": "с {clock} {day}",
+    },
+}
+MONTHS: dict[str, tuple[str, ...]] = {
+    "en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
+           "Oct", "Nov", "Dec"),
+    "ru": ("января", "февраля", "марта", "апреля", "мая", "июня", "июля",
+           "августа", "сентября", "октября", "ноября", "декабря"),
+}
+
 
 # ---------- units ----------
 
@@ -604,6 +760,36 @@ def moment(ts: float) -> str:
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
 
 
+def when(ts: float | None, how: str = "at", lang: str = "en",
+         now: float | None = None, seconds: bool = False) -> str:
+    """A moment as a notification says it, its preposition included:
+    "at 08:55", "on 1 Dec at 08:55", "since 08:55 on 1 Dec 2025"; in
+    Russian "в 08:55", "1 декабря в 08:55", "с 08:55 1 декабря 2025".
+    Today and this year are the service's local time, as alarms.message
+    writes its moments; `how` is "at" or "since". No moment: "at ?"."""
+    words = MOMENTS.get(lang, MOMENTS["en"])
+    how = "since" if how == "since" else "at"
+    if not ts:
+        return words["at"].format(clock="?")
+    at = time.localtime(ts)
+    today = time.localtime(time.time() if now is None else now)
+    clock = time.strftime("%H:%M:%S" if seconds else "%H:%M", at)
+    if (at.tm_year, at.tm_yday) == (today.tm_year, today.tm_yday):
+        return words[how].format(clock=clock)
+    day = f"{at.tm_mday} {MONTHS.get(lang, MONTHS['en'])[at.tm_mon - 1]}"
+    if at.tm_year != today.tm_year:
+        day += f" {at.tm_year}"
+    return words[how + "_day"].format(clock=clock, day=day)
+
+
+@dataclass(frozen=True)
+class _Moment:
+    """A moment a notification's template writes with when()"""
+
+    ts: float | None
+    seconds: bool = False
+
+
 # ---------- Text ----------
 
 def cut(text: str, width: int | None) -> str:
@@ -622,7 +808,7 @@ def written(ref, names: Names | None, short: bool = False,
         return cut(str(ref), width)
     name = names(ref)
     if isinstance(ref, Device):
-        address = ref.ip or ref.mac
+        address = ref.ip or names(Address(ref.mac)) or ref.mac
         name = name or (ref.plain if ref.plain not in ("", ref.ip, ref.mac) else "")
     elif isinstance(ref, Switch):
         address = ref.ip
@@ -641,12 +827,17 @@ def written(ref, names: Names | None, short: bool = False,
 class _Writer(string.Formatter):
     """str.format with this module's conversions and references"""
 
-    def __init__(self, lang: str, names: Names | None, width: int | None = None):
+    def __init__(self, lang: str, names: Names | None, width: int | None = None,
+                 notice: bool = False, now: float | None = None):
         self.lang = lang
         self.names = names
         self.width = width
+        self.notice = notice
+        self.now = now
 
     def convert_field(self, value, conversion):
+        if self.notice and conversion in ("w", "S", "T"):
+            return _Moment(value, seconds=conversion != "w")
         if conversion == "w":
             return moment(value)
         if conversion == "S":
@@ -662,8 +853,11 @@ class _Writer(string.Formatter):
         return super().convert_field(value, conversion)
 
     def format_field(self, value, format_spec):
+        if isinstance(value, _Moment):
+            return when(value.ts, format_spec or "at", self.lang, self.now, value.seconds)
         if isinstance(value, Text):
-            return _write(value.key, value.params, self.lang, self.names, self.width)
+            return _write(value.key, value.params, self.lang, self.names, self.width,
+                          self.notice, self.now)
         if isinstance(value, (Device, Switch, Bridge)):
             return written(value, self.names, width=self.width)
         if isinstance(value, Devices):
@@ -676,10 +870,12 @@ class _Writer(string.Formatter):
 
 
 def _write(key: str, params: dict, lang: str, names: Names | None,
-           width: int | None = None) -> str:
-    templates = TEMPLATES.get(lang, EN)
-    template = templates.get(key, EN[key])
-    return _Writer(lang, names, width).vformat(template, (), params)
+           width: int | None = None, notice: bool = False,
+           now: float | None = None) -> str:
+    template = NOTICES.get(lang, NOTICE_EN).get(key) if notice else None
+    if template is None:
+        template = TEMPLATES.get(lang, EN).get(key, EN[key])
+    return _Writer(lang, names, width, notice, now).vformat(template, (), params)
 
 
 class Text(str):
@@ -702,10 +898,13 @@ class Text(str):
         return str.__str__(self)
 
     def render(self, lang: str = "en", names: Names | None = None,
-               width: int | None = None) -> str:
-        if lang == "en" and names is None and width is None:
+               width: int | None = None, *, notice: bool = False,
+               now: float | None = None) -> str:
+        """The text in `lang`; `notice` — in a notification's words
+        (NOTICE_EN, NOTICE_RU) and moments (when()), relative to `now`"""
+        if lang == "en" and names is None and width is None and not notice:
             return self.plain()
-        return _write(self.key, self.params, lang, names, width)
+        return _write(self.key, self.params, lang, names, width, notice, now)
 
 
 def title(alarm_type: str, lang: str = "en") -> str:
@@ -836,7 +1035,9 @@ def compose(alarm_type: str, subject: str, severity: str, message,
             raised_at: float | None = None, now: float | None = None,
             limit: int | None = None) -> Notice:
     """A notification of one alarm event, `limit` characters at most
-    for text(): names are cut, step by step, rather than the message"""
+    for text(): names are cut, step by step, rather than the message.
+    Its moments and how long the alarm lasted are relative to `now`."""
+    now = time.time() if now is None else now
     for width in (None, *WIDTHS):
         notice = _compose(alarm_type, subject, severity, message, lang, names,
                           cleared, head, raised_at, now, width)
@@ -856,13 +1057,11 @@ def _compose(alarm_type, subject, severity, message, lang, names, cleared,
     first = f"[MoonLan] {word} — {name}"
     about = write_subject(alarm_type, subject, lang, names, message, width=width)
     if isinstance(message, Text):
-        body = message.render(lang, names, width)
+        body = message.render(lang, names, width, notice=True, now=now)
     else:
         body = str(message or "")
     if cleared and head is None and raised_at:
-        lasted = words["lasted"].format(
-            duration=duration((now or time.time()) - raised_at, lang)
-        )
+        lasted = words["lasted"].format(duration=duration(now - raised_at, lang))
         body = f"{body} · {lasted}" if body else lasted
     short = write_subject(alarm_type, subject, lang, names, message, short=True,
                           width=width)

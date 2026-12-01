@@ -1,4 +1,4 @@
-"""What a notification says, in English and in Russian (v0.8.15).
+"""What a notification says, in English and in Russian (v0.8.15, v0.8.16).
 
 A notification used to be one line with the code of the alarm type and
 bare addresses: "[MoonLan] CRITICAL port_hosts_down: 10.1.0.21:Gi0/8 —
@@ -6,6 +6,12 @@ bare addresses: "[MoonLan] CRITICAL port_hosts_down: 10.1.0.21:Gi0/8 —
 the head word and the title of the type, what it is about by the names
 people know it by, the text — and a clear says how long the alarm
 lasted. Syslog keeps one line, with the type's code for filters.
+
+v0.8.16: the text does not name again what the second line says; a
+moment is "at 08:55" today, "on 1 Dec at 08:55" this year, with the
+year another year; a loop's clear says how long it lasted once; a
+device known by its MAC alone is written by its address when the
+inventory has one.
 
 The samples of every alarm type, both languages, with names and
 without, are held to tests/fixtures/notification-samples.txt, written
@@ -30,8 +36,8 @@ import service_fixture  # noqa: E402,F401  (a config for server)
 
 from moonlan import alarm_names, server  # noqa: E402
 from moonlan.alarm_texts import (  # noqa: E402
-    TELEGRAM_LIMIT, Bridge, Device, Devices, Lag, Port, Switch, Text, compose,
-    duration, one_line,
+    TELEGRAM_LIMIT, Address, Bridge, Device, Devices, Lag, Port, Switch, Text,
+    compose, duration, one_line, when,
 )
 from moonlan.alarms import (  # noqa: E402
     FLAP_TYPES, SEVERITIES, _mass_text, stale_cleared_words, stale_switch_message,
@@ -45,6 +51,9 @@ SAMPLES = HERE / "fixtures" / "notification-samples.txt"
 RECORD = os.environ.get("MOONLAN_RECORD_SAMPLES") == "1"
 
 T = 1798761600  # 2027-01-01 00:00 UTC
+# a moment in the middle of a year: 2027-06-15 08:55:41 UTC
+M = 1813049741
+DAY = 86400
 ACCESS, CORE = "10.1.0.21", "10.1.0.10"
 PRINTER = Device("02:ee:00:00:00:05", "10.1.6.5", "10.1.6.5")
 
@@ -61,6 +70,8 @@ def names(ref):
         return "1"
     if isinstance(ref, Bridge):
         return "ap-hall"
+    if isinstance(ref, Address):
+        return {"02:ee:00:00:00:07": "10.1.6.77"}.get(ref.mac)
     return None
 
 
@@ -165,22 +176,44 @@ def notice_lines(notice):
             "  syslog: " + notice.syslog]
 
 
+# moments a notification writes: the same day, the day before, a year
+# before — to the minute and to the second
+MOMENTS = (("today", M - 3600), ("yesterday", M - DAY), ("last year", M - 365 * DAY))
+
+
+def events():
+    """(heading, type, subject, message, compose's keywords) of every
+    sample: each type raised, cleared and flapping, then the moments
+    and a new device with an address and without"""
+    for alarm_type, (subject, raised, cleared) in cases().items():
+        yield f"{alarm_type} raise", alarm_type, subject, raised, {"now": T + 60}
+        if cleared is not None:
+            yield (f"{alarm_type} clear", alarm_type, subject, cleared,
+                   {"cleared": True, "raised_at": T, "now": T + 72})
+        if alarm_type in FLAP_TYPES:
+            yield (f"{alarm_type} flapping", alarm_type, subject,
+                   Text("flapping.raise", count=3, window=7200), {"head": "FLAPPING", "now": T + 60})
+    for word, at in MOMENTS:
+        yield (f"moment {word}", "host_down", PRINTER.mac,
+               Text("host_down.raise", device=PRINTER, since=at), {"now": M})
+        yield (f"moment {word} seconds", "loop_detected", f"{ACCESS}:Gi0/4",
+               Text("loop_detected.raise", switch=Switch(ACCESS, "access-sw-1"), port="Gi0/4",
+                    raw="2", since=at, recovery=""), {"now": M})
+        yield (f"moment {word} at", "port_hosts_down", f"{ACCESS}:Gi0/8",
+               _mass_text(at, 6, silent()), {"now": M})
+    yield ("new_mac address unknown", "new_mac", "02:ee:00:00:00:08",
+           Text("new_mac.on_switch", who=Text("new_mac.unknown"), switch=Switch(ACCESS)),
+           {"now": T + 60})
+
+
 def samples() -> list[str]:
     lines = []
-    for alarm_type, (subject, raised, cleared) in cases().items():
-        severity = SEVERITIES[alarm_type]
-        events = [("raise", raised, {})]
-        if cleared is not None:
-            events.append(("clear", cleared, {"cleared": True, "raised_at": T, "now": T + 72}))
-        if alarm_type in FLAP_TYPES:
-            events.append(("flapping", Text("flapping.raise", count=3, window=7200),
-                           {"head": "FLAPPING"}))
-        for event, message, extra in events:
-            for lang in ("en", "ru"):
-                for named, how in ((names, "names"), (None, "addresses")):
-                    lines.append(f"## {alarm_type} {event} {lang} {how}")
-                    lines += notice_lines(compose(
-                        alarm_type, subject, severity, message, lang, named, **extra))
+    for heading, alarm_type, subject, message, extra in events():
+        for lang in ("en", "ru"):
+            for named, how in ((names, "names"), (None, "addresses")):
+                lines.append(f"## {heading} {lang} {how}")
+                lines += notice_lines(compose(
+                    alarm_type, subject, SEVERITIES[alarm_type], message, lang, named, **extra))
     return lines
 
 
@@ -215,11 +248,11 @@ class SamplesTest(UtcTest):
 
     def test_the_look_of_a_raise_and_a_clear(self):
         subject, raised, cleared = cases()["port_hosts_down"]
-        notice = compose("port_hosts_down", subject, "critical", raised, "ru", names)
+        notice = compose("port_hosts_down", subject, "critical", raised, "ru", names, now=T + 60)
         self.assertEqual(notice.head, "[MoonLan] КРИТИЧНО — Массовое отключение хостов")
         self.assertEqual(notice.subject, "access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»")
         self.assertTrue(notice.body.startswith(
-            "6 устройств замолчали разом в 2027-01-01 00:00; молчат 6 из 6: "
+            "6 устройств замолчали разом в 00:00; молчат 6 из 6: "
             "Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7"))
         self.assertEqual(notice.mail_subject,
                          "[MoonLan] КРИТИЧНО — Массовое отключение хостов: access-sw-1, порт Gi0/8")
@@ -255,10 +288,102 @@ class SamplesTest(UtcTest):
             self.assertNotIn("\n", notice.syslog)
             self.assertIn(" port_flapping ", notice.syslog)
 
+    def test_the_text_does_not_name_the_subject_again(self):
+        for heading, alarm_type, subject, message, extra in events():
+            for lang in ("en", "ru"):
+                for named in (names, None):
+                    notice = compose(alarm_type, subject, SEVERITIES[alarm_type], message,
+                                     lang, named, **extra)
+                    with self.subTest(heading, lang=lang, names=bool(named)):
+                        for part in subject_parts(notice.subject):
+                            self.assertNotIn(part, notice.body)
+
+    def test_a_loops_clear_says_how_long_once(self):
+        subject, _raised, cleared = cases()["loop_detected"]
+        for lang, words in (("en", "the loop is gone, the port is back to normal "
+                                   "(Loop Detection status 1) · cleared after 1 min 12 s"),
+                            ("ru", "петля пропала, порт снова в норме (статус Loop Detection 1)"
+                                   " · длилась 1 мин 12 с")):
+            notice = compose("loop_detected", subject, "critical", cleared, lang, names,
+                             cleared=True, raised_at=T, now=T + 72)
+            self.assertEqual(notice.body, words)
+        # alarms.message keeps its words
+        self.assertEqual(cleared, "the loop is gone after 1 m 12 s; the port reports 1 again")
+
+    def test_a_device_by_its_address(self):
+        text = Text("new_mac.on_switch", who=Text("new_mac.unknown"), switch=Switch(ACCESS))
+        known = compose("new_mac", "02:ee:00:00:00:07", "info", text, "en", names, now=T)
+        self.assertEqual(known.subject, "10.1.6.77")
+        unknown = compose("new_mac", "02:ee:00:00:00:08", "info", text, "en", names, now=T)
+        self.assertEqual(unknown.subject, "02:ee:00:00:00:08")
+        named = compose("new_mac", "02:ee:00:00:00:07", "info", text, "en",
+                        lambda ref: "pc-7" if isinstance(ref, Device) else names(ref), now=T)
+        self.assertEqual(named.subject, "pc-7 (10.1.6.77)")
+
     def test_the_manual_clear_has_no_duration(self):
         notice = compose("host_down", "02:ee:00:00:00:05", "warning", Text("manual.clear"),
                          "ru", names, cleared=True)
         self.assertEqual(notice.body, "снята вручную")
+
+
+def subject_parts(line: str) -> list[str]:
+    """What the second line names: names and addresses ("access-sw-1
+    (10.1.0.21)" is both), and the port with its word"""
+    parts = []
+    for piece in line.split(", "):
+        piece = piece.split(" «")[0].split(" “")[0]
+        if piece.startswith(("port ", "порт ", "LAG ")):
+            parts.append(piece)
+            continue
+        name, _, address = piece.partition(" (")
+        parts += [name, address.rstrip(")")] if address else [name]
+    return [p for p in parts if p and p not in ("the network", "вся сеть")]
+
+
+class MomentTest(unittest.TestCase):
+    """A moment in a notification, in the service's local time"""
+
+    def zone(self, name):
+        saved = os.environ.get("TZ")
+        os.environ["TZ"] = name
+        time.tzset()
+
+        def back():
+            if saved is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = saved
+            time.tzset()
+        self.addCleanup(back)
+
+    def test_today_this_year_another_year(self):
+        for zone, clock in (("UTC", "07:55"), ("Europe/Moscow", "10:55")):
+            self.zone(zone)
+            with self.subTest(zone):
+                at = M - 3600
+                self.assertEqual(when(at, "at", "ru", M), f"в {clock}")
+                self.assertEqual(when(at, "since", "en", M), f"since {clock}")
+                self.assertEqual(when(at - DAY, "at", "ru", M), f"14 июня в {clock}")
+                self.assertEqual(when(at - DAY, "since", "ru", M), f"с {clock} 14 июня")
+                self.assertEqual(when(at - DAY, "at", "en", M), f"on 14 Jun at {clock}")
+                self.assertEqual(when(at - DAY, "since", "en", M), f"since {clock} on 14 Jun")
+                self.assertEqual(when(at - 365 * DAY, "at", "ru", M), f"15 июня 2026 в {clock}")
+                self.assertEqual(when(at - 365 * DAY, "at", "en", M), f"on 15 Jun 2026 at {clock}")
+                self.assertEqual(when(at, "since", "ru", M, seconds=True), f"с {clock}:41")
+                self.assertEqual(when(0, "at", "en", M), "at ?")
+
+    def test_the_day_turns_at_local_midnight(self):
+        # 20:59 UTC on 15 June is 23:59 in Moscow; half an hour later it
+        # is still the 15th in UTC and already the 16th in Moscow
+        evening = M + 12 * 3600 + 3 * 60 + 19
+        later = evening + 31 * 60
+        self.zone("Europe/Moscow")
+        self.assertEqual(when(evening, "at", "ru", evening + 30), "в 23:59")
+        self.assertEqual(when(evening, "at", "ru", later), "15 июня в 23:59")
+        self.assertEqual(when(evening, "since", "en", later), "since 23:59 on 15 Jun")
+        self.zone("UTC")
+        self.assertEqual(when(evening, "at", "ru", later), "в 20:59")
+        self.assertEqual(when(evening, "at", "en", evening + 4 * 3600), "on 15 Jun at 20:59")
 
 
 class DurationTest(unittest.TestCase):
