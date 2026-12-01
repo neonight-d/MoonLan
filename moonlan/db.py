@@ -246,6 +246,10 @@ CREATE TABLE IF NOT EXISTS subscription_codes (
 """
 
 
+def _silent(*_args) -> None:
+    pass
+
+
 class Database:
     """SQLite with room for a second process.
 
@@ -280,10 +284,17 @@ class Database:
                         "the service", self.path, mode,
                     )
             self._conn.execute("PRAGMA busy_timeout=5000")
+            # A new database gets the newest tables from _SCHEMA and the
+            # rest from _migrate, which then has nothing to report: its
+            # lines are for a database brought up to date (v0.8.16, now
+            # that they reach the log)
+            new = not self._conn.execute(
+                "SELECT 1 FROM sqlite_master LIMIT 1"
+            ).fetchone()
             self._conn.executescript(_SCHEMA)
-            self._migrate()
+            self._migrate(say=_silent if new else log.info)
 
-    def _migrate(self) -> None:
+    def _migrate(self, say=log.info) -> None:
         """Brings an old database up to date: adds missing columns."""
         columns = {
             row[1] for row in self._conn.execute("PRAGMA table_info(hosts)")
@@ -292,22 +303,22 @@ class Database:
             self._conn.execute(
                 "ALTER TABLE hosts ADD COLUMN vlan INTEGER DEFAULT 0"
             )
-            log.info("DB migration: added hosts.vlan column")
+            say("DB migration: added hosts.vlan column")
         if "monitored" not in columns:
             self._conn.execute(
                 "ALTER TABLE hosts ADD COLUMN monitored INTEGER DEFAULT 0"
             )
-            log.info("DB migration: added hosts.monitored column")
+            say("DB migration: added hosts.monitored column")
         if "last_arp" not in columns:
             self._conn.execute(
                 "ALTER TABLE hosts ADD COLUMN last_arp REAL DEFAULT 0"
             )
-            log.info("DB migration: added hosts.last_arp column")
+            say("DB migration: added hosts.last_arp column")
         if "ip_confirmed" not in columns:
             self._conn.execute(
                 "ALTER TABLE hosts ADD COLUMN ip_confirmed REAL DEFAULT 0"
             )
-            log.info("DB migration: added hosts.ip_confirmed column")
+            say("DB migration: added hosts.ip_confirmed column")
         if "seen_count" not in columns:
             self._conn.execute(
                 "ALTER TABLE hosts ADD COLUMN seen_count INTEGER DEFAULT 0"
@@ -319,7 +330,7 @@ class Database:
                 "UPDATE hosts SET seen_count = 1 "
                 "WHERE ip <> '' OR last_seen > 0"
             )
-            log.info("DB migration: added hosts.seen_count column")
+            say("DB migration: added hosts.seen_count column")
         if "confirmed" not in columns:
             self._conn.execute(
                 "ALTER TABLE hosts ADD COLUMN confirmed INTEGER DEFAULT 0"
@@ -327,19 +338,19 @@ class Database:
             self._conn.execute(
                 "UPDATE hosts SET confirmed = 1 WHERE ip <> '' OR last_seen > 0"
             )
-            log.info("DB migration: added hosts.confirmed column")
+            say("DB migration: added hosts.confirmed column")
         if "corrupt_of" not in columns:
             self._conn.execute(
                 "ALTER TABLE hosts ADD COLUMN corrupt_of TEXT DEFAULT ''"
             )
-            log.info("DB migration: added hosts.corrupt_of column")
+            say("DB migration: added hosts.corrupt_of column")
         # An IP belongs to exactly one MAC. Stale ARP pairs (a device
         # changed its MAC, DHCP reassigned the address) used to leave
         # the same IP on several host rows, and then one unreachable
         # address tripped the mass-outage threshold all by itself.
         freed = self._dedupe_ips()
         if freed:
-            log.info(
+            say(
                 "DB migration: cleared duplicate IPs on %d host records", freed
             )
         self._conn.execute(
@@ -353,7 +364,7 @@ class Database:
             self._conn.execute(
                 "ALTER TABLE layout ADD COLUMN anchor TEXT DEFAULT NULL"
             )
-            log.info("DB migration: added layout.anchor column")
+            say("DB migration: added layout.anchor column")
         journal_columns = {
             row[1] for row in self._conn.execute("PRAGMA table_info(journal)")
         }
@@ -361,7 +372,7 @@ class Database:
             self._conn.execute(
                 "ALTER TABLE journal ADD COLUMN user TEXT DEFAULT ''"
             )
-            log.info("DB migration: added journal.user column")
+            say("DB migration: added journal.user column")
         # the language of one's own notifications (v0.8.15): the code
         # had it, the subscription lost it at the confirmation
         subscription_columns = {
@@ -372,7 +383,7 @@ class Database:
             self._conn.execute(
                 "ALTER TABLE subscriptions ADD COLUMN lang TEXT DEFAULT NULL"
             )
-            log.info("DB migration: added subscriptions.lang column")
+            say("DB migration: added subscriptions.lang column")
         # The journal's filters (v0.8.6) read one event at a time, newest
         # first: (event, ts) orders a group's rows by time, and these
         # pages go by id
@@ -383,7 +394,7 @@ class Database:
             self._conn.execute(
                 "CREATE INDEX journal_event_id ON journal (event, id)"
             )
-            log.info("DB migration: added the journal (event, id) index")
+            say("DB migration: added the journal (event, id) index")
         # The last full reading of every switch (v0.8.7): one row each,
         # replaced after every full poll. A restart used to start from
         # nothing, and a switch that then never finished a poll was
@@ -402,7 +413,7 @@ class Database:
                 " version   TEXT,"
                 " data      TEXT)"
             )
-            log.info("DB migration: added the switch_readings table")
+            say("DB migration: added the switch_readings table")
         user_columns = {
             row[1] for row in self._conn.execute("PRAGMA table_info(users)")
         }
@@ -416,7 +427,7 @@ class Database:
                 self._conn.execute(
                     f"ALTER TABLE users ADD COLUMN {column} {kind}"
                 )
-                log.info("DB migration: added users.%s column", column)
+                say("DB migration: added users.%s column", column)
 
     def _dedupe_ips(self) -> int:
         """Leaves each non-empty IP on its most recently seen host only."""

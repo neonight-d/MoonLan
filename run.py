@@ -15,6 +15,7 @@ import uvicorn  # noqa: E402
 
 from moonlan import https  # noqa: E402
 from moonlan.config import load_config  # noqa: E402
+from moonlan.startup import configure_logging  # noqa: E402
 
 
 def _ensure_port_free(host: str, port: int) -> None:
@@ -51,6 +52,12 @@ def _tls_options(cfg) -> dict:
 
 
 def main() -> None:
+    # The log first, before uvicorn imports the app: importing
+    # moonlan.server opens the database and runs its migrations, and
+    # their lines were lost while only lifespan set the log up (v0.8.16).
+    # lifespan still calls it, for `uvicorn moonlan.server:app` started
+    # directly; there the second call does nothing.
+    configure_logging()
     # MOONLAN_CONFIG points at an alternative config.yaml, so a second
     # instance can be started in the project directory without taking
     # the running service's database and port with it
