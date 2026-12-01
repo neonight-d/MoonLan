@@ -294,6 +294,14 @@ function setHideUnavailable(on) {
   if (!els.moreMenu.classList.contains("hidden")) openMoreMenu();
   closeNodeMenu();
   if (els.moreView && !els.moreView.classList.contains("hidden")) renderMoreView();
+  // the buttons of the cards and panels open now (v0.8.16)
+  if (!els.details.classList.contains("hidden") && shownDetails) {
+    if (shownDetails.type === "link") showLinkDetails(shownDetails.id);
+    else showDetails(shownDetails.id);
+  }
+  if (!els.alarms.classList.contains("hidden") && lastAlarms) renderAlarms();
+  if (!els.notesPanel.classList.contains("hidden") && notesPanelShows === "orphans") renderOrphans();
+  if (!els.settings.classList.contains("hidden")) renderSettings();
   fitHeader();
 }
 
@@ -1361,6 +1369,18 @@ function gateButton(button, reason) {
   button.setAttribute("aria-disabled", reason ? "true" : "false");
   button.dataset.why = reason || "";
   button.title = reason || "";
+}
+
+/* A card's or a panel's button that needs `role` (v0.8.16): hidden
+   when the role may not use it and "hide what my role cannot use" is on
+   — the menus' rule. Something else stopping it as well (`other`, say
+   a trunk group's note) keeps it in view, greyed with that reason;
+   otherwise it is greyed with the role it needs, or ready. */
+function roleButton(button, role, other) {
+  const why = needRole(role);
+  button.classList.toggle("hidden", !!why && !other && hideUnavailable());
+  gateButton(button, other || why);
+  return button;
 }
 
 /* For a click handler: go ahead, or say why not. */
@@ -7448,8 +7468,9 @@ function settingsSection(name, open) {
     if (settingsNotice[name]) footer.push(h("span", { class: "set-meta", role: "status", text: settingsNotice[name] }));
     parts.push(h("div", { class: "set-footer" }, ...footer));
     if (settingsScanAsk === name) {
-      const scan = h("button", { type: "button", class: "panel-btn", text: t("setScanNowBtn"), disabled: Boolean(needRole("user")) });
+      const scan = roleButton(h("button", { type: "button", class: "panel-btn", text: t("setScanNowBtn") }), "user");
       scan.addEventListener("click", () => {
+        if (!allowed(scan)) return;
         settingsScanAsk = null;
         rescan();
         renderSettings();
@@ -7885,7 +7906,7 @@ function renderNoteSlot(nodeId, draft) {
     parts.push(h("dl", { class: "note-dl" }, ...rows), h("p", { class: "note-meta", text: noteMeta(note) }));
   }
   const button = h("button", { id: "note-btn", class: "panel-btn", type: "button", text: t("noteBtn") });
-  gateButton(button, noteReason(nodeId));
+  roleButton(button, "user", noteBlock(nodeId));
   button.addEventListener("click", () => allowed(button) && openNoteEditor(nodeId));
   parts.push(button);
   slot.replaceChildren(h("div", { class: "note-block" }, ...parts));
@@ -8073,7 +8094,7 @@ function renderOrphans() {
 
 function orphanRow(note) {
   const remove = h("button", { type: "button", class: "panel-btn danger", text: t("noteDelete") });
-  gateButton(remove, needRole("user"));
+  roleButton(remove, "user");
   remove.addEventListener("click", () => busy("note:" + note.node_id, async () => {
     if (!allowed(remove) || !window.confirm(t("noteDeleteConfirm"))) return;
     const response = await api("/api/notes/" + nodePath(note.node_id), { method: "DELETE" });
@@ -8652,16 +8673,14 @@ function showDetails(nodeId) {
         : ""}
       ${offMap ? html`<dt>${t("lastArpLabel")}</dt><dd>${fmtTime(host.last_arp)}</dd>` : ""}
       <dt>${t("firstSeen")}</dt><dd>${fmtDate(host.first_seen)}</dd></dl>
-      <button type="button" id="monitor-btn" class="panel-btn${host.monitored ? " active" : ""}${
-        needRole("user") ? " off" : ""}">
+      <button type="button" id="monitor-btn" class="panel-btn${host.monitored ? " active" : ""}">
         ${host.monitored ? "★" : "☆"} ${t("monitorBtn")}</button>`;
   }
   // Pinned: say so, and offer to hand it back to the physics engine.
   // The map must answer "did MoonLan arrange this or did I" without
   // anyone having to guess.
   if (savedLayout[nodeId] && savedLayout[nodeId].pinned) {
-    card = html`${card}${hintKey("pinnedHint")}<button type="button" id="unpin-btn" class="panel-btn${
-      needRole("user") ? " off" : ""}">${t("unpinBtn")}</button>`;
+    card = html`${card}${hintKey("pinnedHint")}<button type="button" id="unpin-btn" class="panel-btn">${t("unpinBtn")}</button>`;
   }
   // the node's name and note, right under the title: after the first
   // </h3>, which is ours — one in a name is escaped
@@ -8677,7 +8696,7 @@ function showDetails(nodeId) {
   renderNoteSlot(nodeId, draft);
   const unpinBtn = document.getElementById("unpin-btn");
   if (unpinBtn) {
-    gateButton(unpinBtn, needRole("user"));
+    roleButton(unpinBtn, "user");
     unpinBtn.addEventListener("click", () => allowed(unpinBtn) && unpinNode(nodeId));
   }
   const portsBtn = document.getElementById("ports-btn");
@@ -8695,7 +8714,7 @@ function showDetails(nodeId) {
   }
   const monitorBtn = document.getElementById("monitor-btn");
   if (monitorBtn) {
-    gateButton(monitorBtn, needRole("user"));
+    roleButton(monitorBtn, "user");
     monitorBtn.addEventListener("click", () => allowed(monitorBtn) && toggleMonitor(nodeId));
   }
   // a device of the group: its node is always on the map
@@ -9547,7 +9566,7 @@ function renderAlarms() {
         const clear = document.createElement("button");
         clear.className = "alarm-clear";
         clear.textContent = "✕ " + t("clearBtn");
-        gateButton(clear, needRole("user"));
+        roleButton(clear, "user");
         clear.addEventListener("click", () => allowed(clear) && clearAlarm(a.id));
         head.append(clear);
       }

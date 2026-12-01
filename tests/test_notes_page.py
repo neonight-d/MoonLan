@@ -105,7 +105,8 @@ class EditorTest(unittest.TestCase):
         self.assertIn('nodeId.startsWith("offline:")', reason)
         self.assertIn('needRole("user")', reason)
         self.assertIn("disabled: noteReason(single)", function("menuItemsFor"))
-        self.assertIn("gateButton(button, noteReason(nodeId));", function("renderNoteSlot"))
+        # hidden by role like the menus since v0.8.16, greyed for any other reason
+        self.assertIn("roleButton(button, \"user\", noteBlock(nodeId));", function("renderNoteSlot"))
 
     def test_keys_and_errors(self):
         editor = function("noteEditor")
