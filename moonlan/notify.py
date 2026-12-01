@@ -23,6 +23,13 @@ line with the type's code in it, for filters. Telegram stays within
 its 4096 characters by cutting names, not the message. The demo logs
 the single line MoonLan always sent instead.
 
+Telegram (v0.8.16): the first line has a mark of its kind — 🔴 🟠 🔵,
+✅ for a clear, 🔁 for flapping — and is bold, in the Bot API's HTML
+(parse_mode "HTML"), for the alarms and a channel's check only; what is
+put in is escaped. Should Telegram refuse the markup, the same message
+goes once as plain text, as before, with a warning in the log. A mail
+and syslog stay plain text.
+
 Channel check from the command line:
 
     python -m moonlan.notify --test
@@ -34,11 +41,13 @@ result.
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import logging
 import smtplib
 import socket
 import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from email.message import EmailMessage
@@ -54,6 +63,38 @@ SYSLOG_SEVERITY = {"critical": 2, "warning": 4, "info": 6}
 # The Bot API, unless notifications.telegram.api_url names another — a
 # local Bot API server, or a stand-in for a test
 TELEGRAM_API = "https://api.telegram.org"
+# The mark of a Telegram notification's first line (v0.8.16)
+MARKS = {
+    "critical": "🔴", "warning": "🟠", "info": "🔵",
+    "cleared": "✅", "flapping": "🔁",
+}
+# what the Bot API says when it cannot read a message's markup
+UNPARSED = "can't parse entities"
+
+
+def mark(severity: str, cleared: bool = False, head: str | None = None) -> str:
+    """The mark of a notification: its kind, a clear or flapping"""
+    if head is not None:
+        return MARKS.get(head.lower(), MARKS["info"])
+    return MARKS["cleared"] if cleared else MARKS.get(severity, MARKS["info"])
+
+
+def telegram_html(lines: list[str], sign: str) -> str:
+    """A Telegram message in the Bot API's HTML: the mark and the first
+    line in bold, the rest as it is — everything escaped"""
+    first, *rest = lines
+    return "\n".join([f"{sign} <b>{html.escape(first, quote=False)}</b>",
+                      *(html.escape(line, quote=False) for line in rest)])
+
+
+def visible_length(text: str) -> int:
+    """A message's length as Telegram counts it: UTF-16 code units"""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def check_html(text: str) -> str:
+    """A channel's check in Telegram: marked and bold like an alarm"""
+    return telegram_html([text], MARKS["info"])
 
 
 def format_text(
@@ -244,8 +285,13 @@ class Notifier:
         lang = lang or self.language()
         severity = event["severity"]
         if channel == "telegram":
-            notice = compose(**event, lang=lang, names=names, limit=TELEGRAM_LIMIT)
-            self.deliver(channel, recipients, notice.text(), severity)
+            # the mark and its space count against the limit too
+            sign = mark(severity, event.get("cleared", False), event.get("head"))
+            notice = compose(**event, lang=lang, names=names,
+                             limit=TELEGRAM_LIMIT - visible_length(sign) - 1)
+            text = notice.text()
+            self.deliver(channel, recipients, text, severity,
+                         html=telegram_html(text.splitlines(), sign))
             return
         notice = compose(**event, lang=lang, names=names)
         if channel == "email":
@@ -255,11 +301,14 @@ class Notifier:
             self.deliver(channel, recipients, notice.syslog, severity)
 
     def deliver(self, channel: str, recipients: list[Recipient], text: str,
-                severity: str = "info", subject: str | None = None) -> int:
+                severity: str = "info", subject: str | None = None,
+                html: str | None = None) -> int:
         """One message to each recipient; a failure is logged with the
         channel and whose it was, never the address, and does not stop
-        the rest. Returns how many failed."""
-        failures = self.send_each(channel, recipients, text, severity, subject)
+        the rest. Returns how many failed. `html` — the same message in
+        the Bot API's HTML, which Telegram is sent when given."""
+        failures = self.send_each(channel, recipients, text, severity, subject,
+                                  html=html)
         for recipient, error in failures:
             # exception text only: URLError/SMTPException do not carry
             # the token or password
@@ -269,23 +318,26 @@ class Notifier:
 
     # ---------- channels (synchronous, run in to_thread) ----------
 
-    def send(self, channel: str, text: str, severity: str = "info") -> None:
+    def send(self, channel: str, text: str, severity: str = "info",
+             html: str | None = None) -> None:
         """A message to the shared recipients of a channel; the first
         failure is raised (notify --test)"""
         if channel not in ("email", "telegram", "syslog"):
             raise ValueError(f"unknown notification channel: {channel}")
-        failures = self.send_each(channel, self.shared(channel), text, severity)
+        failures = self.send_each(channel, self.shared(channel), text, severity,
+                                  html=html)
         if failures:
             raise failures[0][1]
 
     def send_each(self, channel: str, recipients: list[Recipient], text: str,
                   severity: str = "info", subject: str | None = None,
+                  html: str | None = None,
                   ) -> list[tuple[Recipient, Exception]]:
         """[(recipient, exception)] of the ones that failed"""
         if channel == "email":
             return self._send_email(recipients, text, subject)
         if channel == "telegram":
-            return self._send_telegram(recipients, text)
+            return self._send_telegram(recipients, text, html)
         if channel == "syslog":
             try:
                 self._send_syslog(text, severity)
@@ -345,21 +397,48 @@ class Notifier:
             return json.loads(resp.read().decode("utf-8") or "{}")
 
     def _send_telegram(self, recipients: list[Recipient], text: str,
+                       html: str | None = None,
                        ) -> list[tuple[Recipient, Exception]]:
         failures = []
         for recipient in recipients:
             try:
-                self.telegram_call("sendMessage",
-                                   {"chat_id": recipient.address, "text": text})
+                self._send_telegram_one(recipient, text, html)
             except Exception as exc:  # noqa: BLE001 — one chat, not all
                 failures.append((recipient, exc))
         return failures
+
+    def _send_telegram_one(self, recipient: Recipient, text: str,
+                           html: str | None) -> None:
+        """The message in HTML when there is one; refused for its markup,
+        the same message once more as plain text — it is not lost"""
+        if html is None:
+            self.telegram_call("sendMessage", {"chat_id": recipient.address, "text": text})
+            return
+        try:
+            self.telegram_call("sendMessage", {
+                "chat_id": recipient.address, "text": html, "parse_mode": "HTML",
+            })
+        except urllib.error.HTTPError as exc:
+            said = _description(exc)
+            if exc.code != 400 or UNPARSED not in said:
+                raise
+            log.warning("Telegram refused the markup of a notification to %s "
+                        "(%s): sent as plain text", recipient.who(), said)
+            self.telegram_call("sendMessage", {"chat_id": recipient.address, "text": text})
 
     def _send_syslog(self, text: str, severity: str) -> None:
         cfg = self._cfg.syslog
         pri = SYSLOG_FACILITY * 8 + SYSLOG_SEVERITY.get(severity, 6)
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.sendto(f"<{pri}>moonlan: {text}".encode(), (cfg.host, cfg.port))
+
+
+def _description(exc: urllib.error.HTTPError) -> str:
+    """The Bot API's own words for a refusal, "" when it gave none"""
+    try:
+        return json.loads(exc.read().decode("utf-8")).get("description", "") or ""
+    except Exception:  # noqa: BLE001 — the status then
+        return ""
 
 
 def _test() -> int:
@@ -382,7 +461,7 @@ def _test() -> int:
             continue
         tested += 1
         try:
-            notifier.send(name, text, "info")
+            notifier.send(name, text, "info", html=check_html(text))
             print(f"{name}: OK")
         except Exception as exc:  # noqa: BLE001 — report and keep testing
             print(f"{name}: FAILED ({exc})")

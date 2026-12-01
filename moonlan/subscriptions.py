@@ -33,7 +33,7 @@ import urllib.error
 from .config import Config
 from .db import Database
 from .alarm_texts import LANGUAGES
-from .notify import Notifier, Recipient, channel_state
+from .notify import Notifier, Recipient, channel_state, check_html
 from .settings import EMAIL
 
 log = logging.getLogger(__name__)
@@ -497,7 +497,8 @@ class Subscriptions:
                      user_id)
             return {"status": "sent", "demo": True}
         failed = self._notifier.deliver(
-            channel, [Recipient(row["address"], user_id)], text)
+            channel, [Recipient(row["address"], user_id)], text,
+            html=check_html(text))
         if failed:
             raise Refused("send_failed", 502)
         return {"status": "sent"}

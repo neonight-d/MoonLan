@@ -2,1271 +2,1907 @@
 [MoonLan] WARNING — Host down
 Printer, room 2 (10.1.6.5)
 has not answered ping since 00:00
+  telegram: 🟠 <b>[MoonLan] WARNING — Host down</b>
+  telegram: Printer, room 2 (10.1.6.5)
+  telegram: has not answered ping since 00:00
   mail: [MoonLan] WARNING — Host down: Printer, room 2
   syslog: [MoonLan] WARNING host_down “Host down”: Printer, room 2 (10.1.6.5) — has not answered ping since 00:00
 ## host_down raise en addresses
 [MoonLan] WARNING — Host down
 10.1.6.5
 has not answered ping since 00:00
+  telegram: 🟠 <b>[MoonLan] WARNING — Host down</b>
+  telegram: 10.1.6.5
+  telegram: has not answered ping since 00:00
   mail: [MoonLan] WARNING — Host down: 10.1.6.5
   syslog: [MoonLan] WARNING host_down “Host down”: 10.1.6.5 — has not answered ping since 00:00
 ## host_down raise ru names
 [MoonLan] ВНИМАНИЕ — Хост недоступен
 Printer, room 2 (10.1.6.5)
 не отвечает на пинг с 00:00
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Хост недоступен</b>
+  telegram: Printer, room 2 (10.1.6.5)
+  telegram: не отвечает на пинг с 00:00
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: Printer, room 2
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: Printer, room 2 (10.1.6.5) — не отвечает на пинг с 00:00
 ## host_down raise ru addresses
 [MoonLan] ВНИМАНИЕ — Хост недоступен
 10.1.6.5
 не отвечает на пинг с 00:00
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Хост недоступен</b>
+  telegram: 10.1.6.5
+  telegram: не отвечает на пинг с 00:00
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: 10.1.6.5
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: 10.1.6.5 — не отвечает на пинг с 00:00
 ## host_down clear en names
 [MoonLan] CLEARED — Host down
 Printer, room 2 (10.1.6.5)
 answers ping again · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Host down</b>
+  telegram: Printer, room 2 (10.1.6.5)
+  telegram: answers ping again · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Host down: Printer, room 2
   syslog: [MoonLan] CLEARED host_down “Host down”: Printer, room 2 (10.1.6.5) — answers ping again · cleared after 1 min 12 s
 ## host_down clear en addresses
 [MoonLan] CLEARED — Host down
 10.1.6.5
 answers ping again · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Host down</b>
+  telegram: 10.1.6.5
+  telegram: answers ping again · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Host down: 10.1.6.5
   syslog: [MoonLan] CLEARED host_down “Host down”: 10.1.6.5 — answers ping again · cleared after 1 min 12 s
 ## host_down clear ru names
 [MoonLan] СНЯТА — Хост недоступен
 Printer, room 2 (10.1.6.5)
 снова отвечает на пинг · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Хост недоступен</b>
+  telegram: Printer, room 2 (10.1.6.5)
+  telegram: снова отвечает на пинг · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Хост недоступен: Printer, room 2
   syslog: [MoonLan] СНЯТА host_down «Хост недоступен»: Printer, room 2 (10.1.6.5) — снова отвечает на пинг · длилась 1 мин 12 с
 ## host_down clear ru addresses
 [MoonLan] СНЯТА — Хост недоступен
 10.1.6.5
 снова отвечает на пинг · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Хост недоступен</b>
+  telegram: 10.1.6.5
+  telegram: снова отвечает на пинг · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Хост недоступен: 10.1.6.5
   syslog: [MoonLan] СНЯТА host_down «Хост недоступен»: 10.1.6.5 — снова отвечает на пинг · длилась 1 мин 12 с
 ## host_down flapping en names
 [MoonLan] FLAPPING — Host down
 Printer, room 2 (02:ee:00:00:00:05)
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — Host down</b>
+  telegram: Printer, room 2 (02:ee:00:00:00:05)
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — Host down: Printer, room 2
   syslog: [MoonLan] FLAPPING host_down “Host down”: Printer, room 2 (02:ee:00:00:00:05) — 3 raises in 2h, notifications muted
 ## host_down flapping en addresses
 [MoonLan] FLAPPING — Host down
 02:ee:00:00:00:05
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — Host down</b>
+  telegram: 02:ee:00:00:00:05
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — Host down: 02:ee:00:00:00:05
   syslog: [MoonLan] FLAPPING host_down “Host down”: 02:ee:00:00:00:05 — 3 raises in 2h, notifications muted
 ## host_down flapping ru names
 [MoonLan] ФЛАППИНГ — Хост недоступен
 Printer, room 2 (02:ee:00:00:00:05)
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Хост недоступен</b>
+  telegram: Printer, room 2 (02:ee:00:00:00:05)
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Хост недоступен: Printer, room 2
   syslog: [MoonLan] ФЛАППИНГ host_down «Хост недоступен»: Printer, room 2 (02:ee:00:00:00:05) — 3 подъёма за 2 ч, уведомления приглушены
 ## host_down flapping ru addresses
 [MoonLan] ФЛАППИНГ — Хост недоступен
 02:ee:00:00:00:05
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Хост недоступен</b>
+  telegram: 02:ee:00:00:00:05
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Хост недоступен: 02:ee:00:00:00:05
   syslog: [MoonLan] ФЛАППИНГ host_down «Хост недоступен»: 02:ee:00:00:00:05 — 3 подъёма за 2 ч, уведомления приглушены
 ## switch_down raise en names
 [MoonLan] CRITICAL — Switch down
 access-sw-1 (10.1.0.21)
 has not answered SNMP since 00:00
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Switch down</b>
+  telegram: access-sw-1 (10.1.0.21)
+  telegram: has not answered SNMP since 00:00
   mail: [MoonLan] CRITICAL — Switch down: access-sw-1
   syslog: [MoonLan] CRITICAL switch_down “Switch down”: access-sw-1 (10.1.0.21) — has not answered SNMP since 00:00
 ## switch_down raise en addresses
 [MoonLan] CRITICAL — Switch down
 10.1.0.21
 has not answered SNMP since 00:00
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Switch down</b>
+  telegram: 10.1.0.21
+  telegram: has not answered SNMP since 00:00
   mail: [MoonLan] CRITICAL — Switch down: 10.1.0.21
   syslog: [MoonLan] CRITICAL switch_down “Switch down”: 10.1.0.21 — has not answered SNMP since 00:00
 ## switch_down raise ru names
 [MoonLan] КРИТИЧНО — Коммутатор недоступен
 access-sw-1 (10.1.0.21)
 не отвечает по SNMP с 00:00
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Коммутатор недоступен</b>
+  telegram: access-sw-1 (10.1.0.21)
+  telegram: не отвечает по SNMP с 00:00
   mail: [MoonLan] КРИТИЧНО — Коммутатор недоступен: access-sw-1
   syslog: [MoonLan] КРИТИЧНО switch_down «Коммутатор недоступен»: access-sw-1 (10.1.0.21) — не отвечает по SNMP с 00:00
 ## switch_down raise ru addresses
 [MoonLan] КРИТИЧНО — Коммутатор недоступен
 10.1.0.21
 не отвечает по SNMP с 00:00
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Коммутатор недоступен</b>
+  telegram: 10.1.0.21
+  telegram: не отвечает по SNMP с 00:00
   mail: [MoonLan] КРИТИЧНО — Коммутатор недоступен: 10.1.0.21
   syslog: [MoonLan] КРИТИЧНО switch_down «Коммутатор недоступен»: 10.1.0.21 — не отвечает по SNMP с 00:00
 ## switch_down clear en names
 [MoonLan] CLEARED — Switch down
 access-sw-1 (10.1.0.21)
 SNMP polling restored · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Switch down</b>
+  telegram: access-sw-1 (10.1.0.21)
+  telegram: SNMP polling restored · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Switch down: access-sw-1
   syslog: [MoonLan] CLEARED switch_down “Switch down”: access-sw-1 (10.1.0.21) — SNMP polling restored · cleared after 1 min 12 s
 ## switch_down clear en addresses
 [MoonLan] CLEARED — Switch down
 10.1.0.21
 SNMP polling restored · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Switch down</b>
+  telegram: 10.1.0.21
+  telegram: SNMP polling restored · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Switch down: 10.1.0.21
   syslog: [MoonLan] CLEARED switch_down “Switch down”: 10.1.0.21 — SNMP polling restored · cleared after 1 min 12 s
 ## switch_down clear ru names
 [MoonLan] СНЯТА — Коммутатор недоступен
 access-sw-1 (10.1.0.21)
 опрос по SNMP восстановлен · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Коммутатор недоступен</b>
+  telegram: access-sw-1 (10.1.0.21)
+  telegram: опрос по SNMP восстановлен · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Коммутатор недоступен: access-sw-1
   syslog: [MoonLan] СНЯТА switch_down «Коммутатор недоступен»: access-sw-1 (10.1.0.21) — опрос по SNMP восстановлен · длилась 1 мин 12 с
 ## switch_down clear ru addresses
 [MoonLan] СНЯТА — Коммутатор недоступен
 10.1.0.21
 опрос по SNMP восстановлен · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Коммутатор недоступен</b>
+  telegram: 10.1.0.21
+  telegram: опрос по SNMP восстановлен · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Коммутатор недоступен: 10.1.0.21
   syslog: [MoonLan] СНЯТА switch_down «Коммутатор недоступен»: 10.1.0.21 — опрос по SNMP восстановлен · длилась 1 мин 12 с
 ## switch_stale raise en names
 [MoonLan] WARNING — Switch data not refreshing
 access-sw-1 (10.1.0.21)
 has answered but not finished a full poll since 00:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
+  telegram: 🟠 <b>[MoonLan] WARNING — Switch data not refreshing</b>
+  telegram: access-sw-1 (10.1.0.21)
+  telegram: has answered but not finished a full poll since 00:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
   mail: [MoonLan] WARNING — Switch data not refreshing: access-sw-1
   syslog: [MoonLan] WARNING switch_stale “Switch data not refreshing”: access-sw-1 (10.1.0.21) — has answered but not finished a full poll since 00:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
 ## switch_stale raise en addresses
 [MoonLan] WARNING — Switch data not refreshing
 10.1.0.21
 has answered but not finished a full poll since 00:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
+  telegram: 🟠 <b>[MoonLan] WARNING — Switch data not refreshing</b>
+  telegram: 10.1.0.21
+  telegram: has answered but not finished a full poll since 00:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
   mail: [MoonLan] WARNING — Switch data not refreshing: 10.1.0.21
   syslog: [MoonLan] WARNING switch_stale “Switch data not refreshing”: 10.1.0.21 — has answered but not finished a full poll since 00:00; the map shows that poll, made by this run of the service. It is reachable — this is a poll budget too small for it, not a switch that is down
 ## switch_stale raise ru names
 [MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются
 access-sw-1 (10.1.0.21)
 отвечает, но не завершил полный опрос с 00:00; на карте тот опрос, сделанный этим запуском службы. Он доступен — для него мало времени опроса, это не упавший коммутатор
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются</b>
+  telegram: access-sw-1 (10.1.0.21)
+  telegram: отвечает, но не завершил полный опрос с 00:00; на карте тот опрос, сделанный этим запуском службы. Он доступен — для него мало времени опроса, это не упавший коммутатор
   mail: [MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются: access-sw-1
   syslog: [MoonLan] ВНИМАНИЕ switch_stale «Данные коммутатора не обновляются»: access-sw-1 (10.1.0.21) — отвечает, но не завершил полный опрос с 00:00; на карте тот опрос, сделанный этим запуском службы. Он доступен — для него мало времени опроса, это не упавший коммутатор
 ## switch_stale raise ru addresses
 [MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются
 10.1.0.21
 отвечает, но не завершил полный опрос с 00:00; на карте тот опрос, сделанный этим запуском службы. Он доступен — для него мало времени опроса, это не упавший коммутатор
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются</b>
+  telegram: 10.1.0.21
+  telegram: отвечает, но не завершил полный опрос с 00:00; на карте тот опрос, сделанный этим запуском службы. Он доступен — для него мало времени опроса, это не упавший коммутатор
   mail: [MoonLan] ВНИМАНИЕ — Данные коммутатора не обновляются: 10.1.0.21
   syslog: [MoonLan] ВНИМАНИЕ switch_stale «Данные коммутатора не обновляются»: 10.1.0.21 — отвечает, но не завершил полный опрос с 00:00; на карте тот опрос, сделанный этим запуском службы. Он доступен — для него мало времени опроса, это не упавший коммутатор
 ## switch_stale clear en names
 [MoonLan] CLEARED — Switch data not refreshing
 access-sw-1 (10.1.0.21)
 a full poll finished again · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Switch data not refreshing</b>
+  telegram: access-sw-1 (10.1.0.21)
+  telegram: a full poll finished again · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Switch data not refreshing: access-sw-1
   syslog: [MoonLan] CLEARED switch_stale “Switch data not refreshing”: access-sw-1 (10.1.0.21) — a full poll finished again · cleared after 1 min 12 s
 ## switch_stale clear en addresses
 [MoonLan] CLEARED — Switch data not refreshing
 10.1.0.21
 a full poll finished again · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Switch data not refreshing</b>
+  telegram: 10.1.0.21
+  telegram: a full poll finished again · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Switch data not refreshing: 10.1.0.21
   syslog: [MoonLan] CLEARED switch_stale “Switch data not refreshing”: 10.1.0.21 — a full poll finished again · cleared after 1 min 12 s
 ## switch_stale clear ru names
 [MoonLan] СНЯТА — Данные коммутатора не обновляются
 access-sw-1 (10.1.0.21)
 полный опрос снова завершился · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Данные коммутатора не обновляются</b>
+  telegram: access-sw-1 (10.1.0.21)
+  telegram: полный опрос снова завершился · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Данные коммутатора не обновляются: access-sw-1
   syslog: [MoonLan] СНЯТА switch_stale «Данные коммутатора не обновляются»: access-sw-1 (10.1.0.21) — полный опрос снова завершился · длилась 1 мин 12 с
 ## switch_stale clear ru addresses
 [MoonLan] СНЯТА — Данные коммутатора не обновляются
 10.1.0.21
 полный опрос снова завершился · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Данные коммутатора не обновляются</b>
+  telegram: 10.1.0.21
+  telegram: полный опрос снова завершился · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Данные коммутатора не обновляются: 10.1.0.21
   syslog: [MoonLan] СНЯТА switch_stale «Данные коммутатора не обновляются»: 10.1.0.21 — полный опрос снова завершился · длилась 1 мин 12 с
 ## port_errors raise en names
 [MoonLan] WARNING — Port errors
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 00:00 (threshold 10 per minute and 0.1% of frames)
+  telegram: 🟠 <b>[MoonLan] WARNING — Port errors</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: 12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 00:00 (threshold 10 per minute and 0.1% of frames)
   mail: [MoonLan] WARNING — Port errors: access-sw-1, port Gi0/8
   syslog: [MoonLan] WARNING port_errors “Port errors”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 00:00 (threshold 10 per minute and 0.1% of frames)
 ## port_errors raise en addresses
 [MoonLan] WARNING — Port errors
 10.1.0.21, port Gi0/8
 12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 00:00 (threshold 10 per minute and 0.1% of frames)
+  telegram: 🟠 <b>[MoonLan] WARNING — Port errors</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: 12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 00:00 (threshold 10 per minute and 0.1% of frames)
   mail: [MoonLan] WARNING — Port errors: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] WARNING port_errors “Port errors”: 10.1.0.21, port Gi0/8 — 12.5 errors per minute (in: 12.0, out: 0.5, 0.250% of frames) at 00:00 (threshold 10 per minute and 0.1% of frames)
 ## port_errors raise ru names
 [MoonLan] ВНИМАНИЕ — Ошибки на порту
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 12.5 ошибок в минуту (вход: 12.0, выход: 0.5, 0.250% кадров) в 00:00 (порог 10 в минуту и 0.1% кадров)
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Ошибки на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: 12.5 ошибок в минуту (вход: 12.0, выход: 0.5, 0.250% кадров) в 00:00 (порог 10 в минуту и 0.1% кадров)
   mail: [MoonLan] ВНИМАНИЕ — Ошибки на порту: access-sw-1, порт Gi0/8
   syslog: [MoonLan] ВНИМАНИЕ port_errors «Ошибки на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 12.5 ошибок в минуту (вход: 12.0, выход: 0.5, 0.250% кадров) в 00:00 (порог 10 в минуту и 0.1% кадров)
 ## port_errors raise ru addresses
 [MoonLan] ВНИМАНИЕ — Ошибки на порту
 10.1.0.21, порт Gi0/8
 12.5 ошибок в минуту (вход: 12.0, выход: 0.5, 0.250% кадров) в 00:00 (порог 10 в минуту и 0.1% кадров)
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Ошибки на порту</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: 12.5 ошибок в минуту (вход: 12.0, выход: 0.5, 0.250% кадров) в 00:00 (порог 10 в минуту и 0.1% кадров)
   mail: [MoonLan] ВНИМАНИЕ — Ошибки на порту: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] ВНИМАНИЕ port_errors «Ошибки на порту»: 10.1.0.21, порт Gi0/8 — 12.5 ошибок в минуту (вход: 12.0, выход: 0.5, 0.250% кадров) в 00:00 (порог 10 в минуту и 0.1% кадров)
 ## port_errors clear en names
 [MoonLan] CLEARED — Port errors
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 back below the threshold · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Port errors</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: back below the threshold · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Port errors: access-sw-1, port Gi0/8
   syslog: [MoonLan] CLEARED port_errors “Port errors”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — back below the threshold · cleared after 1 min 12 s
 ## port_errors clear en addresses
 [MoonLan] CLEARED — Port errors
 10.1.0.21, port Gi0/8
 back below the threshold · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Port errors</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: back below the threshold · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Port errors: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] CLEARED port_errors “Port errors”: 10.1.0.21, port Gi0/8 — back below the threshold · cleared after 1 min 12 s
 ## port_errors clear ru names
 [MoonLan] СНЯТА — Ошибки на порту
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 снова ниже порога · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Ошибки на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: снова ниже порога · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Ошибки на порту: access-sw-1, порт Gi0/8
   syslog: [MoonLan] СНЯТА port_errors «Ошибки на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — снова ниже порога · длилась 1 мин 12 с
 ## port_errors clear ru addresses
 [MoonLan] СНЯТА — Ошибки на порту
 10.1.0.21, порт Gi0/8
 снова ниже порога · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Ошибки на порту</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: снова ниже порога · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Ошибки на порту: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] СНЯТА port_errors «Ошибки на порту»: 10.1.0.21, порт Gi0/8 — снова ниже порога · длилась 1 мин 12 с
 ## port_errors flapping en names
 [MoonLan] FLAPPING — Port errors
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — Port errors</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — Port errors: access-sw-1, port Gi0/8
   syslog: [MoonLan] FLAPPING port_errors “Port errors”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 3 raises in 2h, notifications muted
 ## port_errors flapping en addresses
 [MoonLan] FLAPPING — Port errors
 10.1.0.21, port Gi0/8
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — Port errors</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — Port errors: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] FLAPPING port_errors “Port errors”: 10.1.0.21, port Gi0/8 — 3 raises in 2h, notifications muted
 ## port_errors flapping ru names
 [MoonLan] ФЛАППИНГ — Ошибки на порту
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Ошибки на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Ошибки на порту: access-sw-1, порт Gi0/8
   syslog: [MoonLan] ФЛАППИНГ port_errors «Ошибки на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 3 подъёма за 2 ч, уведомления приглушены
 ## port_errors flapping ru addresses
 [MoonLan] ФЛАППИНГ — Ошибки на порту
 10.1.0.21, порт Gi0/8
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Ошибки на порту</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Ошибки на порту: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] ФЛАППИНГ port_errors «Ошибки на порту»: 10.1.0.21, порт Gi0/8 — 3 подъёма за 2 ч, уведомления приглушены
 ## port_discards raise en names
 [MoonLan] INFO — Port discards
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 150 discards per minute (in: 100, out: 50) at 00:00 (threshold 100 per minute)
+  telegram: 🔵 <b>[MoonLan] INFO — Port discards</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: 150 discards per minute (in: 100, out: 50) at 00:00 (threshold 100 per minute)
   mail: [MoonLan] INFO — Port discards: access-sw-1, port Gi0/8
   syslog: [MoonLan] INFO port_discards “Port discards”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 150 discards per minute (in: 100, out: 50) at 00:00 (threshold 100 per minute)
 ## port_discards raise en addresses
 [MoonLan] INFO — Port discards
 10.1.0.21, port Gi0/8
 150 discards per minute (in: 100, out: 50) at 00:00 (threshold 100 per minute)
+  telegram: 🔵 <b>[MoonLan] INFO — Port discards</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: 150 discards per minute (in: 100, out: 50) at 00:00 (threshold 100 per minute)
   mail: [MoonLan] INFO — Port discards: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] INFO port_discards “Port discards”: 10.1.0.21, port Gi0/8 — 150 discards per minute (in: 100, out: 50) at 00:00 (threshold 100 per minute)
 ## port_discards raise ru names
 [MoonLan] ИНФО — Отбрасывания на порту
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 150 отбрасываний в минуту (вход: 100, выход: 50) в 00:00 (порог 100 в минуту)
+  telegram: 🔵 <b>[MoonLan] ИНФО — Отбрасывания на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: 150 отбрасываний в минуту (вход: 100, выход: 50) в 00:00 (порог 100 в минуту)
   mail: [MoonLan] ИНФО — Отбрасывания на порту: access-sw-1, порт Gi0/8
   syslog: [MoonLan] ИНФО port_discards «Отбрасывания на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 150 отбрасываний в минуту (вход: 100, выход: 50) в 00:00 (порог 100 в минуту)
 ## port_discards raise ru addresses
 [MoonLan] ИНФО — Отбрасывания на порту
 10.1.0.21, порт Gi0/8
 150 отбрасываний в минуту (вход: 100, выход: 50) в 00:00 (порог 100 в минуту)
+  telegram: 🔵 <b>[MoonLan] ИНФО — Отбрасывания на порту</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: 150 отбрасываний в минуту (вход: 100, выход: 50) в 00:00 (порог 100 в минуту)
   mail: [MoonLan] ИНФО — Отбрасывания на порту: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] ИНФО port_discards «Отбрасывания на порту»: 10.1.0.21, порт Gi0/8 — 150 отбрасываний в минуту (вход: 100, выход: 50) в 00:00 (порог 100 в минуту)
 ## port_discards clear en names
 [MoonLan] CLEARED — Port discards
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 back below the threshold · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Port discards</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: back below the threshold · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Port discards: access-sw-1, port Gi0/8
   syslog: [MoonLan] CLEARED port_discards “Port discards”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — back below the threshold · cleared after 1 min 12 s
 ## port_discards clear en addresses
 [MoonLan] CLEARED — Port discards
 10.1.0.21, port Gi0/8
 back below the threshold · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Port discards</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: back below the threshold · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Port discards: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] CLEARED port_discards “Port discards”: 10.1.0.21, port Gi0/8 — back below the threshold · cleared after 1 min 12 s
 ## port_discards clear ru names
 [MoonLan] СНЯТА — Отбрасывания на порту
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 снова ниже порога · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Отбрасывания на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: снова ниже порога · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Отбрасывания на порту: access-sw-1, порт Gi0/8
   syslog: [MoonLan] СНЯТА port_discards «Отбрасывания на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — снова ниже порога · длилась 1 мин 12 с
 ## port_discards clear ru addresses
 [MoonLan] СНЯТА — Отбрасывания на порту
 10.1.0.21, порт Gi0/8
 снова ниже порога · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Отбрасывания на порту</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: снова ниже порога · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Отбрасывания на порту: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] СНЯТА port_discards «Отбрасывания на порту»: 10.1.0.21, порт Gi0/8 — снова ниже порога · длилась 1 мин 12 с
 ## port_discards flapping en names
 [MoonLan] FLAPPING — Port discards
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — Port discards</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — Port discards: access-sw-1, port Gi0/8
   syslog: [MoonLan] FLAPPING port_discards “Port discards”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 3 raises in 2h, notifications muted
 ## port_discards flapping en addresses
 [MoonLan] FLAPPING — Port discards
 10.1.0.21, port Gi0/8
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — Port discards</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — Port discards: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] FLAPPING port_discards “Port discards”: 10.1.0.21, port Gi0/8 — 3 raises in 2h, notifications muted
 ## port_discards flapping ru names
 [MoonLan] ФЛАППИНГ — Отбрасывания на порту
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Отбрасывания на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Отбрасывания на порту: access-sw-1, порт Gi0/8
   syslog: [MoonLan] ФЛАППИНГ port_discards «Отбрасывания на порту»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 3 подъёма за 2 ч, уведомления приглушены
 ## port_discards flapping ru addresses
 [MoonLan] ФЛАППИНГ — Отбрасывания на порту
 10.1.0.21, порт Gi0/8
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Отбрасывания на порту</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Отбрасывания на порту: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] ФЛАППИНГ port_discards «Отбрасывания на порту»: 10.1.0.21, порт Gi0/8 — 3 подъёма за 2 ч, уведомления приглушены
 ## port_util raise en names
 [MoonLan] WARNING — High port load
 access-sw-1 (10.1.0.21), port Gi0/25
 utilization 93% of 1000 Mbit/s at 00:00 (threshold 90%)
+  telegram: 🟠 <b>[MoonLan] WARNING — High port load</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/25
+  telegram: utilization 93% of 1000 Mbit/s at 00:00 (threshold 90%)
   mail: [MoonLan] WARNING — High port load: access-sw-1, port Gi0/25
   syslog: [MoonLan] WARNING port_util “High port load”: access-sw-1 (10.1.0.21), port Gi0/25 — utilization 93% of 1000 Mbit/s at 00:00 (threshold 90%)
 ## port_util raise en addresses
 [MoonLan] WARNING — High port load
 10.1.0.21, port Gi0/25
 utilization 93% of 1000 Mbit/s at 00:00 (threshold 90%)
+  telegram: 🟠 <b>[MoonLan] WARNING — High port load</b>
+  telegram: 10.1.0.21, port Gi0/25
+  telegram: utilization 93% of 1000 Mbit/s at 00:00 (threshold 90%)
   mail: [MoonLan] WARNING — High port load: 10.1.0.21, port Gi0/25
   syslog: [MoonLan] WARNING port_util “High port load”: 10.1.0.21, port Gi0/25 — utilization 93% of 1000 Mbit/s at 00:00 (threshold 90%)
 ## port_util raise ru names
 [MoonLan] ВНИМАНИЕ — Высокая загрузка порта
 access-sw-1 (10.1.0.21), порт Gi0/25
 загрузка 93% от 1000 Мбит/с в 00:00 (порог 90%)
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Высокая загрузка порта</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/25
+  telegram: загрузка 93% от 1000 Мбит/с в 00:00 (порог 90%)
   mail: [MoonLan] ВНИМАНИЕ — Высокая загрузка порта: access-sw-1, порт Gi0/25
   syslog: [MoonLan] ВНИМАНИЕ port_util «Высокая загрузка порта»: access-sw-1 (10.1.0.21), порт Gi0/25 — загрузка 93% от 1000 Мбит/с в 00:00 (порог 90%)
 ## port_util raise ru addresses
 [MoonLan] ВНИМАНИЕ — Высокая загрузка порта
 10.1.0.21, порт Gi0/25
 загрузка 93% от 1000 Мбит/с в 00:00 (порог 90%)
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Высокая загрузка порта</b>
+  telegram: 10.1.0.21, порт Gi0/25
+  telegram: загрузка 93% от 1000 Мбит/с в 00:00 (порог 90%)
   mail: [MoonLan] ВНИМАНИЕ — Высокая загрузка порта: 10.1.0.21, порт Gi0/25
   syslog: [MoonLan] ВНИМАНИЕ port_util «Высокая загрузка порта»: 10.1.0.21, порт Gi0/25 — загрузка 93% от 1000 Мбит/с в 00:00 (порог 90%)
 ## port_util clear en names
 [MoonLan] CLEARED — High port load
 access-sw-1 (10.1.0.21), port Gi0/25
 back below the threshold · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — High port load</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/25
+  telegram: back below the threshold · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — High port load: access-sw-1, port Gi0/25
   syslog: [MoonLan] CLEARED port_util “High port load”: access-sw-1 (10.1.0.21), port Gi0/25 — back below the threshold · cleared after 1 min 12 s
 ## port_util clear en addresses
 [MoonLan] CLEARED — High port load
 10.1.0.21, port Gi0/25
 back below the threshold · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — High port load</b>
+  telegram: 10.1.0.21, port Gi0/25
+  telegram: back below the threshold · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — High port load: 10.1.0.21, port Gi0/25
   syslog: [MoonLan] CLEARED port_util “High port load”: 10.1.0.21, port Gi0/25 — back below the threshold · cleared after 1 min 12 s
 ## port_util clear ru names
 [MoonLan] СНЯТА — Высокая загрузка порта
 access-sw-1 (10.1.0.21), порт Gi0/25
 снова ниже порога · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Высокая загрузка порта</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/25
+  telegram: снова ниже порога · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Высокая загрузка порта: access-sw-1, порт Gi0/25
   syslog: [MoonLan] СНЯТА port_util «Высокая загрузка порта»: access-sw-1 (10.1.0.21), порт Gi0/25 — снова ниже порога · длилась 1 мин 12 с
 ## port_util clear ru addresses
 [MoonLan] СНЯТА — Высокая загрузка порта
 10.1.0.21, порт Gi0/25
 снова ниже порога · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Высокая загрузка порта</b>
+  telegram: 10.1.0.21, порт Gi0/25
+  telegram: снова ниже порога · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Высокая загрузка порта: 10.1.0.21, порт Gi0/25
   syslog: [MoonLan] СНЯТА port_util «Высокая загрузка порта»: 10.1.0.21, порт Gi0/25 — снова ниже порога · длилась 1 мин 12 с
 ## port_util flapping en names
 [MoonLan] FLAPPING — High port load
 access-sw-1 (10.1.0.21), port Gi0/25
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — High port load</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/25
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — High port load: access-sw-1, port Gi0/25
   syslog: [MoonLan] FLAPPING port_util “High port load”: access-sw-1 (10.1.0.21), port Gi0/25 — 3 raises in 2h, notifications muted
 ## port_util flapping en addresses
 [MoonLan] FLAPPING — High port load
 10.1.0.21, port Gi0/25
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — High port load</b>
+  telegram: 10.1.0.21, port Gi0/25
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — High port load: 10.1.0.21, port Gi0/25
   syslog: [MoonLan] FLAPPING port_util “High port load”: 10.1.0.21, port Gi0/25 — 3 raises in 2h, notifications muted
 ## port_util flapping ru names
 [MoonLan] ФЛАППИНГ — Высокая загрузка порта
 access-sw-1 (10.1.0.21), порт Gi0/25
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Высокая загрузка порта</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/25
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Высокая загрузка порта: access-sw-1, порт Gi0/25
   syslog: [MoonLan] ФЛАППИНГ port_util «Высокая загрузка порта»: access-sw-1 (10.1.0.21), порт Gi0/25 — 3 подъёма за 2 ч, уведомления приглушены
 ## port_util flapping ru addresses
 [MoonLan] ФЛАППИНГ — Высокая загрузка порта
 10.1.0.21, порт Gi0/25
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Высокая загрузка порта</b>
+  telegram: 10.1.0.21, порт Gi0/25
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Высокая загрузка порта: 10.1.0.21, порт Gi0/25
   syslog: [MoonLan] ФЛАППИНГ port_util «Высокая загрузка порта»: 10.1.0.21, порт Gi0/25 — 3 подъёма за 2 ч, уведомления приглушены
 ## new_mac raise en names
 [MoonLan] INFO — New device
 10.1.6.77
 new device by Example Corp on access-sw-1 (10.1.0.21) Gi0/9
+  telegram: 🔵 <b>[MoonLan] INFO — New device</b>
+  telegram: 10.1.6.77
+  telegram: new device by Example Corp on access-sw-1 (10.1.0.21) Gi0/9
   mail: [MoonLan] INFO — New device: 10.1.6.77
   syslog: [MoonLan] INFO new_mac “New device”: 10.1.6.77 — new device by Example Corp on access-sw-1 (10.1.0.21) Gi0/9
 ## new_mac raise en addresses
 [MoonLan] INFO — New device
 02:ee:00:00:00:07
 new device by Example Corp on access-sw-1 (10.1.0.21) Gi0/9
+  telegram: 🔵 <b>[MoonLan] INFO — New device</b>
+  telegram: 02:ee:00:00:00:07
+  telegram: new device by Example Corp on access-sw-1 (10.1.0.21) Gi0/9
   mail: [MoonLan] INFO — New device: 02:ee:00:00:00:07
   syslog: [MoonLan] INFO new_mac “New device”: 02:ee:00:00:00:07 — new device by Example Corp on access-sw-1 (10.1.0.21) Gi0/9
 ## new_mac raise ru names
 [MoonLan] ИНФО — Новое устройство
 10.1.6.77
 новое устройство производства Example Corp на access-sw-1 (10.1.0.21) Gi0/9
+  telegram: 🔵 <b>[MoonLan] ИНФО — Новое устройство</b>
+  telegram: 10.1.6.77
+  telegram: новое устройство производства Example Corp на access-sw-1 (10.1.0.21) Gi0/9
   mail: [MoonLan] ИНФО — Новое устройство: 10.1.6.77
   syslog: [MoonLan] ИНФО new_mac «Новое устройство»: 10.1.6.77 — новое устройство производства Example Corp на access-sw-1 (10.1.0.21) Gi0/9
 ## new_mac raise ru addresses
 [MoonLan] ИНФО — Новое устройство
 02:ee:00:00:00:07
 новое устройство производства Example Corp на access-sw-1 (10.1.0.21) Gi0/9
+  telegram: 🔵 <b>[MoonLan] ИНФО — Новое устройство</b>
+  telegram: 02:ee:00:00:00:07
+  telegram: новое устройство производства Example Corp на access-sw-1 (10.1.0.21) Gi0/9
   mail: [MoonLan] ИНФО — Новое устройство: 02:ee:00:00:00:07
   syslog: [MoonLan] ИНФО new_mac «Новое устройство»: 02:ee:00:00:00:07 — новое устройство производства Example Corp на access-sw-1 (10.1.0.21) Gi0/9
 ## port_hosts_down raise en names
 [MoonLan] CRITICAL — Mass host outage
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 6 devices went silent at once at 00:00; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Mass host outage</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: 6 devices went silent at once at 00:00; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] CRITICAL — Mass host outage: access-sw-1, port Gi0/8
   syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 6 devices went silent at once at 00:00; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## port_hosts_down raise en addresses
 [MoonLan] CRITICAL — Mass host outage
 10.1.0.21, port Gi0/8
 6 devices went silent at once at 00:00; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Mass host outage</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: 6 devices went silent at once at 00:00; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] CRITICAL — Mass host outage: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 6 devices went silent at once at 00:00; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## port_hosts_down raise ru names
 [MoonLan] КРИТИЧНО — Массовое отключение хостов
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 6 устройств замолчали разом в 00:00; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Массовое отключение хостов</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: 6 устройств замолчали разом в 00:00; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] КРИТИЧНО — Массовое отключение хостов: access-sw-1, порт Gi0/8
   syslog: [MoonLan] КРИТИЧНО port_hosts_down «Массовое отключение хостов»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 6 устройств замолчали разом в 00:00; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## port_hosts_down raise ru addresses
 [MoonLan] КРИТИЧНО — Массовое отключение хостов
 10.1.0.21, порт Gi0/8
 6 устройств замолчали разом в 00:00; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Массовое отключение хостов</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: 6 устройств замолчали разом в 00:00; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] КРИТИЧНО — Массовое отключение хостов: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] КРИТИЧНО port_hosts_down «Массовое отключение хостов»: 10.1.0.21, порт Gi0/8 — 6 устройств замолчали разом в 00:00; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## port_hosts_down clear en names
 [MoonLan] CLEARED — Mass host outage
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 6 of 6 devices answer again · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Mass host outage</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: 6 of 6 devices answer again · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Mass host outage: access-sw-1, port Gi0/8
   syslog: [MoonLan] CLEARED port_hosts_down “Mass host outage”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 6 of 6 devices answer again · cleared after 1 min 12 s
 ## port_hosts_down clear en addresses
 [MoonLan] CLEARED — Mass host outage
 10.1.0.21, port Gi0/8
 6 of 6 devices answer again · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Mass host outage</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: 6 of 6 devices answer again · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Mass host outage: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] CLEARED port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 6 of 6 devices answer again · cleared after 1 min 12 s
 ## port_hosts_down clear ru names
 [MoonLan] СНЯТА — Массовое отключение хостов
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 6 из 6 снова отвечают · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Массовое отключение хостов</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: 6 из 6 снова отвечают · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Массовое отключение хостов: access-sw-1, порт Gi0/8
   syslog: [MoonLan] СНЯТА port_hosts_down «Массовое отключение хостов»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 6 из 6 снова отвечают · длилась 1 мин 12 с
 ## port_hosts_down clear ru addresses
 [MoonLan] СНЯТА — Массовое отключение хостов
 10.1.0.21, порт Gi0/8
 6 из 6 снова отвечают · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Массовое отключение хостов</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: 6 из 6 снова отвечают · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Массовое отключение хостов: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] СНЯТА port_hosts_down «Массовое отключение хостов»: 10.1.0.21, порт Gi0/8 — 6 из 6 снова отвечают · длилась 1 мин 12 с
 ## port_hosts_down flapping en names
 [MoonLan] FLAPPING — Mass host outage
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — Mass host outage</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — Mass host outage: access-sw-1, port Gi0/8
   syslog: [MoonLan] FLAPPING port_hosts_down “Mass host outage”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 3 raises in 2h, notifications muted
 ## port_hosts_down flapping en addresses
 [MoonLan] FLAPPING — Mass host outage
 10.1.0.21, port Gi0/8
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — Mass host outage</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — Mass host outage: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] FLAPPING port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 3 raises in 2h, notifications muted
 ## port_hosts_down flapping ru names
 [MoonLan] ФЛАППИНГ — Массовое отключение хостов
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Массовое отключение хостов</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Массовое отключение хостов: access-sw-1, порт Gi0/8
   syslog: [MoonLan] ФЛАППИНГ port_hosts_down «Массовое отключение хостов»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 3 подъёма за 2 ч, уведомления приглушены
 ## port_hosts_down flapping ru addresses
 [MoonLan] ФЛАППИНГ — Массовое отключение хостов
 10.1.0.21, порт Gi0/8
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Массовое отключение хостов</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Массовое отключение хостов: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] ФЛАППИНГ port_hosts_down «Массовое отключение хостов»: 10.1.0.21, порт Gi0/8 — 3 подъёма за 2 ч, уведомления приглушены
 ## lag_degraded raise en names
 [MoonLan] WARNING — LAG degraded
 core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
 1 of 2 LAG members are up
+  telegram: 🟠 <b>[MoonLan] WARNING — LAG degraded</b>
+  telegram: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+  telegram: 1 of 2 LAG members are up
   mail: [MoonLan] WARNING — LAG degraded: core-sw, LAG 1 · Gi0/1+Gi0/2
   syslog: [MoonLan] WARNING lag_degraded “LAG degraded”: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — 1 of 2 LAG members are up
 ## lag_degraded raise en addresses
 [MoonLan] WARNING — LAG degraded
 10.1.0.10, LAG Gi0/1+Gi0/2
 1 of 2 LAG members are up
+  telegram: 🟠 <b>[MoonLan] WARNING — LAG degraded</b>
+  telegram: 10.1.0.10, LAG Gi0/1+Gi0/2
+  telegram: 1 of 2 LAG members are up
   mail: [MoonLan] WARNING — LAG degraded: 10.1.0.10, LAG Gi0/1+Gi0/2
   syslog: [MoonLan] WARNING lag_degraded “LAG degraded”: 10.1.0.10, LAG Gi0/1+Gi0/2 — 1 of 2 LAG members are up
 ## lag_degraded raise ru names
 [MoonLan] ВНИМАНИЕ — Деградация LAG
 core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
 в работе 1 из 2 участников LAG
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Деградация LAG</b>
+  telegram: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+  telegram: в работе 1 из 2 участников LAG
   mail: [MoonLan] ВНИМАНИЕ — Деградация LAG: core-sw, LAG 1 · Gi0/1+Gi0/2
   syslog: [MoonLan] ВНИМАНИЕ lag_degraded «Деградация LAG»: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — в работе 1 из 2 участников LAG
 ## lag_degraded raise ru addresses
 [MoonLan] ВНИМАНИЕ — Деградация LAG
 10.1.0.10, LAG Gi0/1+Gi0/2
 в работе 1 из 2 участников LAG
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Деградация LAG</b>
+  telegram: 10.1.0.10, LAG Gi0/1+Gi0/2
+  telegram: в работе 1 из 2 участников LAG
   mail: [MoonLan] ВНИМАНИЕ — Деградация LAG: 10.1.0.10, LAG Gi0/1+Gi0/2
   syslog: [MoonLan] ВНИМАНИЕ lag_degraded «Деградация LAG»: 10.1.0.10, LAG Gi0/1+Gi0/2 — в работе 1 из 2 участников LAG
 ## lag_degraded clear en names
 [MoonLan] CLEARED — LAG degraded
 core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
 all 2 LAG members are up · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — LAG degraded</b>
+  telegram: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+  telegram: all 2 LAG members are up · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — LAG degraded: core-sw, LAG 1 · Gi0/1+Gi0/2
   syslog: [MoonLan] CLEARED lag_degraded “LAG degraded”: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — all 2 LAG members are up · cleared after 1 min 12 s
 ## lag_degraded clear en addresses
 [MoonLan] CLEARED — LAG degraded
 10.1.0.10, LAG Gi0/1+Gi0/2
 all 2 LAG members are up · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — LAG degraded</b>
+  telegram: 10.1.0.10, LAG Gi0/1+Gi0/2
+  telegram: all 2 LAG members are up · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — LAG degraded: 10.1.0.10, LAG Gi0/1+Gi0/2
   syslog: [MoonLan] CLEARED lag_degraded “LAG degraded”: 10.1.0.10, LAG Gi0/1+Gi0/2 — all 2 LAG members are up · cleared after 1 min 12 s
 ## lag_degraded clear ru names
 [MoonLan] СНЯТА — Деградация LAG
 core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
 в работе все участники LAG (2) · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Деградация LAG</b>
+  telegram: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+  telegram: в работе все участники LAG (2) · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Деградация LAG: core-sw, LAG 1 · Gi0/1+Gi0/2
   syslog: [MoonLan] СНЯТА lag_degraded «Деградация LAG»: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — в работе все участники LAG (2) · длилась 1 мин 12 с
 ## lag_degraded clear ru addresses
 [MoonLan] СНЯТА — Деградация LAG
 10.1.0.10, LAG Gi0/1+Gi0/2
 в работе все участники LAG (2) · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Деградация LAG</b>
+  telegram: 10.1.0.10, LAG Gi0/1+Gi0/2
+  telegram: в работе все участники LAG (2) · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Деградация LAG: 10.1.0.10, LAG Gi0/1+Gi0/2
   syslog: [MoonLan] СНЯТА lag_degraded «Деградация LAG»: 10.1.0.10, LAG Gi0/1+Gi0/2 — в работе все участники LAG (2) · длилась 1 мин 12 с
 ## lag_degraded flapping en names
 [MoonLan] FLAPPING — LAG degraded
 core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — LAG degraded</b>
+  telegram: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — LAG degraded: core-sw, LAG 1 · Gi0/1+Gi0/2
   syslog: [MoonLan] FLAPPING lag_degraded “LAG degraded”: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — 3 raises in 2h, notifications muted
 ## lag_degraded flapping en addresses
 [MoonLan] FLAPPING — LAG degraded
 10.1.0.10, LAG Gi0/1+Gi0/2
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — LAG degraded</b>
+  telegram: 10.1.0.10, LAG Gi0/1+Gi0/2
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — LAG degraded: 10.1.0.10, LAG Gi0/1+Gi0/2
   syslog: [MoonLan] FLAPPING lag_degraded “LAG degraded”: 10.1.0.10, LAG Gi0/1+Gi0/2 — 3 raises in 2h, notifications muted
 ## lag_degraded flapping ru names
 [MoonLan] ФЛАППИНГ — Деградация LAG
 core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Деградация LAG</b>
+  telegram: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Деградация LAG: core-sw, LAG 1 · Gi0/1+Gi0/2
   syslog: [MoonLan] ФЛАППИНГ lag_degraded «Деградация LAG»: core-sw (10.1.0.10), LAG 1 · Gi0/1+Gi0/2 — 3 подъёма за 2 ч, уведомления приглушены
 ## lag_degraded flapping ru addresses
 [MoonLan] ФЛАППИНГ — Деградация LAG
 10.1.0.10, LAG Gi0/1+Gi0/2
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Деградация LAG</b>
+  telegram: 10.1.0.10, LAG Gi0/1+Gi0/2
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Деградация LAG: 10.1.0.10, LAG Gi0/1+Gi0/2
   syslog: [MoonLan] ФЛАППИНГ lag_degraded «Деградация LAG»: 10.1.0.10, LAG Gi0/1+Gi0/2 — 3 подъёма за 2 ч, уведомления приглушены
 ## port_frame_corruption raise en names
 [MoonLan] WARNING — Frame corruption
 access-sw-1 (10.1.0.21), port Gi0/11
 6 distorted copies of 02:ee:00:00:00:21 (Example Corp) in the MAC table (02:ee:00:00:01:21, 02:ee:00:00:02:21) — all of one address: its network adapter is the likelier fault; try the device through another adapter; inbound errors in 10 min: 31; confirmed by the port's error counters
+  telegram: 🟠 <b>[MoonLan] WARNING — Frame corruption</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/11
+  telegram: 6 distorted copies of 02:ee:00:00:00:21 (Example Corp) in the MAC table (02:ee:00:00:01:21, 02:ee:00:00:02:21) — all of one address: its network adapter is the likelier fault; try the device through another adapter; inbound errors in 10 min: 31; confirmed by the port's error counters
   mail: [MoonLan] WARNING — Frame corruption: access-sw-1, port Gi0/11
   syslog: [MoonLan] WARNING port_frame_corruption “Frame corruption”: access-sw-1 (10.1.0.21), port Gi0/11 — 6 distorted copies of 02:ee:00:00:00:21 (Example Corp) in the MAC table (02:ee:00:00:01:21, 02:ee:00:00:02:21) — all of one address: its network adapter is the likelier fault; try the device through another adapter; inbound errors in 10 min: 31; confirmed by the port's error counters
 ## port_frame_corruption raise en addresses
 [MoonLan] WARNING — Frame corruption
 10.1.0.21, port Gi0/11
 6 distorted copies of 02:ee:00:00:00:21 (Example Corp) in the MAC table (02:ee:00:00:01:21, 02:ee:00:00:02:21) — all of one address: its network adapter is the likelier fault; try the device through another adapter; inbound errors in 10 min: 31; confirmed by the port's error counters
+  telegram: 🟠 <b>[MoonLan] WARNING — Frame corruption</b>
+  telegram: 10.1.0.21, port Gi0/11
+  telegram: 6 distorted copies of 02:ee:00:00:00:21 (Example Corp) in the MAC table (02:ee:00:00:01:21, 02:ee:00:00:02:21) — all of one address: its network adapter is the likelier fault; try the device through another adapter; inbound errors in 10 min: 31; confirmed by the port's error counters
   mail: [MoonLan] WARNING — Frame corruption: 10.1.0.21, port Gi0/11
   syslog: [MoonLan] WARNING port_frame_corruption “Frame corruption”: 10.1.0.21, port Gi0/11 — 6 distorted copies of 02:ee:00:00:00:21 (Example Corp) in the MAC table (02:ee:00:00:01:21, 02:ee:00:00:02:21) — all of one address: its network adapter is the likelier fault; try the device through another adapter; inbound errors in 10 min: 31; confirmed by the port's error counters
 ## port_frame_corruption raise ru names
 [MoonLan] ВНИМАНИЕ — Повреждение кадров
 access-sw-1 (10.1.0.21), порт Gi0/11
 6 искажённых копий 02:ee:00:00:00:21 (Example Corp) в таблице MAC (02:ee:00:00:01:21, 02:ee:00:00:02:21) — все одного адреса: вероятнее неисправен его сетевой адаптер; попробуйте устройство через другой адаптер; входящих ошибок за 10 мин: 31; подтверждено счётчиками ошибок порта
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Повреждение кадров</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/11
+  telegram: 6 искажённых копий 02:ee:00:00:00:21 (Example Corp) в таблице MAC (02:ee:00:00:01:21, 02:ee:00:00:02:21) — все одного адреса: вероятнее неисправен его сетевой адаптер; попробуйте устройство через другой адаптер; входящих ошибок за 10 мин: 31; подтверждено счётчиками ошибок порта
   mail: [MoonLan] ВНИМАНИЕ — Повреждение кадров: access-sw-1, порт Gi0/11
   syslog: [MoonLan] ВНИМАНИЕ port_frame_corruption «Повреждение кадров»: access-sw-1 (10.1.0.21), порт Gi0/11 — 6 искажённых копий 02:ee:00:00:00:21 (Example Corp) в таблице MAC (02:ee:00:00:01:21, 02:ee:00:00:02:21) — все одного адреса: вероятнее неисправен его сетевой адаптер; попробуйте устройство через другой адаптер; входящих ошибок за 10 мин: 31; подтверждено счётчиками ошибок порта
 ## port_frame_corruption raise ru addresses
 [MoonLan] ВНИМАНИЕ — Повреждение кадров
 10.1.0.21, порт Gi0/11
 6 искажённых копий 02:ee:00:00:00:21 (Example Corp) в таблице MAC (02:ee:00:00:01:21, 02:ee:00:00:02:21) — все одного адреса: вероятнее неисправен его сетевой адаптер; попробуйте устройство через другой адаптер; входящих ошибок за 10 мин: 31; подтверждено счётчиками ошибок порта
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Повреждение кадров</b>
+  telegram: 10.1.0.21, порт Gi0/11
+  telegram: 6 искажённых копий 02:ee:00:00:00:21 (Example Corp) в таблице MAC (02:ee:00:00:01:21, 02:ee:00:00:02:21) — все одного адреса: вероятнее неисправен его сетевой адаптер; попробуйте устройство через другой адаптер; входящих ошибок за 10 мин: 31; подтверждено счётчиками ошибок порта
   mail: [MoonLan] ВНИМАНИЕ — Повреждение кадров: 10.1.0.21, порт Gi0/11
   syslog: [MoonLan] ВНИМАНИЕ port_frame_corruption «Повреждение кадров»: 10.1.0.21, порт Gi0/11 — 6 искажённых копий 02:ee:00:00:00:21 (Example Corp) в таблице MAC (02:ee:00:00:01:21, 02:ee:00:00:02:21) — все одного адреса: вероятнее неисправен его сетевой адаптер; попробуйте устройство через другой адаптер; входящих ошибок за 10 мин: 31; подтверждено счётчиками ошибок порта
 ## port_frame_corruption clear en names
 [MoonLan] CLEARED — Frame corruption
 access-sw-1 (10.1.0.21), port Gi0/11
 no distorted MAC in 10m · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Frame corruption</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/11
+  telegram: no distorted MAC in 10m · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Frame corruption: access-sw-1, port Gi0/11
   syslog: [MoonLan] CLEARED port_frame_corruption “Frame corruption”: access-sw-1 (10.1.0.21), port Gi0/11 — no distorted MAC in 10m · cleared after 1 min 12 s
 ## port_frame_corruption clear en addresses
 [MoonLan] CLEARED — Frame corruption
 10.1.0.21, port Gi0/11
 no distorted MAC in 10m · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Frame corruption</b>
+  telegram: 10.1.0.21, port Gi0/11
+  telegram: no distorted MAC in 10m · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Frame corruption: 10.1.0.21, port Gi0/11
   syslog: [MoonLan] CLEARED port_frame_corruption “Frame corruption”: 10.1.0.21, port Gi0/11 — no distorted MAC in 10m · cleared after 1 min 12 s
 ## port_frame_corruption clear ru names
 [MoonLan] СНЯТА — Повреждение кадров
 access-sw-1 (10.1.0.21), порт Gi0/11
 ни одного искажённого MAC за 10 мин · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Повреждение кадров</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/11
+  telegram: ни одного искажённого MAC за 10 мин · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Повреждение кадров: access-sw-1, порт Gi0/11
   syslog: [MoonLan] СНЯТА port_frame_corruption «Повреждение кадров»: access-sw-1 (10.1.0.21), порт Gi0/11 — ни одного искажённого MAC за 10 мин · длилась 1 мин 12 с
 ## port_frame_corruption clear ru addresses
 [MoonLan] СНЯТА — Повреждение кадров
 10.1.0.21, порт Gi0/11
 ни одного искажённого MAC за 10 мин · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Повреждение кадров</b>
+  telegram: 10.1.0.21, порт Gi0/11
+  telegram: ни одного искажённого MAC за 10 мин · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Повреждение кадров: 10.1.0.21, порт Gi0/11
   syslog: [MoonLan] СНЯТА port_frame_corruption «Повреждение кадров»: 10.1.0.21, порт Gi0/11 — ни одного искажённого MAC за 10 мин · длилась 1 мин 12 с
 ## unmanaged_bridge_detected raise en names
 [MoonLan] WARNING — Unmanaged bridge
 ap-hall (02:ee:00:00:55:01)
 announces itself as a bridge behind access-sw-1 (10.1.0.21) port Gi0/9 — a switch nobody polls; its address is 10.1.6.40
+  telegram: 🟠 <b>[MoonLan] WARNING — Unmanaged bridge</b>
+  telegram: ap-hall (02:ee:00:00:55:01)
+  telegram: announces itself as a bridge behind access-sw-1 (10.1.0.21) port Gi0/9 — a switch nobody polls; its address is 10.1.6.40
   mail: [MoonLan] WARNING — Unmanaged bridge: ap-hall
   syslog: [MoonLan] WARNING unmanaged_bridge_detected “Unmanaged bridge”: ap-hall (02:ee:00:00:55:01) — announces itself as a bridge behind access-sw-1 (10.1.0.21) port Gi0/9 — a switch nobody polls; its address is 10.1.6.40
 ## unmanaged_bridge_detected raise en addresses
 [MoonLan] WARNING — Unmanaged bridge
 02:ee:00:00:55:01
 announces itself as a bridge behind 10.1.0.21 port Gi0/9 — a switch nobody polls; its address is 10.1.6.40
+  telegram: 🟠 <b>[MoonLan] WARNING — Unmanaged bridge</b>
+  telegram: 02:ee:00:00:55:01
+  telegram: announces itself as a bridge behind 10.1.0.21 port Gi0/9 — a switch nobody polls; its address is 10.1.6.40
   mail: [MoonLan] WARNING — Unmanaged bridge: 02:ee:00:00:55:01
   syslog: [MoonLan] WARNING unmanaged_bridge_detected “Unmanaged bridge”: 02:ee:00:00:55:01 — announces itself as a bridge behind 10.1.0.21 port Gi0/9 — a switch nobody polls; its address is 10.1.6.40
 ## unmanaged_bridge_detected raise ru names
 [MoonLan] ВНИМАНИЕ — Неучтённый мост
 ap-hall (02:ee:00:00:55:01)
 объявляет себя мостом за access-sw-1 (10.1.0.21), порт Gi0/9, — коммутатор, который никто не опрашивает; его адрес — 10.1.6.40
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Неучтённый мост</b>
+  telegram: ap-hall (02:ee:00:00:55:01)
+  telegram: объявляет себя мостом за access-sw-1 (10.1.0.21), порт Gi0/9, — коммутатор, который никто не опрашивает; его адрес — 10.1.6.40
   mail: [MoonLan] ВНИМАНИЕ — Неучтённый мост: ap-hall
   syslog: [MoonLan] ВНИМАНИЕ unmanaged_bridge_detected «Неучтённый мост»: ap-hall (02:ee:00:00:55:01) — объявляет себя мостом за access-sw-1 (10.1.0.21), порт Gi0/9, — коммутатор, который никто не опрашивает; его адрес — 10.1.6.40
 ## unmanaged_bridge_detected raise ru addresses
 [MoonLan] ВНИМАНИЕ — Неучтённый мост
 02:ee:00:00:55:01
 объявляет себя мостом за 10.1.0.21, порт Gi0/9, — коммутатор, который никто не опрашивает; его адрес — 10.1.6.40
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Неучтённый мост</b>
+  telegram: 02:ee:00:00:55:01
+  telegram: объявляет себя мостом за 10.1.0.21, порт Gi0/9, — коммутатор, который никто не опрашивает; его адрес — 10.1.6.40
   mail: [MoonLan] ВНИМАНИЕ — Неучтённый мост: 02:ee:00:00:55:01
   syslog: [MoonLan] ВНИМАНИЕ unmanaged_bridge_detected «Неучтённый мост»: 02:ee:00:00:55:01 — объявляет себя мостом за 10.1.0.21, порт Gi0/9, — коммутатор, который никто не опрашивает; его адрес — 10.1.6.40
 ## unmanaged_bridge_detected clear en names
 [MoonLan] CLEARED — Unmanaged bridge
 ap-hall (02:ee:00:00:55:01)
 gone from LLDP for 10m · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Unmanaged bridge</b>
+  telegram: ap-hall (02:ee:00:00:55:01)
+  telegram: gone from LLDP for 10m · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Unmanaged bridge: ap-hall
   syslog: [MoonLan] CLEARED unmanaged_bridge_detected “Unmanaged bridge”: ap-hall (02:ee:00:00:55:01) — gone from LLDP for 10m · cleared after 1 min 12 s
 ## unmanaged_bridge_detected clear en addresses
 [MoonLan] CLEARED — Unmanaged bridge
 02:ee:00:00:55:01
 gone from LLDP for 10m · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Unmanaged bridge</b>
+  telegram: 02:ee:00:00:55:01
+  telegram: gone from LLDP for 10m · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Unmanaged bridge: 02:ee:00:00:55:01
   syslog: [MoonLan] CLEARED unmanaged_bridge_detected “Unmanaged bridge”: 02:ee:00:00:55:01 — gone from LLDP for 10m · cleared after 1 min 12 s
 ## unmanaged_bridge_detected clear ru names
 [MoonLan] СНЯТА — Неучтённый мост
 ap-hall (02:ee:00:00:55:01)
 пропал из LLDP на 10 мин · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Неучтённый мост</b>
+  telegram: ap-hall (02:ee:00:00:55:01)
+  telegram: пропал из LLDP на 10 мин · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Неучтённый мост: ap-hall
   syslog: [MoonLan] СНЯТА unmanaged_bridge_detected «Неучтённый мост»: ap-hall (02:ee:00:00:55:01) — пропал из LLDP на 10 мин · длилась 1 мин 12 с
 ## unmanaged_bridge_detected clear ru addresses
 [MoonLan] СНЯТА — Неучтённый мост
 02:ee:00:00:55:01
 пропал из LLDP на 10 мин · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Неучтённый мост</b>
+  telegram: 02:ee:00:00:55:01
+  telegram: пропал из LLDP на 10 мин · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Неучтённый мост: 02:ee:00:00:55:01
   syslog: [MoonLan] СНЯТА unmanaged_bridge_detected «Неучтённый мост»: 02:ee:00:00:55:01 — пропал из LLDP на 10 мин · длилась 1 мин 12 с
 ## stp_root_changed raise en names
 [MoonLan] CRITICAL — STP root changed
 core-sw (10.1.0.10)
 now follows root 8000.02ee00000001 (was 8000.02ee00000002)
+  telegram: 🔴 <b>[MoonLan] CRITICAL — STP root changed</b>
+  telegram: core-sw (10.1.0.10)
+  telegram: now follows root 8000.02ee00000001 (was 8000.02ee00000002)
   mail: [MoonLan] CRITICAL — STP root changed: core-sw
   syslog: [MoonLan] CRITICAL stp_root_changed “STP root changed”: core-sw (10.1.0.10) — now follows root 8000.02ee00000001 (was 8000.02ee00000002)
 ## stp_root_changed raise en addresses
 [MoonLan] CRITICAL — STP root changed
 10.1.0.10
 now follows root 8000.02ee00000001 (was 8000.02ee00000002)
+  telegram: 🔴 <b>[MoonLan] CRITICAL — STP root changed</b>
+  telegram: 10.1.0.10
+  telegram: now follows root 8000.02ee00000001 (was 8000.02ee00000002)
   mail: [MoonLan] CRITICAL — STP root changed: 10.1.0.10
   syslog: [MoonLan] CRITICAL stp_root_changed “STP root changed”: 10.1.0.10 — now follows root 8000.02ee00000001 (was 8000.02ee00000002)
 ## stp_root_changed raise ru names
 [MoonLan] КРИТИЧНО — Смена корня STP
 core-sw (10.1.0.10)
 теперь следует за корнем 8000.02ee00000001 (был 8000.02ee00000002)
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Смена корня STP</b>
+  telegram: core-sw (10.1.0.10)
+  telegram: теперь следует за корнем 8000.02ee00000001 (был 8000.02ee00000002)
   mail: [MoonLan] КРИТИЧНО — Смена корня STP: core-sw
   syslog: [MoonLan] КРИТИЧНО stp_root_changed «Смена корня STP»: core-sw (10.1.0.10) — теперь следует за корнем 8000.02ee00000001 (был 8000.02ee00000002)
 ## stp_root_changed raise ru addresses
 [MoonLan] КРИТИЧНО — Смена корня STP
 10.1.0.10
 теперь следует за корнем 8000.02ee00000001 (был 8000.02ee00000002)
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Смена корня STP</b>
+  telegram: 10.1.0.10
+  telegram: теперь следует за корнем 8000.02ee00000001 (был 8000.02ee00000002)
   mail: [MoonLan] КРИТИЧНО — Смена корня STP: 10.1.0.10
   syslog: [MoonLan] КРИТИЧНО stp_root_changed «Смена корня STP»: 10.1.0.10 — теперь следует за корнем 8000.02ee00000001 (был 8000.02ee00000002)
 ## stp_root_changed clear en names
 [MoonLan] CLEARED — STP root changed
 core-sw (10.1.0.10)
 root 8000.02ee00000001 is stable again · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — STP root changed</b>
+  telegram: core-sw (10.1.0.10)
+  telegram: root 8000.02ee00000001 is stable again · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — STP root changed: core-sw
   syslog: [MoonLan] CLEARED stp_root_changed “STP root changed”: core-sw (10.1.0.10) — root 8000.02ee00000001 is stable again · cleared after 1 min 12 s
 ## stp_root_changed clear en addresses
 [MoonLan] CLEARED — STP root changed
 10.1.0.10
 root 8000.02ee00000001 is stable again · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — STP root changed</b>
+  telegram: 10.1.0.10
+  telegram: root 8000.02ee00000001 is stable again · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — STP root changed: 10.1.0.10
   syslog: [MoonLan] CLEARED stp_root_changed “STP root changed”: 10.1.0.10 — root 8000.02ee00000001 is stable again · cleared after 1 min 12 s
 ## stp_root_changed clear ru names
 [MoonLan] СНЯТА — Смена корня STP
 core-sw (10.1.0.10)
 корень 8000.02ee00000001 снова стабилен · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Смена корня STP</b>
+  telegram: core-sw (10.1.0.10)
+  telegram: корень 8000.02ee00000001 снова стабилен · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Смена корня STP: core-sw
   syslog: [MoonLan] СНЯТА stp_root_changed «Смена корня STP»: core-sw (10.1.0.10) — корень 8000.02ee00000001 снова стабилен · длилась 1 мин 12 с
 ## stp_root_changed clear ru addresses
 [MoonLan] СНЯТА — Смена корня STP
 10.1.0.10
 корень 8000.02ee00000001 снова стабилен · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Смена корня STP</b>
+  telegram: 10.1.0.10
+  telegram: корень 8000.02ee00000001 снова стабилен · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Смена корня STP: 10.1.0.10
   syslog: [MoonLan] СНЯТА stp_root_changed «Смена корня STP»: 10.1.0.10 — корень 8000.02ee00000001 снова стабилен · длилась 1 мин 12 с
 ## stp_topology_change raise en names
 [MoonLan] WARNING — STP topology changes
 core-sw (10.1.0.10)
 5 topology changes in one scan at 00:00 (limit 2)
+  telegram: 🟠 <b>[MoonLan] WARNING — STP topology changes</b>
+  telegram: core-sw (10.1.0.10)
+  telegram: 5 topology changes in one scan at 00:00 (limit 2)
   mail: [MoonLan] WARNING — STP topology changes: core-sw
   syslog: [MoonLan] WARNING stp_topology_change “STP topology changes”: core-sw (10.1.0.10) — 5 topology changes in one scan at 00:00 (limit 2)
 ## stp_topology_change raise en addresses
 [MoonLan] WARNING — STP topology changes
 10.1.0.10
 5 topology changes in one scan at 00:00 (limit 2)
+  telegram: 🟠 <b>[MoonLan] WARNING — STP topology changes</b>
+  telegram: 10.1.0.10
+  telegram: 5 topology changes in one scan at 00:00 (limit 2)
   mail: [MoonLan] WARNING — STP topology changes: 10.1.0.10
   syslog: [MoonLan] WARNING stp_topology_change “STP topology changes”: 10.1.0.10 — 5 topology changes in one scan at 00:00 (limit 2)
 ## stp_topology_change raise ru names
 [MoonLan] ВНИМАНИЕ — Изменения топологии STP
 core-sw (10.1.0.10)
 5 изменений топологии за один скан в 00:00 (предел 2)
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Изменения топологии STP</b>
+  telegram: core-sw (10.1.0.10)
+  telegram: 5 изменений топологии за один скан в 00:00 (предел 2)
   mail: [MoonLan] ВНИМАНИЕ — Изменения топологии STP: core-sw
   syslog: [MoonLan] ВНИМАНИЕ stp_topology_change «Изменения топологии STP»: core-sw (10.1.0.10) — 5 изменений топологии за один скан в 00:00 (предел 2)
 ## stp_topology_change raise ru addresses
 [MoonLan] ВНИМАНИЕ — Изменения топологии STP
 10.1.0.10
 5 изменений топологии за один скан в 00:00 (предел 2)
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Изменения топологии STP</b>
+  telegram: 10.1.0.10
+  telegram: 5 изменений топологии за один скан в 00:00 (предел 2)
   mail: [MoonLan] ВНИМАНИЕ — Изменения топологии STP: 10.1.0.10
   syslog: [MoonLan] ВНИМАНИЕ stp_topology_change «Изменения топологии STP»: 10.1.0.10 — 5 изменений топологии за один скан в 00:00 (предел 2)
 ## stp_topology_change clear en names
 [MoonLan] CLEARED — STP topology changes
 core-sw (10.1.0.10)
 0 topology changes since the previous scan · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — STP topology changes</b>
+  telegram: core-sw (10.1.0.10)
+  telegram: 0 topology changes since the previous scan · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — STP topology changes: core-sw
   syslog: [MoonLan] CLEARED stp_topology_change “STP topology changes”: core-sw (10.1.0.10) — 0 topology changes since the previous scan · cleared after 1 min 12 s
 ## stp_topology_change clear en addresses
 [MoonLan] CLEARED — STP topology changes
 10.1.0.10
 0 topology changes since the previous scan · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — STP topology changes</b>
+  telegram: 10.1.0.10
+  telegram: 0 topology changes since the previous scan · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — STP topology changes: 10.1.0.10
   syslog: [MoonLan] CLEARED stp_topology_change “STP topology changes”: 10.1.0.10 — 0 topology changes since the previous scan · cleared after 1 min 12 s
 ## stp_topology_change clear ru names
 [MoonLan] СНЯТА — Изменения топологии STP
 core-sw (10.1.0.10)
 0 изменений топологии с прошлого скана · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Изменения топологии STP</b>
+  telegram: core-sw (10.1.0.10)
+  telegram: 0 изменений топологии с прошлого скана · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Изменения топологии STP: core-sw
   syslog: [MoonLan] СНЯТА stp_topology_change «Изменения топологии STP»: core-sw (10.1.0.10) — 0 изменений топологии с прошлого скана · длилась 1 мин 12 с
 ## stp_topology_change clear ru addresses
 [MoonLan] СНЯТА — Изменения топологии STP
 10.1.0.10
 0 изменений топологии с прошлого скана · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Изменения топологии STP</b>
+  telegram: 10.1.0.10
+  telegram: 0 изменений топологии с прошлого скана · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Изменения топологии STP: 10.1.0.10
   syslog: [MoonLan] СНЯТА stp_topology_change «Изменения топологии STP»: 10.1.0.10 — 0 изменений топологии с прошлого скана · длилась 1 мин 12 с
 ## stp_topology_change flapping en names
 [MoonLan] FLAPPING — STP topology changes
 core-sw (10.1.0.10)
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — STP topology changes</b>
+  telegram: core-sw (10.1.0.10)
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — STP topology changes: core-sw
   syslog: [MoonLan] FLAPPING stp_topology_change “STP topology changes”: core-sw (10.1.0.10) — 3 raises in 2h, notifications muted
 ## stp_topology_change flapping en addresses
 [MoonLan] FLAPPING — STP topology changes
 10.1.0.10
 3 raises in 2h, notifications muted
+  telegram: 🔁 <b>[MoonLan] FLAPPING — STP topology changes</b>
+  telegram: 10.1.0.10
+  telegram: 3 raises in 2h, notifications muted
   mail: [MoonLan] FLAPPING — STP topology changes: 10.1.0.10
   syslog: [MoonLan] FLAPPING stp_topology_change “STP topology changes”: 10.1.0.10 — 3 raises in 2h, notifications muted
 ## stp_topology_change flapping ru names
 [MoonLan] ФЛАППИНГ — Изменения топологии STP
 core-sw (10.1.0.10)
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Изменения топологии STP</b>
+  telegram: core-sw (10.1.0.10)
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Изменения топологии STP: core-sw
   syslog: [MoonLan] ФЛАППИНГ stp_topology_change «Изменения топологии STP»: core-sw (10.1.0.10) — 3 подъёма за 2 ч, уведомления приглушены
 ## stp_topology_change flapping ru addresses
 [MoonLan] ФЛАППИНГ — Изменения топологии STP
 10.1.0.10
 3 подъёма за 2 ч, уведомления приглушены
+  telegram: 🔁 <b>[MoonLan] ФЛАППИНГ — Изменения топологии STP</b>
+  telegram: 10.1.0.10
+  telegram: 3 подъёма за 2 ч, уведомления приглушены
   mail: [MoonLan] ФЛАППИНГ — Изменения топологии STP: 10.1.0.10
   syslog: [MoonLan] ФЛАППИНГ stp_topology_change «Изменения топологии STP»: 10.1.0.10 — 3 подъёма за 2 ч, уведомления приглушены
 ## stp_fragmented raise en names
 [MoonLan] WARNING — STP fragmented
 the network
 2 separate spanning trees — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Not necessarily a fault: BPDUs are untagged and handled in the VLAN of the port they arrive on, so segments whose trunk ports sit in different VLANs form separate trees by design. Check the VLAN membership of the trunks before treating it as one
+  telegram: 🟠 <b>[MoonLan] WARNING — STP fragmented</b>
+  telegram: the network
+  telegram: 2 separate spanning trees — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Not necessarily a fault: BPDUs are untagged and handled in the VLAN of the port they arrive on, so segments whose trunk ports sit in different VLANs form separate trees by design. Check the VLAN membership of the trunks before treating it as one
   mail: [MoonLan] WARNING — STP fragmented: the network
   syslog: [MoonLan] WARNING stp_fragmented “STP fragmented”: the network — 2 separate spanning trees — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Not necessarily a fault: BPDUs are untagged and handled in the VLAN of the port they arrive on, so segments whose trunk ports sit in different VLANs form separate trees by design. Check the VLAN membership of the trunks before treating it as one
 ## stp_fragmented raise en addresses
 [MoonLan] WARNING — STP fragmented
 the network
 2 separate spanning trees — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Not necessarily a fault: BPDUs are untagged and handled in the VLAN of the port they arrive on, so segments whose trunk ports sit in different VLANs form separate trees by design. Check the VLAN membership of the trunks before treating it as one
+  telegram: 🟠 <b>[MoonLan] WARNING — STP fragmented</b>
+  telegram: the network
+  telegram: 2 separate spanning trees — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Not necessarily a fault: BPDUs are untagged and handled in the VLAN of the port they arrive on, so segments whose trunk ports sit in different VLANs form separate trees by design. Check the VLAN membership of the trunks before treating it as one
   mail: [MoonLan] WARNING — STP fragmented: the network
   syslog: [MoonLan] WARNING stp_fragmented “STP fragmented”: the network — 2 separate spanning trees — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Not necessarily a fault: BPDUs are untagged and handled in the VLAN of the port they arrive on, so segments whose trunk ports sit in different VLANs form separate trees by design. Check the VLAN membership of the trunks before treating it as one
 ## stp_fragmented raise ru names
 [MoonLan] ВНИМАНИЕ — Фрагментация STP
 вся сеть
 2 отдельных остовных дерева — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Не обязательно неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на который пришли, поэтому сегменты, чьи магистральные порты в разных VLAN, образуют отдельные деревья по замыслу. Проверьте членство магистралей в VLAN, прежде чем считать это неисправностью
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Фрагментация STP</b>
+  telegram: вся сеть
+  telegram: 2 отдельных остовных дерева — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Не обязательно неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на который пришли, поэтому сегменты, чьи магистральные порты в разных VLAN, образуют отдельные деревья по замыслу. Проверьте членство магистралей в VLAN, прежде чем считать это неисправностью
   mail: [MoonLan] ВНИМАНИЕ — Фрагментация STP: вся сеть
   syslog: [MoonLan] ВНИМАНИЕ stp_fragmented «Фрагментация STP»: вся сеть — 2 отдельных остовных дерева — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Не обязательно неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на который пришли, поэтому сегменты, чьи магистральные порты в разных VLAN, образуют отдельные деревья по замыслу. Проверьте членство магистралей в VLAN, прежде чем считать это неисправностью
 ## stp_fragmented raise ru addresses
 [MoonLan] ВНИМАНИЕ — Фрагментация STP
 вся сеть
 2 отдельных остовных дерева — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Не обязательно неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на который пришли, поэтому сегменты, чьи магистральные порты в разных VLAN, образуют отдельные деревья по замыслу. Проверьте членство магистралей в VLAN, прежде чем считать это неисправностью
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Фрагментация STP</b>
+  telegram: вся сеть
+  telegram: 2 отдельных остовных дерева — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Не обязательно неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на который пришли, поэтому сегменты, чьи магистральные порты в разных VLAN, образуют отдельные деревья по замыслу. Проверьте членство магистралей в VLAN, прежде чем считать это неисправностью
   mail: [MoonLan] ВНИМАНИЕ — Фрагментация STP: вся сеть
   syslog: [MoonLan] ВНИМАНИЕ stp_fragmented «Фрагментация STP»: вся сеть — 2 отдельных остовных дерева — 8000.02ee00000001: 10.1.0.10; 8000.02ee00000003: 10.1.0.22. Не обязательно неисправность: BPDU не тегируются и обрабатываются в VLAN порта, на который пришли, поэтому сегменты, чьи магистральные порты в разных VLAN, образуют отдельные деревья по замыслу. Проверьте членство магистралей в VLAN, прежде чем считать это неисправностью
 ## stp_fragmented clear en names
 [MoonLan] CLEARED — STP fragmented
 the network
 one tree · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — STP fragmented</b>
+  telegram: the network
+  telegram: one tree · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — STP fragmented: the network
   syslog: [MoonLan] CLEARED stp_fragmented “STP fragmented”: the network — one tree · cleared after 1 min 12 s
 ## stp_fragmented clear en addresses
 [MoonLan] CLEARED — STP fragmented
 the network
 one tree · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — STP fragmented</b>
+  telegram: the network
+  telegram: one tree · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — STP fragmented: the network
   syslog: [MoonLan] CLEARED stp_fragmented “STP fragmented”: the network — one tree · cleared after 1 min 12 s
 ## stp_fragmented clear ru names
 [MoonLan] СНЯТА — Фрагментация STP
 вся сеть
 одно дерево · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Фрагментация STP</b>
+  telegram: вся сеть
+  telegram: одно дерево · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Фрагментация STP: вся сеть
   syslog: [MoonLan] СНЯТА stp_fragmented «Фрагментация STP»: вся сеть — одно дерево · длилась 1 мин 12 с
 ## stp_fragmented clear ru addresses
 [MoonLan] СНЯТА — Фрагментация STP
 вся сеть
 одно дерево · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Фрагментация STP</b>
+  telegram: вся сеть
+  telegram: одно дерево · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Фрагментация STP: вся сеть
   syslog: [MoonLan] СНЯТА stp_fragmented «Фрагментация STP»: вся сеть — одно дерево · длилась 1 мин 12 с
 ## port_flapping raise en names
 [MoonLan] WARNING — Port flapping
 access-sw-1 (10.1.0.21), port Gi0/3
 the link changed state 4 times in 10 min, last at 00:00:00
+  telegram: 🟠 <b>[MoonLan] WARNING — Port flapping</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/3
+  telegram: the link changed state 4 times in 10 min, last at 00:00:00
   mail: [MoonLan] WARNING — Port flapping: access-sw-1, port Gi0/3
   syslog: [MoonLan] WARNING port_flapping “Port flapping”: access-sw-1 (10.1.0.21), port Gi0/3 — the link changed state 4 times in 10 min, last at 00:00:00
 ## port_flapping raise en addresses
 [MoonLan] WARNING — Port flapping
 10.1.0.21, port Gi0/3
 the link changed state 4 times in 10 min, last at 00:00:00
+  telegram: 🟠 <b>[MoonLan] WARNING — Port flapping</b>
+  telegram: 10.1.0.21, port Gi0/3
+  telegram: the link changed state 4 times in 10 min, last at 00:00:00
   mail: [MoonLan] WARNING — Port flapping: 10.1.0.21, port Gi0/3
   syslog: [MoonLan] WARNING port_flapping “Port flapping”: 10.1.0.21, port Gi0/3 — the link changed state 4 times in 10 min, last at 00:00:00
 ## port_flapping raise ru names
 [MoonLan] ВНИМАНИЕ — Флаппинг порта
 access-sw-1 (10.1.0.21), порт Gi0/3
 линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Флаппинг порта</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/3
+  telegram: линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
   mail: [MoonLan] ВНИМАНИЕ — Флаппинг порта: access-sw-1, порт Gi0/3
   syslog: [MoonLan] ВНИМАНИЕ port_flapping «Флаппинг порта»: access-sw-1 (10.1.0.21), порт Gi0/3 — линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
 ## port_flapping raise ru addresses
 [MoonLan] ВНИМАНИЕ — Флаппинг порта
 10.1.0.21, порт Gi0/3
 линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Флаппинг порта</b>
+  telegram: 10.1.0.21, порт Gi0/3
+  telegram: линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
   mail: [MoonLan] ВНИМАНИЕ — Флаппинг порта: 10.1.0.21, порт Gi0/3
   syslog: [MoonLan] ВНИМАНИЕ port_flapping «Флаппинг порта»: 10.1.0.21, порт Gi0/3 — линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
 ## port_flapping clear en names
 [MoonLan] CLEARED — Port flapping
 access-sw-1 (10.1.0.21), port Gi0/3
 no link transition in 10 min · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Port flapping</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/3
+  telegram: no link transition in 10 min · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Port flapping: access-sw-1, port Gi0/3
   syslog: [MoonLan] CLEARED port_flapping “Port flapping”: access-sw-1 (10.1.0.21), port Gi0/3 — no link transition in 10 min · cleared after 1 min 12 s
 ## port_flapping clear en addresses
 [MoonLan] CLEARED — Port flapping
 10.1.0.21, port Gi0/3
 no link transition in 10 min · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Port flapping</b>
+  telegram: 10.1.0.21, port Gi0/3
+  telegram: no link transition in 10 min · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Port flapping: 10.1.0.21, port Gi0/3
   syslog: [MoonLan] CLEARED port_flapping “Port flapping”: 10.1.0.21, port Gi0/3 — no link transition in 10 min · cleared after 1 min 12 s
 ## port_flapping clear ru names
 [MoonLan] СНЯТА — Флаппинг порта
 access-sw-1 (10.1.0.21), порт Gi0/3
 ни одной смены линка за 10 мин · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Флаппинг порта</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/3
+  telegram: ни одной смены линка за 10 мин · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Флаппинг порта: access-sw-1, порт Gi0/3
   syslog: [MoonLan] СНЯТА port_flapping «Флаппинг порта»: access-sw-1 (10.1.0.21), порт Gi0/3 — ни одной смены линка за 10 мин · длилась 1 мин 12 с
 ## port_flapping clear ru addresses
 [MoonLan] СНЯТА — Флаппинг порта
 10.1.0.21, порт Gi0/3
 ни одной смены линка за 10 мин · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Флаппинг порта</b>
+  telegram: 10.1.0.21, порт Gi0/3
+  telegram: ни одной смены линка за 10 мин · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Флаппинг порта: 10.1.0.21, порт Gi0/3
   syslog: [MoonLan] СНЯТА port_flapping «Флаппинг порта»: 10.1.0.21, порт Gi0/3 — ни одной смены линка за 10 мин · длилась 1 мин 12 с
 ## loop_detected raise en names
 [MoonLan] CRITICAL — Loop detected
 access-sw-1 (10.1.0.21), port Gi0/4
 Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/4
+  telegram: Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
   mail: [MoonLan] CRITICAL — Loop detected: access-sw-1, port Gi0/4
   syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
 ## loop_detected raise en addresses
 [MoonLan] CRITICAL — Loop detected
 10.1.0.21, port Gi0/4
 Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
+  telegram: 10.1.0.21, port Gi0/4
+  telegram: Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
   mail: [MoonLan] CRITICAL — Loop detected: 10.1.0.21, port Gi0/4
   syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
 ## loop_detected raise ru names
 [MoonLan] КРИТИЧНО — Петля на порту
 access-sw-1 (10.1.0.21), порт Gi0/4
 Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/4
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: access-sw-1, порт Gi0/4
   syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
 ## loop_detected raise ru addresses
 [MoonLan] КРИТИЧНО — Петля на порту
 10.1.0.21, порт Gi0/4
 Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
+  telegram: 10.1.0.21, порт Gi0/4
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: 10.1.0.21, порт Gi0/4
   syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
 ## loop_detected clear en names
 [MoonLan] CLEARED — Loop detected
 access-sw-1 (10.1.0.21), port Gi0/4
 the loop is gone, the port is back to normal (Loop Detection status 1) · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Loop detected</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/4
+  telegram: the loop is gone, the port is back to normal (Loop Detection status 1) · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Loop detected: access-sw-1, port Gi0/4
   syslog: [MoonLan] CLEARED loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — the loop is gone, the port is back to normal (Loop Detection status 1) · cleared after 1 min 12 s
 ## loop_detected clear en addresses
 [MoonLan] CLEARED — Loop detected
 10.1.0.21, port Gi0/4
 the loop is gone, the port is back to normal (Loop Detection status 1) · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Loop detected</b>
+  telegram: 10.1.0.21, port Gi0/4
+  telegram: the loop is gone, the port is back to normal (Loop Detection status 1) · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Loop detected: 10.1.0.21, port Gi0/4
   syslog: [MoonLan] CLEARED loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — the loop is gone, the port is back to normal (Loop Detection status 1) · cleared after 1 min 12 s
 ## loop_detected clear ru names
 [MoonLan] СНЯТА — Петля на порту
 access-sw-1 (10.1.0.21), порт Gi0/4
 петля пропала, порт снова в норме (статус Loop Detection 1) · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Петля на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/4
+  telegram: петля пропала, порт снова в норме (статус Loop Detection 1) · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Петля на порту: access-sw-1, порт Gi0/4
   syslog: [MoonLan] СНЯТА loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — петля пропала, порт снова в норме (статус Loop Detection 1) · длилась 1 мин 12 с
 ## loop_detected clear ru addresses
 [MoonLan] СНЯТА — Петля на порту
 10.1.0.21, порт Gi0/4
 петля пропала, порт снова в норме (статус Loop Detection 1) · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Петля на порту</b>
+  telegram: 10.1.0.21, порт Gi0/4
+  telegram: петля пропала, порт снова в норме (статус Loop Detection 1) · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Петля на порту: 10.1.0.21, порт Gi0/4
   syslog: [MoonLan] СНЯТА loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — петля пропала, порт снова в норме (статус Loop Detection 1) · длилась 1 мин 12 с
 ## loop_detection_disabled raise en names
 [MoonLan] INFO — Loop detection off
 10.1.0.22
 Loop Detection is switched off globally and spanning tree is not running on this switch — nothing is watching for loops on it
+  telegram: 🔵 <b>[MoonLan] INFO — Loop detection off</b>
+  telegram: 10.1.0.22
+  telegram: Loop Detection is switched off globally and spanning tree is not running on this switch — nothing is watching for loops on it
   mail: [MoonLan] INFO — Loop detection off: 10.1.0.22
   syslog: [MoonLan] INFO loop_detection_disabled “Loop detection off”: 10.1.0.22 — Loop Detection is switched off globally and spanning tree is not running on this switch — nothing is watching for loops on it
 ## loop_detection_disabled raise en addresses
 [MoonLan] INFO — Loop detection off
 10.1.0.22
 Loop Detection is switched off globally and spanning tree is not running on this switch — nothing is watching for loops on it
+  telegram: 🔵 <b>[MoonLan] INFO — Loop detection off</b>
+  telegram: 10.1.0.22
+  telegram: Loop Detection is switched off globally and spanning tree is not running on this switch — nothing is watching for loops on it
   mail: [MoonLan] INFO — Loop detection off: 10.1.0.22
   syslog: [MoonLan] INFO loop_detection_disabled “Loop detection off”: 10.1.0.22 — Loop Detection is switched off globally and spanning tree is not running on this switch — nothing is watching for loops on it
 ## loop_detection_disabled raise ru names
 [MoonLan] ИНФО — Loop Detection выключен
 10.1.0.22
 Loop Detection выключен глобально, и остовное дерево на этом коммутаторе не работает — петли на нём никто не отслеживает
+  telegram: 🔵 <b>[MoonLan] ИНФО — Loop Detection выключен</b>
+  telegram: 10.1.0.22
+  telegram: Loop Detection выключен глобально, и остовное дерево на этом коммутаторе не работает — петли на нём никто не отслеживает
   mail: [MoonLan] ИНФО — Loop Detection выключен: 10.1.0.22
   syslog: [MoonLan] ИНФО loop_detection_disabled «Loop Detection выключен»: 10.1.0.22 — Loop Detection выключен глобально, и остовное дерево на этом коммутаторе не работает — петли на нём никто не отслеживает
 ## loop_detection_disabled raise ru addresses
 [MoonLan] ИНФО — Loop Detection выключен
 10.1.0.22
 Loop Detection выключен глобально, и остовное дерево на этом коммутаторе не работает — петли на нём никто не отслеживает
+  telegram: 🔵 <b>[MoonLan] ИНФО — Loop Detection выключен</b>
+  telegram: 10.1.0.22
+  telegram: Loop Detection выключен глобально, и остовное дерево на этом коммутаторе не работает — петли на нём никто не отслеживает
   mail: [MoonLan] ИНФО — Loop Detection выключен: 10.1.0.22
   syslog: [MoonLan] ИНФО loop_detection_disabled «Loop Detection выключен»: 10.1.0.22 — Loop Detection выключен глобально, и остовное дерево на этом коммутаторе не работает — петли на нём никто не отслеживает
 ## loop_detection_disabled clear en names
 [MoonLan] CLEARED — Loop detection off
 10.1.0.22
 Loop Detection is switched on again · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Loop detection off</b>
+  telegram: 10.1.0.22
+  telegram: Loop Detection is switched on again · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Loop detection off: 10.1.0.22
   syslog: [MoonLan] CLEARED loop_detection_disabled “Loop detection off”: 10.1.0.22 — Loop Detection is switched on again · cleared after 1 min 12 s
 ## loop_detection_disabled clear en addresses
 [MoonLan] CLEARED — Loop detection off
 10.1.0.22
 Loop Detection is switched on again · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Loop detection off</b>
+  telegram: 10.1.0.22
+  telegram: Loop Detection is switched on again · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Loop detection off: 10.1.0.22
   syslog: [MoonLan] CLEARED loop_detection_disabled “Loop detection off”: 10.1.0.22 — Loop Detection is switched on again · cleared after 1 min 12 s
 ## loop_detection_disabled clear ru names
 [MoonLan] СНЯТА — Loop Detection выключен
 10.1.0.22
 Loop Detection снова включён · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Loop Detection выключен</b>
+  telegram: 10.1.0.22
+  telegram: Loop Detection снова включён · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Loop Detection выключен: 10.1.0.22
   syslog: [MoonLan] СНЯТА loop_detection_disabled «Loop Detection выключен»: 10.1.0.22 — Loop Detection снова включён · длилась 1 мин 12 с
 ## loop_detection_disabled clear ru addresses
 [MoonLan] СНЯТА — Loop Detection выключен
 10.1.0.22
 Loop Detection снова включён · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Loop Detection выключен</b>
+  telegram: 10.1.0.22
+  telegram: Loop Detection снова включён · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Loop Detection выключен: 10.1.0.22
   syslog: [MoonLan] СНЯТА loop_detection_disabled «Loop Detection выключен»: 10.1.0.22 — Loop Detection снова включён · длилась 1 мин 12 с
 ## tls_cert_expiring raise en names
 [MoonLan] WARNING — Certificate ending
 moonlan.test
 the certificate MoonLan serves expires on 2027-01-01. Replace /etc/moonlan/cert.pem and restart MoonLan: the certificate is read at startup, so a new file alone changes nothing
+  telegram: 🟠 <b>[MoonLan] WARNING — Certificate ending</b>
+  telegram: moonlan.test
+  telegram: the certificate MoonLan serves expires on 2027-01-01. Replace /etc/moonlan/cert.pem and restart MoonLan: the certificate is read at startup, so a new file alone changes nothing
   mail: [MoonLan] WARNING — Certificate ending: moonlan.test
   syslog: [MoonLan] WARNING tls_cert_expiring “Certificate ending”: moonlan.test — the certificate MoonLan serves expires on 2027-01-01. Replace /etc/moonlan/cert.pem and restart MoonLan: the certificate is read at startup, so a new file alone changes nothing
 ## tls_cert_expiring raise en addresses
 [MoonLan] WARNING — Certificate ending
 moonlan.test
 the certificate MoonLan serves expires on 2027-01-01. Replace /etc/moonlan/cert.pem and restart MoonLan: the certificate is read at startup, so a new file alone changes nothing
+  telegram: 🟠 <b>[MoonLan] WARNING — Certificate ending</b>
+  telegram: moonlan.test
+  telegram: the certificate MoonLan serves expires on 2027-01-01. Replace /etc/moonlan/cert.pem and restart MoonLan: the certificate is read at startup, so a new file alone changes nothing
   mail: [MoonLan] WARNING — Certificate ending: moonlan.test
   syslog: [MoonLan] WARNING tls_cert_expiring “Certificate ending”: moonlan.test — the certificate MoonLan serves expires on 2027-01-01. Replace /etc/moonlan/cert.pem and restart MoonLan: the certificate is read at startup, so a new file alone changes nothing
 ## tls_cert_expiring raise ru names
 [MoonLan] ВНИМАНИЕ — Сертификат кончается
 moonlan.test
 сертификат, который отдаёт MoonLan, кончается 2027-01-01. Замените /etc/moonlan/cert.pem и перезапустите MoonLan: сертификат читается при запуске, одного нового файла мало
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Сертификат кончается</b>
+  telegram: moonlan.test
+  telegram: сертификат, который отдаёт MoonLan, кончается 2027-01-01. Замените /etc/moonlan/cert.pem и перезапустите MoonLan: сертификат читается при запуске, одного нового файла мало
   mail: [MoonLan] ВНИМАНИЕ — Сертификат кончается: moonlan.test
   syslog: [MoonLan] ВНИМАНИЕ tls_cert_expiring «Сертификат кончается»: moonlan.test — сертификат, который отдаёт MoonLan, кончается 2027-01-01. Замените /etc/moonlan/cert.pem и перезапустите MoonLan: сертификат читается при запуске, одного нового файла мало
 ## tls_cert_expiring raise ru addresses
 [MoonLan] ВНИМАНИЕ — Сертификат кончается
 moonlan.test
 сертификат, который отдаёт MoonLan, кончается 2027-01-01. Замените /etc/moonlan/cert.pem и перезапустите MoonLan: сертификат читается при запуске, одного нового файла мало
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Сертификат кончается</b>
+  telegram: moonlan.test
+  telegram: сертификат, который отдаёт MoonLan, кончается 2027-01-01. Замените /etc/moonlan/cert.pem и перезапустите MoonLan: сертификат читается при запуске, одного нового файла мало
   mail: [MoonLan] ВНИМАНИЕ — Сертификат кончается: moonlan.test
   syslog: [MoonLan] ВНИМАНИЕ tls_cert_expiring «Сертификат кончается»: moonlan.test — сертификат, который отдаёт MoonLan, кончается 2027-01-01. Замените /etc/moonlan/cert.pem и перезапустите MoonLan: сертификат читается при запуске, одного нового файла мало
 ## tls_cert_expiring clear en names
 [MoonLan] CLEARED — Certificate ending
 moonlan.test
 a certificate valid until 2028-01-01 is being served · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Certificate ending</b>
+  telegram: moonlan.test
+  telegram: a certificate valid until 2028-01-01 is being served · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Certificate ending: moonlan.test
   syslog: [MoonLan] CLEARED tls_cert_expiring “Certificate ending”: moonlan.test — a certificate valid until 2028-01-01 is being served · cleared after 1 min 12 s
 ## tls_cert_expiring clear en addresses
 [MoonLan] CLEARED — Certificate ending
 moonlan.test
 a certificate valid until 2028-01-01 is being served · cleared after 1 min 12 s
+  telegram: ✅ <b>[MoonLan] CLEARED — Certificate ending</b>
+  telegram: moonlan.test
+  telegram: a certificate valid until 2028-01-01 is being served · cleared after 1 min 12 s
   mail: [MoonLan] CLEARED — Certificate ending: moonlan.test
   syslog: [MoonLan] CLEARED tls_cert_expiring “Certificate ending”: moonlan.test — a certificate valid until 2028-01-01 is being served · cleared after 1 min 12 s
 ## tls_cert_expiring clear ru names
 [MoonLan] СНЯТА — Сертификат кончается
 moonlan.test
 отдаётся сертификат, действующий до 2028-01-01 · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Сертификат кончается</b>
+  telegram: moonlan.test
+  telegram: отдаётся сертификат, действующий до 2028-01-01 · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Сертификат кончается: moonlan.test
   syslog: [MoonLan] СНЯТА tls_cert_expiring «Сертификат кончается»: moonlan.test — отдаётся сертификат, действующий до 2028-01-01 · длилась 1 мин 12 с
 ## tls_cert_expiring clear ru addresses
 [MoonLan] СНЯТА — Сертификат кончается
 moonlan.test
 отдаётся сертификат, действующий до 2028-01-01 · длилась 1 мин 12 с
+  telegram: ✅ <b>[MoonLan] СНЯТА — Сертификат кончается</b>
+  telegram: moonlan.test
+  telegram: отдаётся сертификат, действующий до 2028-01-01 · длилась 1 мин 12 с
   mail: [MoonLan] СНЯТА — Сертификат кончается: moonlan.test
   syslog: [MoonLan] СНЯТА tls_cert_expiring «Сертификат кончается»: moonlan.test — отдаётся сертификат, действующий до 2028-01-01 · длилась 1 мин 12 с
 ## passkey_clone_suspected raise en names
 [MoonLan] CRITICAL — Key may be copied
 vera: key 1
 key 'key 1' of vera answered with signature counter 3 after 9 (from 10.1.6.5): a copy of the key may exist. Signing in with it was refused; if the key is not with its owner, remove it — python -m moonlan.users remove-passkey vera 1
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Key may be copied</b>
+  telegram: vera: key 1
+  telegram: key 'key 1' of vera answered with signature counter 3 after 9 (from 10.1.6.5): a copy of the key may exist. Signing in with it was refused; if the key is not with its owner, remove it — python -m moonlan.users remove-passkey vera 1
   mail: [MoonLan] CRITICAL — Key may be copied: vera: key 1
   syslog: [MoonLan] CRITICAL passkey_clone_suspected “Key may be copied”: vera: key 1 — key 'key 1' of vera answered with signature counter 3 after 9 (from 10.1.6.5): a copy of the key may exist. Signing in with it was refused; if the key is not with its owner, remove it — python -m moonlan.users remove-passkey vera 1
 ## passkey_clone_suspected raise en addresses
 [MoonLan] CRITICAL — Key may be copied
 vera: key 1
 key 'key 1' of vera answered with signature counter 3 after 9 (from 10.1.6.5): a copy of the key may exist. Signing in with it was refused; if the key is not with its owner, remove it — python -m moonlan.users remove-passkey vera 1
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Key may be copied</b>
+  telegram: vera: key 1
+  telegram: key 'key 1' of vera answered with signature counter 3 after 9 (from 10.1.6.5): a copy of the key may exist. Signing in with it was refused; if the key is not with its owner, remove it — python -m moonlan.users remove-passkey vera 1
   mail: [MoonLan] CRITICAL — Key may be copied: vera: key 1
   syslog: [MoonLan] CRITICAL passkey_clone_suspected “Key may be copied”: vera: key 1 — key 'key 1' of vera answered with signature counter 3 after 9 (from 10.1.6.5): a copy of the key may exist. Signing in with it was refused; if the key is not with its owner, remove it — python -m moonlan.users remove-passkey vera 1
 ## passkey_clone_suspected raise ru names
 [MoonLan] КРИТИЧНО — Ключ, возможно, скопирован
 vera: key 1
 ключ 'key 1' пользователя vera ответил со счётчиком подписей 3 после 9 (с 10.1.6.5): возможно, есть копия ключа. Вход с ним отклонён; если ключ не у владельца, удалите его — python -m moonlan.users remove-passkey vera 1
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Ключ, возможно, скопирован</b>
+  telegram: vera: key 1
+  telegram: ключ 'key 1' пользователя vera ответил со счётчиком подписей 3 после 9 (с 10.1.6.5): возможно, есть копия ключа. Вход с ним отклонён; если ключ не у владельца, удалите его — python -m moonlan.users remove-passkey vera 1
   mail: [MoonLan] КРИТИЧНО — Ключ, возможно, скопирован: vera: key 1
   syslog: [MoonLan] КРИТИЧНО passkey_clone_suspected «Ключ, возможно, скопирован»: vera: key 1 — ключ 'key 1' пользователя vera ответил со счётчиком подписей 3 после 9 (с 10.1.6.5): возможно, есть копия ключа. Вход с ним отклонён; если ключ не у владельца, удалите его — python -m moonlan.users remove-passkey vera 1
 ## passkey_clone_suspected raise ru addresses
 [MoonLan] КРИТИЧНО — Ключ, возможно, скопирован
 vera: key 1
 ключ 'key 1' пользователя vera ответил со счётчиком подписей 3 после 9 (с 10.1.6.5): возможно, есть копия ключа. Вход с ним отклонён; если ключ не у владельца, удалите его — python -m moonlan.users remove-passkey vera 1
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Ключ, возможно, скопирован</b>
+  telegram: vera: key 1
+  telegram: ключ 'key 1' пользователя vera ответил со счётчиком подписей 3 после 9 (с 10.1.6.5): возможно, есть копия ключа. Вход с ним отклонён; если ключ не у владельца, удалите его — python -m moonlan.users remove-passkey vera 1
   mail: [MoonLan] КРИТИЧНО — Ключ, возможно, скопирован: vera: key 1
   syslog: [MoonLan] КРИТИЧНО passkey_clone_suspected «Ключ, возможно, скопирован»: vera: key 1 — ключ 'key 1' пользователя vera ответил со счётчиком подписей 3 после 9 (с 10.1.6.5): возможно, есть копия ключа. Вход с ним отклонён; если ключ не у владельца, удалите его — python -m moonlan.users remove-passkey vera 1
 ## moment today en names
 [MoonLan] WARNING — Host down
 Printer, room 2 (10.1.6.5)
 has not answered ping since 07:55
+  telegram: 🟠 <b>[MoonLan] WARNING — Host down</b>
+  telegram: Printer, room 2 (10.1.6.5)
+  telegram: has not answered ping since 07:55
   mail: [MoonLan] WARNING — Host down: Printer, room 2
   syslog: [MoonLan] WARNING host_down “Host down”: Printer, room 2 (10.1.6.5) — has not answered ping since 07:55
 ## moment today en addresses
 [MoonLan] WARNING — Host down
 10.1.6.5
 has not answered ping since 07:55
+  telegram: 🟠 <b>[MoonLan] WARNING — Host down</b>
+  telegram: 10.1.6.5
+  telegram: has not answered ping since 07:55
   mail: [MoonLan] WARNING — Host down: 10.1.6.5
   syslog: [MoonLan] WARNING host_down “Host down”: 10.1.6.5 — has not answered ping since 07:55
 ## moment today ru names
 [MoonLan] ВНИМАНИЕ — Хост недоступен
 Printer, room 2 (10.1.6.5)
 не отвечает на пинг с 07:55
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Хост недоступен</b>
+  telegram: Printer, room 2 (10.1.6.5)
+  telegram: не отвечает на пинг с 07:55
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: Printer, room 2
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: Printer, room 2 (10.1.6.5) — не отвечает на пинг с 07:55
 ## moment today ru addresses
 [MoonLan] ВНИМАНИЕ — Хост недоступен
 10.1.6.5
 не отвечает на пинг с 07:55
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Хост недоступен</b>
+  telegram: 10.1.6.5
+  telegram: не отвечает на пинг с 07:55
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: 10.1.6.5
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: 10.1.6.5 — не отвечает на пинг с 07:55
 ## moment today seconds en names
 [MoonLan] CRITICAL — Loop detected
 access-sw-1 (10.1.0.21), port Gi0/4
 Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/4
+  telegram: Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: access-sw-1, port Gi0/4
   syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
 ## moment today seconds en addresses
 [MoonLan] CRITICAL — Loop detected
 10.1.0.21, port Gi0/4
 Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
+  telegram: 10.1.0.21, port Gi0/4
+  telegram: Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: 10.1.0.21, port Gi0/4
   syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
 ## moment today seconds ru names
 [MoonLan] КРИТИЧНО — Петля на порту
 access-sw-1 (10.1.0.21), порт Gi0/4
 Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/4
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: access-sw-1, порт Gi0/4
   syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
 ## moment today seconds ru addresses
 [MoonLan] КРИТИЧНО — Петля на порту
 10.1.0.21, порт Gi0/4
 Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
+  telegram: 10.1.0.21, порт Gi0/4
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: 10.1.0.21, порт Gi0/4
   syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
 ## moment today at en names
 [MoonLan] CRITICAL — Mass host outage
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 6 devices went silent at once at 07:55; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Mass host outage</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: 6 devices went silent at once at 07:55; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] CRITICAL — Mass host outage: access-sw-1, port Gi0/8
   syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 6 devices went silent at once at 07:55; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment today at en addresses
 [MoonLan] CRITICAL — Mass host outage
 10.1.0.21, port Gi0/8
 6 devices went silent at once at 07:55; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Mass host outage</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: 6 devices went silent at once at 07:55; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] CRITICAL — Mass host outage: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 6 devices went silent at once at 07:55; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment today at ru names
 [MoonLan] КРИТИЧНО — Массовое отключение хостов
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 6 устройств замолчали разом в 07:55; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Массовое отключение хостов</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: 6 устройств замолчали разом в 07:55; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] КРИТИЧНО — Массовое отключение хостов: access-sw-1, порт Gi0/8
   syslog: [MoonLan] КРИТИЧНО port_hosts_down «Массовое отключение хостов»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 6 устройств замолчали разом в 07:55; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment today at ru addresses
 [MoonLan] КРИТИЧНО — Массовое отключение хостов
 10.1.0.21, порт Gi0/8
 6 устройств замолчали разом в 07:55; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Массовое отключение хостов</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: 6 устройств замолчали разом в 07:55; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] КРИТИЧНО — Массовое отключение хостов: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] КРИТИЧНО port_hosts_down «Массовое отключение хостов»: 10.1.0.21, порт Gi0/8 — 6 устройств замолчали разом в 07:55; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment yesterday en names
 [MoonLan] WARNING — Host down
 Printer, room 2 (10.1.6.5)
 has not answered ping since 08:55 on 14 Jun
+  telegram: 🟠 <b>[MoonLan] WARNING — Host down</b>
+  telegram: Printer, room 2 (10.1.6.5)
+  telegram: has not answered ping since 08:55 on 14 Jun
   mail: [MoonLan] WARNING — Host down: Printer, room 2
   syslog: [MoonLan] WARNING host_down “Host down”: Printer, room 2 (10.1.6.5) — has not answered ping since 08:55 on 14 Jun
 ## moment yesterday en addresses
 [MoonLan] WARNING — Host down
 10.1.6.5
 has not answered ping since 08:55 on 14 Jun
+  telegram: 🟠 <b>[MoonLan] WARNING — Host down</b>
+  telegram: 10.1.6.5
+  telegram: has not answered ping since 08:55 on 14 Jun
   mail: [MoonLan] WARNING — Host down: 10.1.6.5
   syslog: [MoonLan] WARNING host_down “Host down”: 10.1.6.5 — has not answered ping since 08:55 on 14 Jun
 ## moment yesterday ru names
 [MoonLan] ВНИМАНИЕ — Хост недоступен
 Printer, room 2 (10.1.6.5)
 не отвечает на пинг с 08:55 14 июня
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Хост недоступен</b>
+  telegram: Printer, room 2 (10.1.6.5)
+  telegram: не отвечает на пинг с 08:55 14 июня
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: Printer, room 2
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: Printer, room 2 (10.1.6.5) — не отвечает на пинг с 08:55 14 июня
 ## moment yesterday ru addresses
 [MoonLan] ВНИМАНИЕ — Хост недоступен
 10.1.6.5
 не отвечает на пинг с 08:55 14 июня
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Хост недоступен</b>
+  telegram: 10.1.6.5
+  telegram: не отвечает на пинг с 08:55 14 июня
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: 10.1.6.5
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: 10.1.6.5 — не отвечает на пинг с 08:55 14 июня
 ## moment yesterday seconds en names
 [MoonLan] CRITICAL — Loop detected
 access-sw-1 (10.1.0.21), port Gi0/4
 Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/4
+  telegram: Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: access-sw-1, port Gi0/4
   syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
 ## moment yesterday seconds en addresses
 [MoonLan] CRITICAL — Loop detected
 10.1.0.21, port Gi0/4
 Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
+  telegram: 10.1.0.21, port Gi0/4
+  telegram: Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: 10.1.0.21, port Gi0/4
   syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
 ## moment yesterday seconds ru names
 [MoonLan] КРИТИЧНО — Петля на порту
 access-sw-1 (10.1.0.21), порт Gi0/4
 Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/4
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: access-sw-1, порт Gi0/4
   syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
 ## moment yesterday seconds ru addresses
 [MoonLan] КРИТИЧНО — Петля на порту
 10.1.0.21, порт Gi0/4
 Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
+  telegram: 10.1.0.21, порт Gi0/4
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: 10.1.0.21, порт Gi0/4
   syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
 ## moment yesterday at en names
 [MoonLan] CRITICAL — Mass host outage
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 6 devices went silent at once on 14 Jun at 08:55; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Mass host outage</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: 6 devices went silent at once on 14 Jun at 08:55; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] CRITICAL — Mass host outage: access-sw-1, port Gi0/8
   syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 6 devices went silent at once on 14 Jun at 08:55; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment yesterday at en addresses
 [MoonLan] CRITICAL — Mass host outage
 10.1.0.21, port Gi0/8
 6 devices went silent at once on 14 Jun at 08:55; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Mass host outage</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: 6 devices went silent at once on 14 Jun at 08:55; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] CRITICAL — Mass host outage: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 6 devices went silent at once on 14 Jun at 08:55; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment yesterday at ru names
 [MoonLan] КРИТИЧНО — Массовое отключение хостов
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 6 устройств замолчали разом 14 июня в 08:55; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Массовое отключение хостов</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: 6 устройств замолчали разом 14 июня в 08:55; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] КРИТИЧНО — Массовое отключение хостов: access-sw-1, порт Gi0/8
   syslog: [MoonLan] КРИТИЧНО port_hosts_down «Массовое отключение хостов»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 6 устройств замолчали разом 14 июня в 08:55; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment yesterday at ru addresses
 [MoonLan] КРИТИЧНО — Массовое отключение хостов
 10.1.0.21, порт Gi0/8
 6 устройств замолчали разом 14 июня в 08:55; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Массовое отключение хостов</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: 6 устройств замолчали разом 14 июня в 08:55; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] КРИТИЧНО — Массовое отключение хостов: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] КРИТИЧНО port_hosts_down «Массовое отключение хостов»: 10.1.0.21, порт Gi0/8 — 6 устройств замолчали разом 14 июня в 08:55; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment last year en names
 [MoonLan] WARNING — Host down
 Printer, room 2 (10.1.6.5)
 has not answered ping since 08:55 on 15 Jun 2026
+  telegram: 🟠 <b>[MoonLan] WARNING — Host down</b>
+  telegram: Printer, room 2 (10.1.6.5)
+  telegram: has not answered ping since 08:55 on 15 Jun 2026
   mail: [MoonLan] WARNING — Host down: Printer, room 2
   syslog: [MoonLan] WARNING host_down “Host down”: Printer, room 2 (10.1.6.5) — has not answered ping since 08:55 on 15 Jun 2026
 ## moment last year en addresses
 [MoonLan] WARNING — Host down
 10.1.6.5
 has not answered ping since 08:55 on 15 Jun 2026
+  telegram: 🟠 <b>[MoonLan] WARNING — Host down</b>
+  telegram: 10.1.6.5
+  telegram: has not answered ping since 08:55 on 15 Jun 2026
   mail: [MoonLan] WARNING — Host down: 10.1.6.5
   syslog: [MoonLan] WARNING host_down “Host down”: 10.1.6.5 — has not answered ping since 08:55 on 15 Jun 2026
 ## moment last year ru names
 [MoonLan] ВНИМАНИЕ — Хост недоступен
 Printer, room 2 (10.1.6.5)
 не отвечает на пинг с 08:55 15 июня 2026
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Хост недоступен</b>
+  telegram: Printer, room 2 (10.1.6.5)
+  telegram: не отвечает на пинг с 08:55 15 июня 2026
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: Printer, room 2
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: Printer, room 2 (10.1.6.5) — не отвечает на пинг с 08:55 15 июня 2026
 ## moment last year ru addresses
 [MoonLan] ВНИМАНИЕ — Хост недоступен
 10.1.6.5
 не отвечает на пинг с 08:55 15 июня 2026
+  telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Хост недоступен</b>
+  telegram: 10.1.6.5
+  telegram: не отвечает на пинг с 08:55 15 июня 2026
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: 10.1.6.5
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: 10.1.6.5 — не отвечает на пинг с 08:55 15 июня 2026
 ## moment last year seconds en names
 [MoonLan] CRITICAL — Loop detected
 access-sw-1 (10.1.0.21), port Gi0/4
 Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/4
+  telegram: Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: access-sw-1, port Gi0/4
   syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
 ## moment last year seconds en addresses
 [MoonLan] CRITICAL — Loop detected
 10.1.0.21, port Gi0/4
 Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
+  telegram: 10.1.0.21, port Gi0/4
+  telegram: Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: 10.1.0.21, port Gi0/4
   syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
 ## moment last year seconds ru names
 [MoonLan] КРИТИЧНО — Петля на порту
 access-sw-1 (10.1.0.21), порт Gi0/4
 Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/4
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: access-sw-1, порт Gi0/4
   syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
 ## moment last year seconds ru addresses
 [MoonLan] КРИТИЧНО — Петля на порту
 10.1.0.21, порт Gi0/4
 Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
+  telegram: 10.1.0.21, порт Gi0/4
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: 10.1.0.21, порт Gi0/4
   syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
 ## moment last year at en names
 [MoonLan] CRITICAL — Mass host outage
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
 6 devices went silent at once on 15 Jun 2026 at 08:55; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Mass host outage</b>
+  telegram: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
+  telegram: 6 devices went silent at once on 15 Jun 2026 at 08:55; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] CRITICAL — Mass host outage: access-sw-1, port Gi0/8
   syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: access-sw-1 (10.1.0.21), port Gi0/8 “Room 2” — 6 devices went silent at once on 15 Jun 2026 at 08:55; still silent: 6 of 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment last year at en addresses
 [MoonLan] CRITICAL — Mass host outage
 10.1.0.21, port Gi0/8
 6 devices went silent at once on 15 Jun 2026 at 08:55; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] CRITICAL — Mass host outage</b>
+  telegram: 10.1.0.21, port Gi0/8
+  telegram: 6 devices went silent at once on 15 Jun 2026 at 08:55; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] CRITICAL — Mass host outage: 10.1.0.21, port Gi0/8
   syslog: [MoonLan] CRITICAL port_hosts_down “Mass host outage”: 10.1.0.21, port Gi0/8 — 6 devices went silent at once on 15 Jun 2026 at 08:55; still silent: 6 of 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment last year at ru names
 [MoonLan] КРИТИЧНО — Массовое отключение хостов
 access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
 6 устройств замолчали разом 15 июня 2026 в 08:55; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Массовое отключение хостов</b>
+  telegram: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2»
+  telegram: 6 устройств замолчали разом 15 июня 2026 в 08:55; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] КРИТИЧНО — Массовое отключение хостов: access-sw-1, порт Gi0/8
   syslog: [MoonLan] КРИТИЧНО port_hosts_down «Массовое отключение хостов»: access-sw-1 (10.1.0.21), порт Gi0/8 «Room 2» — 6 устройств замолчали разом 15 июня 2026 в 08:55; молчат 6 из 6: Printer, room 2 (10.1.6.5), 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## moment last year at ru addresses
 [MoonLan] КРИТИЧНО — Массовое отключение хостов
 10.1.0.21, порт Gi0/8
 6 устройств замолчали разом 15 июня 2026 в 08:55; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
+  telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Массовое отключение хостов</b>
+  telegram: 10.1.0.21, порт Gi0/8
+  telegram: 6 устройств замолчали разом 15 июня 2026 в 08:55; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
   mail: [MoonLan] КРИТИЧНО — Массовое отключение хостов: 10.1.0.21, порт Gi0/8
   syslog: [MoonLan] КРИТИЧНО port_hosts_down «Массовое отключение хостов»: 10.1.0.21, порт Gi0/8 — 6 устройств замолчали разом 15 июня 2026 в 08:55; молчат 6 из 6: 10.1.6.5, 10.1.6.6, 10.1.6.7, 10.1.6.8, 10.1.6.9 …
 ## new_mac address unknown en names
 [MoonLan] INFO — New device
 02:ee:00:00:00:08
 new device on access-sw-1 (10.1.0.21)
+  telegram: 🔵 <b>[MoonLan] INFO — New device</b>
+  telegram: 02:ee:00:00:00:08
+  telegram: new device on access-sw-1 (10.1.0.21)
   mail: [MoonLan] INFO — New device: 02:ee:00:00:00:08
   syslog: [MoonLan] INFO new_mac “New device”: 02:ee:00:00:00:08 — new device on access-sw-1 (10.1.0.21)
 ## new_mac address unknown en addresses
 [MoonLan] INFO — New device
 02:ee:00:00:00:08
 new device on 10.1.0.21
+  telegram: 🔵 <b>[MoonLan] INFO — New device</b>
+  telegram: 02:ee:00:00:00:08
+  telegram: new device on 10.1.0.21
   mail: [MoonLan] INFO — New device: 02:ee:00:00:00:08
   syslog: [MoonLan] INFO new_mac “New device”: 02:ee:00:00:00:08 — new device on 10.1.0.21
 ## new_mac address unknown ru names
 [MoonLan] ИНФО — Новое устройство
 02:ee:00:00:00:08
 новое устройство на access-sw-1 (10.1.0.21)
+  telegram: 🔵 <b>[MoonLan] ИНФО — Новое устройство</b>
+  telegram: 02:ee:00:00:00:08
+  telegram: новое устройство на access-sw-1 (10.1.0.21)
   mail: [MoonLan] ИНФО — Новое устройство: 02:ee:00:00:00:08
   syslog: [MoonLan] ИНФО new_mac «Новое устройство»: 02:ee:00:00:00:08 — новое устройство на access-sw-1 (10.1.0.21)
 ## new_mac address unknown ru addresses
 [MoonLan] ИНФО — Новое устройство
 02:ee:00:00:00:08
 новое устройство на 10.1.0.21
+  telegram: 🔵 <b>[MoonLan] ИНФО — Новое устройство</b>
+  telegram: 02:ee:00:00:00:08
+  telegram: новое устройство на 10.1.0.21
   mail: [MoonLan] ИНФО — Новое устройство: 02:ee:00:00:00:08
   syslog: [MoonLan] ИНФО new_mac «Новое устройство»: 02:ee:00:00:00:08 — новое устройство на 10.1.0.21

@@ -80,7 +80,7 @@ class Setup:
         self.olga = self.accounts.add_user("olga", "viewer", "hash")["id"]
         self.refuse = set()
 
-    def send_each(self, channel, recipients, text, severity="info", subject=None):
+    def send_each(self, channel, recipients, text, severity="info", subject=None, html=None):
         self.mail.append((channel, [r.address for r in recipients], text, subject))
         return [(r, OSError("refused")) for r in recipients if r.address in self.refuse]
 

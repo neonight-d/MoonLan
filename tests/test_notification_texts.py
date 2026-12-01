@@ -14,8 +14,9 @@ device known by its MAC alone is written by its address when the
 inventory has one.
 
 The samples of every alarm type, both languages, with names and
-without, are held to tests/fixtures/notification-samples.txt, written
-only on request:
+without — the text, what Telegram is sent, a mail's subject and the
+syslog line — are held to tests/fixtures/notification-samples.txt,
+written only on request:
 
     MOONLAN_RECORD_SAMPLES=1 python -m unittest tests.test_notification_texts
 
@@ -43,7 +44,7 @@ from moonlan.alarms import (  # noqa: E402
     FLAP_TYPES, SEVERITIES, _mass_text, stale_cleared_words, stale_switch_message,
 )
 from moonlan.config import Config  # noqa: E402
-from moonlan.notify import Notifier, Recipient  # noqa: E402
+from moonlan.notify import Notifier, Recipient, mark, telegram_html  # noqa: E402
 from moonlan.snmp_collector import PortInfo, SwitchData  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -171,9 +172,12 @@ def cases():
     }
 
 
-def notice_lines(notice):
-    return [*notice.text().splitlines(), "  mail: " + notice.mail_subject,
-            "  syslog: " + notice.syslog]
+def notice_lines(notice, sign):
+    """The text (a mail's body), then what Telegram is sent — in the Bot
+    API's HTML since v0.8.16 — a mail's subject and the syslog line"""
+    telegram = telegram_html(notice.text().splitlines(), sign).splitlines()
+    return [*notice.text().splitlines(), *("  telegram: " + line for line in telegram),
+            "  mail: " + notice.mail_subject, "  syslog: " + notice.syslog]
 
 
 # moments a notification writes: the same day, the day before, a year
@@ -212,8 +216,10 @@ def samples() -> list[str]:
         for lang in ("en", "ru"):
             for named, how in ((names, "names"), (None, "addresses")):
                 lines.append(f"## {heading} {lang} {how}")
+                severity = SEVERITIES[alarm_type]
+                sign = mark(severity, extra.get("cleared", False), extra.get("head"))
                 lines += notice_lines(compose(
-                    alarm_type, subject, SEVERITIES[alarm_type], message, lang, named, **extra))
+                    alarm_type, subject, severity, message, lang, named, **extra), sign)
     return lines
 
 
@@ -438,7 +444,7 @@ class Channels(Notifier):
     def shared(self, channel):
         return [Recipient("ops@example.test" if channel == "email" else "1")]
 
-    def deliver(self, channel, recipients, text, severity="info", subject=None):
+    def deliver(self, channel, recipients, text, severity="info", subject=None, html=None):
         self.sent.append((channel, text, subject))
         return 0
 

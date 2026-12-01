@@ -123,8 +123,9 @@ async def api_settings_test(channel: str) -> JSONResponse:
                  len(recipients))
         return JSONResponse({"sent": len(recipients), "failed": 0,
                              "demo": True})
+    # Telegram gets it marked and bold, as an alarm (v0.8.16)
     failed = await asyncio.to_thread(rt.notifier.deliver, channel, recipients,
-                                     text)
+                                     text, html=notify.check_html(text))
     log.info("Test message via %s to the shared recipients, by %s: %d sent, "
              "%d failed", channel, signin.actor() or "(sign-in off)",
              len(recipients) - failed, failed)
