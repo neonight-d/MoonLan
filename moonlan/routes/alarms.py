@@ -36,7 +36,7 @@ def _alarm_meta(
         meta["display"] = host.get("name") or host.get("ip") or subject
         meta["switch_ip"] = host.get("switch_ip", "")
         meta["port"] = host.get("port", "")
-    elif row["type"] in ("switch_down", "stp_root_changed",
+    elif row["type"] in ("switch_down", "switch_stale", "stp_root_changed",
                          "stp_topology_change",
                          "loop_detection_disabled"):
         meta["switch_ip"] = subject

@@ -48,8 +48,8 @@ CASES = {
     "gone": {"type": "host_down", "subject": "02:ee:00:00:00:77"},
     "switch": {"type": "switch_down", "subject": ACCESS, "switch_ip": ACCESS},
     "stale_unknown": {"type": "switch_stale", "subject": "10.1.0.99", "switch_ip": "10.1.0.99"},
-    # as /api/alarms gives it: no switch_ip for switch_stale
-    "stale": {"type": "switch_stale", "subject": ACCESS, "switch_ip": ""},
+    # as /api/alarms gives it since v0.8.16: switch_ip is the subject
+    "stale": {"type": "switch_stale", "subject": ACCESS, "switch_ip": ACCESS},
     "port": {"type": "port_hosts_down", "subject": ACCESS + ":Gi0/8", "switch_ip": ACCESS, "port": "Gi0/8"},
     "uplink": {"type": "port_errors", "subject": ACCESS + ":Gi0/25", "switch_ip": ACCESS, "port": "Gi0/25"},
     "lag": {"type": "port_util", "subject": CORE + ":lag[Gi0/3+Gi0/4]", "switch_ip": CORE,
@@ -187,6 +187,22 @@ const findAll = (el, cls, out = []) => {
 __done(findAll(els.alarmsBody, "alarm-map").length);
 """, {"topology": TOPOLOGY, "cases": CASES})
         self.assertEqual(out, 1)
+
+
+class MetaTest(unittest.TestCase):
+    """switch_stale is a switch's alarm in /api/alarms too (v0.8.16)"""
+
+    def test_the_switch_is_the_subject(self):
+        from moonlan.routes import alarms
+        names = {ACCESS: "access-sw-1"}
+        for kind in ("switch_stale", "switch_down"):
+            with self.subTest(kind):
+                meta = alarms._alarm_meta({"type": kind, "subject": ACCESS}, {}, names)
+                self.assertEqual(meta, {"display": "access-sw-1", "switch_ip": ACCESS,
+                                        "switch_name": "access-sw-1", "port": ""})
+        # a switch with no name yet: its address, as before
+        meta = alarms._alarm_meta({"type": "switch_stale", "subject": OTHER}, {}, names)
+        self.assertEqual((meta["display"], meta["switch_ip"]), (OTHER, OTHER))
 
 
 if __name__ == "__main__":

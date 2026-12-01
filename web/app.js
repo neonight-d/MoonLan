@@ -9338,9 +9338,7 @@ function alarmTargets(alarm) {
     const bridge = (topology.bridges || []).find((b) => b.chassis_id === alarm.subject);
     return bridge ? found([bridge.id]) : null;
   }
-  // a switch's alarm is about the switch its subject is: switch_stale
-  // comes without switch_ip
-  const ip = alarm.switch_ip || (ALARM_ON_SWITCH.has(alarm.type) ? alarm.subject : "");
+  const ip = alarm.switch_ip;
   if (!ip || !switches.has(ip)) return null;
   if (ALARM_ON_SWITCH.has(alarm.type) || !alarm.port) return found(["sw:" + ip]);
   if (!ALARM_ON_PORT.has(alarm.type)) return found(["sw:" + ip]);
