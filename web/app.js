@@ -3361,6 +3361,12 @@ function lagLabel(name, id) {
   return "LAG " + id + " · " + (name.startsWith("LAG ") ? name.slice(4) : name);
 }
 
+/* The port a node hangs off, with the group's number when it is an
+   aggregate the switch numbers (v0.8.16: /api/topology's lag_id) */
+function nodePort(item) {
+  return item.port ? lagLabel(item.port, item.lag_id) : item.port;
+}
+
 /* Status dot class: alive / silent / no IP (cannot ping) */
 function statusClass(h) {
   if (!h.ip) return "noip";
@@ -3969,10 +3975,10 @@ function namedNodes() {
     if (!nameOf(item)) return;
     rows.push({ id: item.id, name: nameOf(item), line: t("kindLine_" + kind) + " · " + where, item });
   };
-  for (const ps of topology.pseudo_switches || []) add(ps, "pseudo", switchName(ps.switch) + " " + ps.port);
+  for (const ps of topology.pseudo_switches || []) add(ps, "pseudo", switchName(ps.switch) + " " + nodePort(ps));
   for (const bridge of topology.bridges || []) add(bridge, "bridge", bridge.name);
-  for (const ext of topology.external_networks || []) add(ext, "external", switchName(ext.switch) + " " + ext.port);
-  for (const group of topology.offline_groups || []) add(group, "offline", switchName(group.switch) + " " + group.port);
+  for (const ext of topology.external_networks || []) add(ext, "external", switchName(ext.switch) + " " + nodePort(ext));
+  for (const group of topology.offline_groups || []) add(group, "offline", switchName(group.switch) + " " + nodePort(group));
   return rows.sort((a, b) => a.name.localeCompare(b.name, locale()));
 }
 
@@ -4066,7 +4072,7 @@ function renderSidebar() {
         rowTitle(h),
         rowSubline(h, [nameOf(h) ? hostLabel(h) : "", h.ip, h.mac, h.vendor,
                        [goneSeenText(h),
-                        h.switch ? (switchName(h.switch) + " " + (h.port || "")).trim() : ""]
+                        h.switch ? (switchName(h.switch) + " " + (nodePort(h) || "")).trim() : ""]
                          .filter(Boolean).join(" · ")]),
         statusClass(h),
         () => {
@@ -6601,7 +6607,7 @@ function nodeWhere(nodeId) {
   const words = nodeWords(nodeId);
   if (!nodeId.startsWith("host:")) return words;
   const host = findHost(nodeId);
-  return host && host.switch ? words + " · " + switchName(host.switch) + " " + (host.port || "") : words;
+  return host && host.switch ? words + " · " + switchName(host.switch) + " " + (nodePort(host) || "") : words;
 }
 
 /* ---------- the export window (v0.8.1) ----------
@@ -8444,7 +8450,7 @@ function showDetails(nodeId) {
         ? hintKey("offlineGroupGuessHint")
         : html`<p class="hint">${t("offlineGroupHint")}</p>`}<dl>
       <dt>${t("switchLabel")}</dt><dd>${group.switch}</dd>
-      <dt>${t("portLabel")}</dt><dd>${group.port}</dd>
+      <dt>${t("portLabel")}</dt><dd>${nodePort(group)}</dd>
       ${group.via_name
         ? html`<dt>${t("behindBridge")}</dt><dd>${group.via_name}</dd>`
         : ""}
@@ -8458,10 +8464,10 @@ function showDetails(nodeId) {
     card = html`<h3>${fmt("trunkGroupTitle", { n: group.count })}</h3>
       <p class="hint">${fmtHtml("trunkGroupHint", {
         switch: switchName(group.switch),
-        port: group.port,
+        port: nodePort(group),
       })}</p><dl>
       <dt>${t("switchLabel")}</dt><dd>${group.switch}</dd>
-      <dt>${t("portLabel")}</dt><dd>${group.port}</dd>
+      <dt>${t("portLabel")}</dt><dd>${nodePort(group)}</dd>
       ${group.via_name
         ? html`<dt>${t("behindBridge")}</dt><dd>${group.via_name}</dd>`
         : ""}
@@ -8512,7 +8518,7 @@ function showDetails(nodeId) {
         ? html`<dt>${t("sameDevice")}</dt><dd>${bridge.also_ips.join(", ")}</dd>`
         : ""}
       <dt>${t("switchLabel")}</dt><dd>${bridge.switch}</dd>
-      <dt>${t("portLabel")}</dt><dd>${bridge.port}</dd>
+      <dt>${t("portLabel")}</dt><dd>${nodePort(bridge)}</dd>
       <dt>${t("remotePort")}</dt><dd>${bridge.remote_port || "—"}</dd>
       <dt>${t("capabilities")}</dt><dd>${
         bridge.cap_known ? `${t("kind_" + (bridge.kind || "other"))} (${caps})`
@@ -8544,7 +8550,7 @@ function showDetails(nodeId) {
     card = html`<h3>${t("externalNetwork")}</h3>
       ${hintKey("externalHint")}<dl>
       <dt>${t("switchLabel")}</dt><dd>${external.switch}</dd>
-      <dt>${t("portLabel")}</dt><dd>${external.port}</dd>
+      <dt>${t("portLabel")}</dt><dd>${nodePort(external)}</dd>
       ${external.via_name
         ? html`<dt>${t("behindBridge")}</dt><dd>${external.via_name}</dd>`
         : ""}
@@ -8556,7 +8562,7 @@ function showDetails(nodeId) {
     card = html`<h3>${t("pseudoTitle")}</h3>
       <p class="hint">${fmt("pseudoHint", { n: ps.host_count })}</p><dl>
       <dt>${t("switchLabel")}</dt><dd>${ps.switch}</dd>
-      <dt>${t("portLabel")}</dt><dd>${ps.port}</dd>
+      <dt>${t("portLabel")}</dt><dd>${nodePort(ps)}</dd>
       <dt>${t("devicesBehindPort")}</dt><dd>${fmt("devicesCount", {
         n: ps.host_count,
         live: ps.host_count_live == null ? ps.host_count : ps.host_count_live,
@@ -8597,7 +8603,7 @@ function showDetails(nodeId) {
       ${labelFromLldp(host) ? hintKey("nameFromLldpHint") : ""}
       ${host.approximate
         ? hintBlock(t("approximateHintShort"), t("approximateHint") + " " +
-            fmt("approximateWhy", { switch: switchName(host.switch), port: host.port }))
+            fmt("approximateWhy", { switch: switchName(host.switch), port: nodePort(host) }))
         : ""}
       ${host.remembered ? hintKey("rememberedHint") : ""}
       ${host.from_saved
@@ -8623,7 +8629,7 @@ function showDetails(nodeId) {
             .join(", ")}</dd>`
         : ""}
       <dt>${t("switchLabel")}</dt><dd>${host.switch || "—"}</dd>
-      <dt>${t("portLabel")}</dt><dd>${host.port || "—"}${
+      <dt>${t("portLabel")}</dt><dd>${nodePort(host) || "—"}${
         host.approximate ? html` <span class="chip">${t("approximate")}</span>` : ""
       }${
         host.remembered ? html` <span class="chip">${t("remembered")}</span>` : ""

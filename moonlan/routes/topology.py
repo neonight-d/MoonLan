@@ -26,6 +26,7 @@ from ..derived import (
     _round,
     _sum_known,
     _uplink_ports,
+    lag_number,
 )
 from ..housekeeping import resource_usage
 from ..mapping.hosts import _mark_recent, _merge_db_fields
@@ -466,6 +467,30 @@ def _link_load(link: dict) -> dict | None:
     return None
 
 
+# the map's sections whose nodes hang off a switch's port
+ON_A_PORT = (
+    "hosts", "unlocated", "pseudo_switches", "offline_groups",
+    "trunk_groups", "bridges", "external_networks",
+)
+
+
+def _attach_lag_ids(topo: dict) -> None:
+    """A node on an aggregate the switch numbers gets the number,
+    `lag_id`, the way the ports panel and the alarms have it (v0.8.16):
+    at request time, never into the map's state."""
+    for section in ON_A_PORT:
+        nodes = []
+        for node in topo.get(section, []):
+            port = node.get("port") or ""
+            number = (
+                lag_number(node.get("switch") or "", port)
+                if port.startswith("LAG ") else None
+            )
+            nodes.append({**node, "lag_id": number} if number is not None else node)
+        if section in topo:
+            topo[section] = nodes
+
+
 @router.get("/api/topology")
 async def api_topology() -> JSONResponse:
     topo = rt.state.as_dict()
@@ -522,4 +547,5 @@ async def api_topology() -> JSONResponse:
         links.append(link)
     topo["links"] = links
     _attach_notes(topo, await asyncio.to_thread(rt.db.notes))
+    _attach_lag_ids(topo)
     return JSONResponse(topo)

@@ -22,6 +22,9 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from service_fixture import SWITCHES  # noqa: E402,F401
 
+from asgi_client import call  # noqa: E402
+from web_source import NODE, run_page  # noqa: E402
+
 from moonlan import derived, lag_ids, server, topology  # noqa: E402
 from moonlan.routes import alarms as routes_alarms  # noqa: E402
 from moonlan.routes import topology as routes_topology  # noqa: E402
@@ -230,6 +233,87 @@ class ApiTest(unittest.TestCase):
                 {}, {self.sw.ip: "access-sw"},
             )
             self.assertNotIn("lag_id", plain)
+
+
+MAP_STATE = ("hosts", "unlocated", "pseudo_switches", "offline_groups",
+             "trunk_groups", "bridges", "external_networks")
+
+
+class TopologyNodesTest(unittest.TestCase):
+    """A node on a numbered aggregate gets lag_id in /api/topology, at
+    request time (v0.8.16)"""
+
+    def setUp(self):
+        self.sw = dlink()
+        self.sw.lag_ids = {1: 1}
+        state = server.rt.state
+        self._saved = {key: getattr(state, key) for key in MAP_STATE}
+        self.addCleanup(lambda: [setattr(state, k, v) for k, v in self._saved.items()])
+        ip = self.sw.ip
+        numbered, bare = "LAG Gi0/1+Gi0/2", "LAG Gi0/15+Gi0/16"
+        state.hosts = [
+            {"mac": "02:ee:00:00:01:01", "switch": ip, "port": numbered},
+            {"mac": "02:ee:00:00:01:02", "switch": ip, "port": bare},
+            {"mac": "02:ee:00:00:01:03", "switch": ip, "port": "Gi0/3"},
+            {"mac": "02:ee:00:00:01:04", "switch": "10.1.0.99", "port": numbered},
+        ]
+        state.unlocated = [{"mac": "02:ee:00:00:01:05", "switch": ip, "port": numbered}]
+        state.pseudo_switches = [{"id": f"pseudo:{ip}:{numbered}", "switch": ip, "port": numbered}]
+        state.offline_groups = [{"id": f"offline:{ip}:{numbered}", "switch": ip, "port": numbered}]
+        state.trunk_groups = [{"id": f"trunk:{ip}:{numbered}", "switch": ip, "port": numbered,
+                               "count": 2}]
+        state.bridges = [{"id": "bridge:02:ee:00:00:55:01", "chassis_id": "02:ee:00:00:55:01",
+                          "switch": ip, "port": numbered}]
+        state.external_networks = [{"id": f"external:{ip}:{bare}", "switch": ip, "port": bare}]
+
+    def topology(self):
+        with mock.patch.dict(server.rt.switch_data, {self.sw.ip: self.sw}):
+            return call(server.app, "GET", "/api/topology").json()
+
+    def test_the_number_where_the_switch_has_one(self):
+        topo = self.topology()
+        hosts = {h["mac"]: h for h in topo["hosts"]}
+        self.assertEqual(hosts["02:ee:00:00:01:01"]["lag_id"], 1)
+        for section in ("unlocated", "pseudo_switches", "offline_groups", "trunk_groups",
+                        "bridges"):
+            with self.subTest(section):
+                self.assertEqual(topo[section][0]["lag_id"], 1)
+        # an aggregate without a number, a port, a switch nobody polls
+        for mac in ("02:ee:00:00:01:02", "02:ee:00:00:01:03", "02:ee:00:00:01:04"):
+            self.assertNotIn("lag_id", hosts[mac])
+        self.assertNotIn("lag_id", topo["external_networks"][0])
+
+    def test_never_into_the_maps_state(self):
+        self.topology()
+        state = server.rt.state.as_dict()
+        for section in MAP_STATE:
+            with self.subTest(section):
+                self.assertFalse(any("lag_id" in node for node in state[section]))
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class CardTest(unittest.TestCase):
+    """The card's "Port" line of a node on a numbered aggregate"""
+
+    def test_lag_n_in_the_cards(self):
+        from test_lag_fold import DOM
+        out = run_page(DOM + r"""
+const ip = "10.1.0.21", port = "LAG Gi0/1+Gi0/2";
+const ps = { id: "pseudo:" + ip + ":" + port, switch: ip, port, lag_id: 2 };
+const host = { mac: "02:ee:00:00:01:01", switch: ip, port, lag_id: 2, ip: "10.1.5.5" };
+const plain = { mac: "02:ee:00:00:01:02", switch: ip, port: "Gi0/3" };
+__done({ ps: nodePort(ps), host: nodePort(host), plain: nodePort(plain),
+         none: nodePort({ switch: ip, port: "" }), bare: nodePort({ switch: ip, port }) });
+""")
+        self.assertEqual(out, {"ps": "LAG 2 · Gi0/1+Gi0/2", "host": "LAG 2 · Gi0/1+Gi0/2",
+                               "plain": "Gi0/3", "none": "", "bare": "LAG Gi0/1+Gi0/2"})
+
+    def test_every_port_line_of_a_card_goes_through_it(self):
+        from web_source import function
+        card = function("showDetails")
+        self.assertNotRegex(card, r'portLabel"\)\}</dt><dd>\$\{\w+\.port\b')
+        for item in ("group", "bridge", "external", "ps", "host"):
+            self.assertIn(f"nodePort({item})", card)
 
 
 class DiagTest(unittest.TestCase):
