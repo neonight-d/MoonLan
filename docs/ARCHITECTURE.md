@@ -296,3 +296,8 @@ full poll of each switch replaces `restored` with `fresh`.
 ## Extension rule
 
 When adding a feature, identify whether it is a new observation, a new inference, a persisted fact, an operator action, or presentation-only behavior. Keep those layers separate to reduce accidental coupling.
+
+A function another module calls has a public name (v0.8.17): a leading
+underscore means "this module only", and `tests/test_public_names.py`
+fails when a module of `moonlan/` imports another one's `_name` or
+reaches it through the module. The tests may still look inside.

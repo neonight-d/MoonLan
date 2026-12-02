@@ -526,11 +526,18 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   08:55" this year, with the year another year — a loop's clear says
   how long it lasted once, and a new device is written by its address
   when the inventory has one.
+- Since v0.8.17 a notification never writes the seconds of a moment
+  ("at 13:11" for a loop and a flapping port too), and a duration of a
+  day or more is days and hours: "cleared after 75 d 14 h" in place of
+  "1814 h 1 min". The alarms panel writes "75d 14h" too.
 - Telegram with a mark and a bold title (v0.8.16): the first line is
   🔴 critical, 🟠 warning, 🔵 info, ✅ a clear or 🔁 flapping, and the
   head in bold. A channel's check looks the same. Should Telegram
   refuse the markup, the message goes again as plain text. A mail and
-  syslog stay plain text.
+  syslog stay plain text. Since v0.8.17 the IPv4 and MAC addresses after
+  the title are code: monospaced, not a link Telegram would open as
+  `http://10.1.6.5`, copied with a tap. An OID, a version, a time or a
+  port is left alone; so is the plain-text retry.
 - Settings in the page (v0.8.4): the Actions menu → Settings. The map
   and the inventory (grouping thresholds, how long devices stay,
   retention), the polling intervals, every alarm threshold, damping,
@@ -540,7 +547,10 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   without a restart (a sleeping scan is woken by a new interval) and
   written in the journal ("Offline group threshold: 2 → 3"). Every role
   sees them; an administrator changes them; the others see them
-  read-only with the reason. Kept in the database: the values a
+  read-only with the reason. Since v0.8.17 "Hide menu items my role
+  cannot use" hides them from the others too: a viewer or a user sees
+  "My notifications" and a line saying the rest is hidden, and the
+  setting off brings them back read-only. Kept in the database: the values a
   `config.yaml` from before v0.8.4 has are moved there at the first
   start, and the log and `diag --config` list the keys to remove. See
   [CONFIGURATION.md](CONFIGURATION.md#in-settings-since-v084).

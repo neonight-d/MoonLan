@@ -466,6 +466,10 @@ python -m moonlan.diag --port <switch> <port>
 python -m moonlan.diag --port <switch> <port> --watch
 ~~~
 
+## How long a ping alarm lasted
+
+The duration of `host_down` and `port_hosts_down` ("cleared after …") is exact to one ping cycle — `ping_interval_seconds` plus the time a round takes — since both the raise and the clear happen when a round ends and `host_down` is raised at the third miss in a row, so a short outage may read "cleared after 1 min 14 s".
+
 ## Loop alarms
 
 ~~~bash

@@ -51,8 +51,10 @@ the menus (v0.8.15): a viewer who opened Actions found nearly
 everything grey. "Hide menu items my role cannot use" in the account
 card, under "On this device", is on until a browser turns it off; off,
 the items are greyed out with the role they need, as before v0.8.15.
-Buttons in the cards stay, greyed with the role; a click, `P` or a
-drag of a pinned node says why. A ping result is seen by whoever started it and
+The buttons of the cards and panels follow the same setting (v0.8.16),
+and so do the sections of Settings only an administrator changes
+(v0.8.17): hidden, with a line saying so under "My notifications".
+Greyed, a click, `P` or a drag of a pinned node says why. A ping result is seen by whoever started it and
 by administrators.
 
 The rights live in one table, `moonlan/access.py`, route by route; a

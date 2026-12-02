@@ -6,6 +6,39 @@ for before the next one started.
 
 Русская версия — [CHANGELOG_RU.md](CHANGELOG_RU.md).
 
+## v0.8.17 — 2026-12-02
+
+Public names across modules, days and no seconds in notifications,
+addresses as code in Telegram, settings by role.
+
+**Addresses as code in Telegram.** After the title, every IPv4 and MAC
+address of a Telegram notification is code: monospaced, copied with a
+tap, and no longer a link Telegram opens as `http://10.1.6.5`. An OID, a
+version, a time and a port are left alone, and the mask after an
+address stays outside. The plain-text retry, a mail and syslog have no
+markup.
+
+**Days in a duration, no seconds in a moment.** An alarm that stood for
+75 days clears "after 75 d 14 h", not "after 1814 h 1 min"; the alarms
+panel writes "75d 14h". Every moment of a notification is "at 13:11" —
+a loop, a flapping port, bad frames and an unmanaged bridge wrote the
+seconds. The alarms table, the journal and the log keep their words
+and their seconds.
+
+**Settings by role.** With "Hide menu items my role cannot use" on, a
+viewer or a user sees only "My notifications" in Settings and a line
+saying the sections only an administrator changes are hidden; turned
+off, they are there read-only, as before. An administrator, and
+everybody while sign-in is off, sees them all.
+
+**`switch_stale` in Russian** says plainly what the map shows: the data
+of the last full poll after the service started, or saved before the
+restart.
+
+**Inside.** The 50 functions with a leading underscore that other
+modules call have public names; a test keeps any module from using
+another one's private name. No visible change.
+
 ## v0.8.16 — 2026-12-01
 
 Telegram with a bold title and a mark, clearer notifications, card
