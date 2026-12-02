@@ -325,7 +325,7 @@ RU: dict[str, str] = {
     # switch_stale
     "switch_stale.raise": "{head}. {tail}",
     "switch_stale.since_poll": (
-        "{switch} {did} полный опрос с {at!w}; на карте {shown}"
+        "{switch} {did} полный опрос с {at!w}; на карте — {shown}"
     ),
     "switch_stale.since_start": (
         "{switch} {did} полный опрос с запуска службы в {at!w}; на карте "
@@ -333,8 +333,8 @@ RU: dict[str, str] = {
     ),
     "switch_stale.did_not": "не завершил",
     "switch_stale.did_answer": "отвечает, но не завершил",
-    "switch_stale.shown_saved": "данные того опроса, сохранённые до перезапуска",
-    "switch_stale.shown_run": "тот опрос, сделанный этим запуском службы",
+    "switch_stale.shown_saved": "данные последнего полного опроса, сохранённые до перезапуска",
+    "switch_stale.shown_run": "данные последнего полного опроса после запуска службы",
     "switch_stale.tail_unknown": (
         "Время опроса кончилось раньше первого ответа, поэтому неизвестно, "
         "доступен ли он, — дайте ему больше времени"
@@ -558,7 +558,7 @@ NOTICE_RU: dict[str, str] = {
         "разом {at!w}; молчат {count} из {devices}: {silent}"
     ),
     "switch_down.raise": "не отвечает по SNMP {since!w:since}",
-    "switch_stale.since_poll": "{did} полный опрос {at!w:since}; на карте {shown}",
+    "switch_stale.since_poll": "{did} полный опрос {at!w:since}; на карте — {shown}",
     "switch_stale.since_start": (
         "{did} полный опрос с запуска службы {at!w}; на карте пустой узел"
     ),

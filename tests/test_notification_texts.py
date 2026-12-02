@@ -451,6 +451,25 @@ class DurationTest(unittest.TestCase):
             self.assertTrue(text.render("ru").startswith(word), text.render("ru"))
 
 
+class StaleRussianTest(UtcTest):
+    """switch_stale in Russian (v0.8.17): what the map shows, after the
+    start or saved before the restart; the English text is the saved one"""
+
+    def test_after_the_start_and_before_the_restart(self):
+        run = "на карте — данные последнего полного опроса после запуска службы"
+        saved = "на карте — данные последнего полного опроса, сохранённые до перезапуска"
+        for source, words in (("run", run), ("saved", saved)):
+            message = stale_switch_message(
+                "access-sw-1", {"answered": True, "polled_at": T, "source": source}, ACCESS)
+            with self.subTest(source):
+                self.assertIn("с 2027-01-01 00:00; " + words + ". ", message.render("ru"))
+                notice = compose("switch_stale", ACCESS, "warning", message, "ru", names,
+                                 now=T + 60)
+                self.assertEqual(notice.body.split(". ")[0],
+                                 "отвечает, но не завершил полный опрос с 00:00; " + words)
+                self.assertNotIn("на карте —", str(message))
+
+
 class LengthTest(unittest.TestCase):
     def test_telegram_fits_with_any_names(self):
         def long_names(ref):
