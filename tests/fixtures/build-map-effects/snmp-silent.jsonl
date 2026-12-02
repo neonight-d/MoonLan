@@ -21,7 +21,7 @@
 {"args":[{}],"kind":"alarm_engine","kwargs":{},"name":"clear_suppressed"}
 {"args":[[],["10.1.0.10","10.1.0.21","10.1.0.30"]],"kind":"alarm_engine","kwargs":{},"name":"on_bridges"}
 {"args":[{"switches":[],"verdict":{"operating":[],"rootless":[],"roots":{},"total":0,"verdict":"not_operating"}}],"kind":"alarm_engine","kwargs":{},"name":"on_stp"}
-{"args":[{}],"kind":"alarm_engine","kwargs":{"inbound_errors":"<function _subject_inbound_errors>","maker":"<function <lambda>>","window_minutes":10.0},"name":"on_corruption"}
+{"args":[{}],"kind":"alarm_engine","kwargs":{"inbound_errors":"<function subject_inbound_errors>","maker":"<function <lambda>>","window_minutes":10.0},"name":"on_corruption"}
 {"kind":"rt","name":"first_scan_done"}
 {"kind":"log","level":"INFO","name":"moonlan","text":"Scan finished: 3 switches, 0 links, 0 hosts"}
 {"kind":"rt","name":"layout_purged"}

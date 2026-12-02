@@ -36,8 +36,8 @@ from .mapping.upkeep import purge_layout
 from .poller import restore_readings, run_counters, run_ping, run_scan
 from .runtime import rt
 from .startup import (
-    _log_certificate,
-    _log_config,
+    log_certificate,
+    log_config,
     configure_logging,
     start_redirect_listener,
 )
@@ -151,7 +151,7 @@ async def periodic_certificate_check() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging()
-    _log_config()
+    log_config()
     if rt.config.demo:
         log.info("MoonLan started in DEMO mode (virtual network)")
         await asyncio.to_thread(demo.seed_notes, rt.db)
@@ -181,7 +181,7 @@ async def lifespan(app: FastAPI):
         await restore_readings()
     except Exception:
         log.exception("Restoring the saved switch readings failed")
-    _log_certificate()
+    log_certificate()
     await check_certificate_end()
     # a Telegram link made just before a restart still works
     if await asyncio.to_thread(rt.accounts.waiting_links, time.time()):

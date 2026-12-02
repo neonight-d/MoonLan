@@ -283,7 +283,7 @@ class NoServerImportTest(unittest.TestCase):
             ("import moonlan.settings", "moonlan"),
             ("from .snmp_collector import is_valid_mac", "moonlan"),
             ("from . import common", "moonlan.routes"),
-            ("from .common import _refuse", "moonlan.routes"),
+            ("from .common import refuse", "moonlan.routes"),
             ("from ..runtime import rt", "moonlan.routes"),
             ("from .. import notes, settings", "moonlan.routes"),
         ):
@@ -372,7 +372,7 @@ class LayerTest(unittest.TestCase):
             ("from . import topology", "moonlan.routes", {"routes.topology"}),
             ("from .. import topology", "moonlan.routes", {"topology"}),
             ("from .. import __version__, signin", "moonlan.routes", {"", "signin"}),
-            ("from .mapping.hosts import _mark_recent", "moonlan", {"mapping.hosts"}),
+            ("from .mapping.hosts import mark_recent", "moonlan", {"mapping.hosts"}),
             ("from .mapping import hosts", "moonlan", {"mapping.hosts"}),
             ("import moonlan.poller", "moonlan", {"poller"}),
             ("from moonlan.routes import polling", "moonlan.mapping", {"routes.polling"}),

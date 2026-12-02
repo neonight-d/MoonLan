@@ -21,7 +21,7 @@ from .snmp_collector import SwitchData
 from .topology import port_name
 
 
-def _uplink_ports() -> set[tuple[str, str]]:
+def uplink_ports() -> set[tuple[str, str]]:
     """Ports that leave the network.
 
     The demo answers with its own and nothing else: a real config.yaml
@@ -33,14 +33,14 @@ def _uplink_ports() -> set[tuple[str, str]]:
     return parse_uplink_ports(rt.config.uplink_ports)
 
 
-def _copies_window() -> float:
+def copies_window() -> float:
     """What "inbound errors in N min" counts over: one scan interval —
     the copies a scan finds were learned since the one before it."""
     return (rt.config.scan_interval_minutes or 10) * 60
 
 
-def _subject_inbound_errors(subject: str) -> int | None:
-    """Inbound errors of the port "switch ip:port" over _copies_window();
+def subject_inbound_errors(subject: str) -> int | None:
+    """Inbound errors of the port "switch ip:port" over copies_window();
     None while the counters do not know."""
     ip, _sep, port = subject.partition(":")
     sw = rt.switch_data.get(ip)
@@ -52,17 +52,17 @@ def _subject_inbound_errors(subject: str) -> int | None:
     if if_index is None:
         return None
     return rt.counter_store.inbound_errors(
-        ip, if_index, time.time() - _copies_window()
+        ip, if_index, time.time() - copies_window()
     )
 
 
-def _effective_monitored(row: dict) -> bool:
+def effective_monitored(row: dict) -> bool:
     """monitored_by_default=true restores the old alert-on-everything
     behavior regardless of the per-host flag."""
     return rt.config.monitored_by_default or bool(row.get("monitored", 0))
 
 
-def _lag_groups(sw: SwitchData) -> dict[int, list[int]]:
+def lag_groups(sw: SwitchData) -> dict[int, list[int]]:
     """Aggregate ifIndex -> member ifIndexes: both IEEE8023-LAG-MIB
     aggregates and D-Link trunks inferred from bridge-port gaps
     (keyed by the negative synthetic ifIndex)."""
@@ -74,7 +74,7 @@ def _lag_groups(sw: SwitchData) -> dict[int, list[int]]:
     return groups
 
 
-def _sum_known(values) -> float | None:
+def sum_known(values) -> float | None:
     """Sum of an aggregate's members, or None if any of them is unknown.
 
     A LAG total built from three members out of four is not a total,
@@ -88,7 +88,7 @@ def _sum_known(values) -> float | None:
     return total
 
 
-def _rates_hide_age() -> float:
+def rates_hide_age() -> float:
     """Past this age a measured rate stops being shown at all.
 
     It used to be three counters intervals, and anything older was
@@ -100,12 +100,12 @@ def _rates_hide_age() -> float:
     return max(rt.config.stale_rate_hide_minutes, 0.0) * 60
 
 
-def _round(value: float | None) -> float | None:
+def round_or_none(value: float | None) -> float | None:
     """None survives rounding: it means "the agent did not answer"."""
     return None if value is None else round(value, 1)
 
 
-def _loop_report(sw: SwitchData | None) -> dict:
+def loop_report(sw: SwitchData | None) -> dict:
     """Loop detection of one switch as the UI sees it.
 
     A switch whose model says nothing over SNMP is reported as saying

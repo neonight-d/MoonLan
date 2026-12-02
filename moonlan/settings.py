@@ -122,7 +122,7 @@ SETTINGS: tuple[Setting, ...] = (
     _float("journal_ping_keep_days", "map", "next_cleanup", 0, 3650, "days"),
     # a day at least: 0 would forget every position off the map at once
     _float("layout_keep_days", "map", "next_cleanup", 1, 3650, "days"),
-    # 0 — an address is never released (_release_unconfirmed_ips)
+    # 0 — an address is never released (release_unconfirmed_ips)
     _float("ip_confirm_hours", "map", "next_scan", 0, 720, "hours"),
     _int("new_host_confirm_scans", "map", "next_scan", 1, 20, "scans"),
     _float("stale_rate_hide_minutes", "map", "now", 1, 1440, "minutes"),

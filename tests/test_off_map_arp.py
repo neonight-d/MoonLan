@@ -1,7 +1,7 @@
 """"Not on map": ARP is a sign of presence while the address is held (v0.8.8).
 
 Of 142 records "Not on map" on the network this was written for, 140
-had no IP. `_mark_recent` counted `last_arp` toward "recent", and
+had no IP. `mark_recent` counted `last_arp` toward "recent", and
 `last_arp` stays when the address goes — to another MAC (set_ips) or
 nowhere, unconfirmed (release_ip) — so a record whose address had
 moved on stayed "recent" for host_grace_hours after the very ARP that
@@ -43,7 +43,7 @@ def mark(*, ip="", last_seen=0.0, last_arp=0.0, last_ping_ok=0.0, uplink_only=No
     host = {"mac": MAC, "ip": ip}
     if uplink_only:
         host["uplink_only"] = uplink_only
-    hosts._mark_recent([host], {MAC: row}, now)
+    hosts.mark_recent([host], {MAC: row}, now)
     return host, now
 
 

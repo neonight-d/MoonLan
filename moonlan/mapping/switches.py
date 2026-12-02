@@ -24,7 +24,7 @@ from ..topology import port_name
 log = logging.getLogger("moonlan")
 
 
-def _stub_switches(
+def stub_switches(
     collected: list[SwitchData], hosts: list[dict]
 ) -> list[dict]:
     """A node for every switch with no full reading anywhere (v0.8.7).
@@ -80,7 +80,7 @@ def _stub_switches(
     return stubs
 
 
-async def _retire_port_names(collected: list[SwitchData]) -> None:
+async def retire_old_port_names(collected: list[SwitchData]) -> None:
     """The old names of synthetic ports, after each full poll (v0.8.6).
 
     Only a switch read in full this scan: a saved reading is not news
@@ -108,7 +108,7 @@ async def _retire_port_names(collected: list[SwitchData]) -> None:
             )
 
 
-def _dropped_link_details(dropped: dict) -> str:
+def dropped_link_details(dropped: dict) -> str:
     """The journal's record of a link the inference took back: the
     link, why ("behind" — LLDP puts one end behind another switch;
     "cycle" — the weakest edge of a ring nothing explains) and what
@@ -129,7 +129,7 @@ def _per_switch_stp(collected: list[SwitchData]) -> dict:
     }
 
 
-def _judge_stp(collected: list[SwitchData]) -> None:
+def judge_stp(collected: list[SwitchData]) -> None:
     """The cross-switch test, run once the whole network is in hand.
 
     A switch that names itself root is believed only when a neighbour
@@ -140,7 +140,7 @@ def _judge_stp(collected: list[SwitchData]) -> None:
     stp.judge_network(_per_switch_stp(collected))
 
 
-def _stp_report(
+def stp_report(
     collected: list[SwitchData], trunk_names: dict[str, list[str]] | None = None
 ) -> dict:
     """Spanning tree of every polled switch plus the network verdict.

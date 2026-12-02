@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from .. import __version__, about, oui, signin
 from ..about import STARTED_AT
 from ..runtime import rt
-from .common import _refuse
+from .common import refuse
 
 router = APIRouter()
 
@@ -72,7 +72,7 @@ async def api_about_license() -> Response:
     """The LICENSE file, as text: MIT asks for it to go with every copy"""
     text = await asyncio.to_thread(about.license_text)
     if text is None:
-        return _refuse("no_license", 404)
+        return refuse("no_license", 404)
     return Response(text, media_type="text/plain; charset=utf-8")
 
 

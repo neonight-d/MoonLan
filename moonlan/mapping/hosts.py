@@ -19,7 +19,7 @@ import time
 from collections import Counter
 
 from ..alarm_texts import Switch, Text
-from ..derived import _effective_monitored
+from ..derived import effective_monitored
 from ..runtime import rt
 from ..snmp_collector import is_random_mac
 from ..topology import group_beyond_trunk
@@ -27,7 +27,7 @@ from ..topology import group_beyond_trunk
 log = logging.getLogger("moonlan")
 
 
-def _apply_suspects(
+def apply_suspects(
     hosts: list[dict], suspects: dict[tuple[str, str], list[dict]]
 ) -> None:
     """Marks the distorted MACs and remembers them for the ports panel."""
@@ -49,7 +49,7 @@ def _apply_suspects(
         )
 
 
-def _switch_macs() -> set[str]:
+def switch_macs() -> set[str]:
     """Every MAC belonging to a polled switch — those are nodes of the
     map, never hosts, even when a router's ARP table lists them."""
     macs: set[str] = set()
@@ -60,7 +60,7 @@ def _switch_macs() -> set[str]:
     return macs
 
 
-async def _release_unconfirmed_ips(db_rows: dict[str, dict]) -> None:
+async def release_unconfirmed_ips(db_rows: dict[str, dict]) -> None:
     """Takes the IP off hosts that no longer own it.
 
     Pings go by IP while staleness is judged by MAC, so a record whose
@@ -96,7 +96,7 @@ async def _release_unconfirmed_ips(db_rows: dict[str, dict]) -> None:
         )
 
 
-def _remembered_locations(
+def remembered_locations(
     db_rows: dict[str, dict]
 ) -> dict[str, tuple[str, str]]:
     """MAC -> the (switch, port) the database last placed it at.
@@ -112,7 +112,7 @@ def _remembered_locations(
     }
 
 
-def _known_hosts_per_port(
+def known_hosts_per_port(
     db_rows: dict[str, dict], switch_ips: set[str]
 ) -> dict[tuple[str, str], int]:
     """How many devices the database knows behind each port, counting
@@ -134,7 +134,7 @@ def _known_hosts_per_port(
     return dict(counts)
 
 
-def _mark_recent(
+def mark_recent(
     unlocated: list[dict], db_rows: dict[str, dict], now: float
 ) -> None:
     """`recent` on every record off the map (v0.8.7): seen by anybody —
@@ -184,7 +184,7 @@ def _mark_recent(
         host["forget_at"] = kept_since + days * 86400 if days > 0 else None
 
 
-def _assemble_hosts(
+def assemble_host_lists(
     fresh: list[dict],
     db_rows: dict[str, dict],
     pseudo_switches: list[dict],
@@ -223,7 +223,7 @@ def _assemble_hosts(
     merged = merged or {}
     grace = rt.config.host_grace_hours * 3600
     uplink_only = uplink_only or {}
-    known = {h["mac"] for h in fresh} | _switch_macs() | (unconfirmed or set())
+    known = {h["mac"] for h in fresh} | switch_macs() | (unconfirmed or set())
     pseudo_by_port = {(p["switch"], p["port"]): p["id"] for p in pseudo_switches}
     on_map = list(fresh)
     unlocated: list[dict] = []
@@ -271,7 +271,7 @@ def _assemble_hosts(
             # reset, a switch that is not drawn from a reading)
             host["off_map"] = "expired" if located else "no_port"
             unlocated.append(host)
-    _mark_recent(unlocated, db_rows, now)
+    mark_recent(unlocated, db_rows, now)
     # devices ARP still knows first, then by how recently anything saw them
     unlocated.sort(
         key=lambda h: (
@@ -353,7 +353,7 @@ def _group_offline(
     return groups
 
 
-def _new_device_text(mac: str, row: dict) -> Text:
+def new_device_text(mac: str, row: dict) -> Text:
     """The text of new_mac — in the alarms, the journal, Telegram and the
     mail: who made the device and where it came in, so the administrator
     knows who joined the network without opening the map. "new device by
@@ -379,7 +379,7 @@ def _new_device_text(mac: str, row: dict) -> Text:
     return Text("new_mac.on_port", who=who, switch=where, port=port.rstrip())
 
 
-def _merge_db_fields(hosts: list[dict], db_hosts: dict[str, dict]) -> None:
+def merge_db_fields(hosts: list[dict], db_hosts: dict[str, dict]) -> None:
     """Enriches topology hosts with DB fields (IP, name, ping state)."""
     for h in hosts:
         row = db_hosts.get(h["mac"], {})
@@ -391,7 +391,7 @@ def _merge_db_fields(hosts: list[dict], db_hosts: dict[str, dict]) -> None:
         h["last_seen"] = row.get("last_seen", 0)
         h["last_arp"] = row.get("last_arp", 0)
         h["ip_confirmed"] = row.get("ip_confirmed", 0)
-        h["monitored"] = _effective_monitored(row)
+        h["monitored"] = effective_monitored(row)
         # phones and laptops randomize their MAC per network, which is
         # why one device can leave a trail of one-off entries
         h["random_mac"] = is_random_mac(h["mac"])
@@ -435,6 +435,6 @@ async def resolve_names() -> None:
         log.info("Reverse DNS: got %d names out of %d", resolved, len(candidates))
 
 
-def _marked_copies(db_rows: dict[str, dict]) -> set[str]:
+def marked_copies(db_rows: dict[str, dict]) -> set[str]:
     """Records marked as damaged copies (v0.8.5)."""
     return {mac for mac, row in db_rows.items() if row.get("corrupt_of")}

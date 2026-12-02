@@ -309,7 +309,7 @@ class ScanStatesTest(unittest.IsolatedAsyncioTestCase):
             link for link in topo["links"] if QUIET in (link["a"], link["b"])
         ])
         # its name is on the map, not under "Notes without a node"
-        self.assertIn("sw:" + QUIET, upkeep._noted_node_ids())
+        self.assertIn("sw:" + QUIET, upkeep.noted_node_ids())
         self.assertFalse(server.rt.db.note("sw:" + QUIET).get("missing_since"))
         # /api/polling: it answered — not "reachable: false"
         polling = {

@@ -109,7 +109,7 @@ from .snmp_collector import (
     OID_SYS_OBJECT_ID,
     SnmpCollector,
     SwitchData,
-    _fmt_mac,
+    fmt_mac,
     diagnose_silence,
     infer_lag_groups,
     is_random_mac,
@@ -240,11 +240,11 @@ async def _own_macs_light(
     macs: set[str] = set()
     bridge = await collector._get(ip, OID_BRIDGE_ADDRESS)
     if bridge is not None:
-        macs.add(_fmt_mac(as_octets(bridge)))
+        macs.add(fmt_mac(as_octets(bridge)))
     async for _suffix, value in collector._walk(ip, OID_IF_PHYS_ADDRESS):
         raw = as_octets(value)
         if len(raw) == 6 and any(raw):
-            macs.add(_fmt_mac(raw))
+            macs.add(fmt_mac(raw))
     return str(sys_name), macs
 
 
@@ -269,7 +269,7 @@ async def run_diag(
     sys_object_id = await collector._get(ip, OID_SYS_OBJECT_ID)
     print(f"sysObjectID: {sys_object_id if sys_object_id is not None else '—'}")
     bridge = await collector._get(ip, OID_BRIDGE_ADDRESS)
-    bridge_mac = _fmt_mac(as_octets(bridge)) if bridge is not None else ""
+    bridge_mac = fmt_mac(as_octets(bridge)) if bridge is not None else ""
     print(f"bridge MAC: {bridge_mac or '—'}")
 
     # 2. Interfaces
@@ -324,7 +324,7 @@ async def run_diag(
     async for _suffix, value in collector._walk(ip, OID_IF_PHYS_ADDRESS):
         raw = as_octets(value)
         if len(raw) == 6 and any(raw):
-            own_macs.add(_fmt_mac(raw))
+            own_macs.add(fmt_mac(raw))
     print(f"total: {len(own_macs)} (the management-IP MAC from ARP is not included)")
     for mac in sorted(own_macs)[:10]:
         print(f"  {mac}")

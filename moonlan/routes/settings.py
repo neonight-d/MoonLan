@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from .. import notify, settings, signin, subscriptions
 from ..alarm_texts import Text
 from ..runtime import rt
-from .common import _refuse
+from .common import refuse
 
 log = logging.getLogger("moonlan")
 
@@ -77,7 +77,7 @@ async def api_settings_save(request: Request) -> JSONResponse:
     try:
         body = await request.json()
     except ValueError:
-        return _refuse("bad_request", 400)
+        return refuse("bad_request", 400)
     changes, errors = await asyncio.to_thread(
         settings.save, rt.config, rt.db, body, signin.actor()
     )
@@ -91,7 +91,7 @@ async def api_settings_save(request: Request) -> JSONResponse:
 @router.delete("/api/settings/{key}")
 async def api_settings_reset(key: str) -> JSONResponse:
     if key not in settings.BY_KEY:
-        return _refuse("unknown_setting", 404)
+        return refuse("unknown_setting", 404)
     changes = await asyncio.to_thread(
         settings.reset, rt.config, rt.db, key, signin.actor()
     )
@@ -105,12 +105,12 @@ async def api_settings_test(channel: str) -> JSONResponse:
     """A test message to the shared recipients of one channel"""
     state = notify.channel_state(rt.config.notifications).get(channel)
     if state is None:
-        return _refuse("unknown_channel", 404)
+        return refuse("unknown_channel", 404)
     if not state["ready"]:
-        return _refuse("channel_off", 409, why=state["why"])
+        return refuse("channel_off", 409, why=state["why"])
     recipients = rt.notifier.shared(channel)
     if not recipients:
-        return _refuse("no_recipients", 409)
+        return refuse("no_recipients", 409)
     # in the shared channels' language (v0.8.15)
     lang = rt.notifier.language()
     text = notify.format_text(
@@ -157,7 +157,7 @@ async def _personal(call, *args) -> JSONResponse:
     try:
         return JSONResponse(await asyncio.to_thread(call, *args))
     except subscriptions.Refused as refused:
-        return _refuse(refused.error, refused.status, **refused.extra)
+        return refuse(refused.error, refused.status, **refused.extra)
 
 
 def _who() -> tuple[int, str]:
@@ -211,9 +211,9 @@ async def api_my_notifications_change(channel: str,
     try:
         body = await request.json()
     except ValueError:
-        return _refuse("bad_request", 400)
+        return refuse("bad_request", 400)
     if not isinstance(body, dict):
-        return _refuse("bad_request", 400)
+        return refuse("bad_request", 400)
     user_id, _ = _who()
     return await _personal(rt.personal.change, user_id, channel, body)
 
@@ -238,7 +238,7 @@ async def api_user_notifications_remove(name: str) -> JSONResponse:
     whose account is not deleted yet"""
     row = await asyncio.to_thread(rt.sign_in.accounts.user, name)
     if row is None:
-        return _refuse("unknown", 404, name=name)
+        return refuse("unknown", 404, name=name)
     removed = await asyncio.to_thread(
         rt.personal.remove_all, row["id"], row["name"], signin.actor()
     )

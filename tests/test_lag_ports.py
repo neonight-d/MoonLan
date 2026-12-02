@@ -357,7 +357,7 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
             first_seen=now - 86400, last_seen=now - 600, seen_count=5,
         )
         stale = SwitchData(ip=CORE_B, reachable=True, over_budget=True)
-        await switches._retire_port_names([stale])
+        await switches.retire_old_port_names([stale])
         self.assertEqual(
             server.rt.db.hosts_by_mac()["00:1b:2c:00:00:74"]["port"],
             "bridge-port 25",

@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 
 from .. import __version__, corruption, demo
 from ..about import STARTED_AT
-from ..derived import _copies_window, _subject_inbound_errors, _uplink_ports
+from ..derived import copies_window, subject_inbound_errors, uplink_ports
 from ..housekeeping import hide_confirmed_copies
 from ..routers import (
     Placement,
@@ -41,42 +41,42 @@ from ..snmp_collector import (
 )
 from ..topology import build_topology, suspect_uplink_ports
 from .bridges import (
-    _infrastructure,
-    _is_known_bridge,
-    _known_bridge_ids,
-    _lldp_rows,
-    _merge_bridge_identity,
-    _nodes_on_port,
-    _suppressed_bridges,
+    infrastructure,
+    is_known_bridge,
+    known_bridge_ids,
+    lldp_rows,
+    merge_bridge_identity,
+    nodes_on_port,
+    suppressed_bridges,
 )
 from .hosts import (
-    _apply_suspects,
-    _assemble_hosts,
-    _known_hosts_per_port,
-    _marked_copies,
-    _merge_db_fields,
-    _new_device_text,
-    _release_unconfirmed_ips,
-    _remembered_locations,
-    _switch_macs,
+    apply_suspects,
+    assemble_host_lists,
+    known_hosts_per_port,
+    marked_copies,
+    merge_db_fields,
+    new_device_text,
+    release_unconfirmed_ips,
+    remembered_locations,
+    switch_macs,
     resolve_names,
 )
 from .router_nodes import (
-    _mark_router_nodes,
-    _merge_router_macs,
-    _release_router_macs,
-    _remembered_router_macs,
-    _router_addresses,
-    _router_nodes_take_over,
+    mark_router_nodes,
+    merge_router_macs,
+    release_router_macs,
+    remembered_router_macs,
+    router_addresses,
+    router_nodes_take_over,
 )
 from .switches import (
-    _dropped_link_details,
-    _judge_stp,
-    _retire_port_names,
-    _stp_report,
-    _stub_switches,
+    dropped_link_details,
+    judge_stp,
+    retire_old_port_names,
+    stp_report,
+    stub_switches,
 )
-from .upkeep import _purge_layout_once, _reconcile_notes
+from .upkeep import purge_layout_once, reconcile_notes
 
 log = logging.getLogger("moonlan")
 
@@ -160,7 +160,7 @@ def judge_spanning_tree(p: MapPass) -> None:
     # blocking ports ignored, while the STP panel two panels away
     # called it the root. One order of operations, three wrong
     # fields.
-    _judge_stp(p.collected)
+    judge_stp(p.collected)
 
 
 async def retire_port_names(p: MapPass) -> None:
@@ -170,7 +170,7 @@ async def retire_port_names(p: MapPass) -> None:
     # reset by what this poll knows — before anything below reads
     # the database by port name
     if p.observe:
-        await _retire_port_names(p.collected)
+        await retire_old_port_names(p.collected)
 
 
 async def vouch_for_routers(p: MapPass) -> None:
@@ -183,7 +183,7 @@ async def vouch_for_routers(p: MapPass) -> None:
     p.identities = [identity for identity in p.identities or () if identity]
     p.own = router_own_macs(p.identities)
     if p.observe and p.own:
-        await _release_router_macs(p.own)
+        await release_router_macs(p.own)
 
 
 async def weigh_addresses(p: MapPass) -> None:
@@ -231,7 +231,7 @@ async def weigh_addresses(p: MapPass) -> None:
     # SNMP. Neither do the records marked as copies (v0.8.5).
     p.voting_out = unconfirmed
     if rt.config.filter_suspect_macs:
-        p.voting_out = unconfirmed | _marked_copies(p.db_rows)
+        p.voting_out = unconfirmed | marked_copies(p.db_rows)
         p.voting_out |= corruption.likely_copies(
             {sw.ip: set(sw.fdb) for sw in p.collected if sw.reachable},
             p.copy_candidates,
@@ -255,14 +255,14 @@ def infer_topology(p: MapPass) -> None:
         rt.config.unmanaged_threshold,
         # a reading drawn at the start does not touch the smoothing
         fdb_stability=None if rt.config.demo or not p.observe else rt.fdb_stability,
-        known_hosts_per_port=_known_hosts_per_port(
+        known_hosts_per_port=known_hosts_per_port(
             p.db_rows, {sw.ip for sw in p.collected if sw.reachable}
         ),
         sticky_pseudo_ports=rt.prev_pseudo_ports,
         unconfirmed_macs=p.voting_out,
         place_trunk_only=rt.config.place_trunk_only_hosts,
-        uplink_ports=_uplink_ports(),
-        remembered_locations=_remembered_locations(p.db_rows),
+        uplink_ports=uplink_ports(),
+        remembered_locations=remembered_locations(p.db_rows),
     )
 
 
@@ -275,7 +275,7 @@ async def journal_dropped_links(p: MapPass) -> None:
     for dropped in p.topo_info.get("dropped_links", []) if p.observe else ():
         await asyncio.to_thread(
             rt.db.add_event, time.time(), "link_dropped", "",
-            _dropped_link_details(dropped),
+            dropped_link_details(dropped),
         )
 
 
@@ -285,7 +285,7 @@ def add_stub_switches(p: MapPass) -> None:
     # The switches with no reading anywhere (v0.8.7): an empty node
     # each, standing on the port its management MAC is seen on — and
     # that MAC is the switch, not a device beside it
-    stubs = _stub_switches(p.collected, p.hosts)
+    stubs = stub_switches(p.collected, p.hosts)
     stub_macs = {
         mac for sw in p.collected
         if not sw.reachable for mac in sw.own_macs
@@ -314,7 +314,7 @@ def find_copies(p: MapPass) -> None:
         ),
         rt.config.thresholds.corruption_hamming_bits,
     )
-    _apply_suspects(p.hosts, p.suspects)
+    apply_suspects(p.hosts, p.suspects)
     p.suspect_macs = {
         s["mac"] for found in p.suspects.values() for s in found
     }
@@ -379,7 +379,7 @@ async def record_sightings(p: MapPass) -> None:
             # with an empty switch_ip. Switches and routers
             # themselves are map nodes, not hosts.
             infra_ips = set(rt.config.switches) | set(rt.config.routers)
-            own_macs = _switch_macs()
+            own_macs = switch_macs()
             arp_hosts = {
                 mac: ip for mac, ip in p.arp.items()
                 if mac not in own_macs and ip not in infra_ips
@@ -421,14 +421,14 @@ async def settle_unconfirmed(p: MapPass) -> None:
         # budget is drawn from a reading nobody wrote down, and its
         # copies are in no table of unconfirmed addresses. Nor in
         # an offline group, behind a trunk or in the list beside
-        # the map: _assemble_hosts leaves out what is in this set.
-        p.unconfirmed |= p.suspect_macs | _marked_copies(p.db_rows)
+        # the map: assemble_host_lists leaves out what is in this set.
+        p.unconfirmed |= p.suspect_macs | marked_copies(p.db_rows)
     else:
         p.unconfirmed -= p.suspect_macs  # draw the damage instead
     p.hosts = [h for h in p.hosts if h["mac"] not in p.unconfirmed]
     rt.fdb_macs = {h["mac"] for h in p.hosts}
     if p.observe:
-        await _release_unconfirmed_ips(p.db_rows)
+        await release_unconfirmed_ips(p.db_rows)
 
 
 def place_router_nodes(p: MapPass) -> None:
@@ -439,19 +439,19 @@ def place_router_nodes(p: MapPass) -> None:
     p.placement = place_routers(
         p.identities, p.hosts, p.bridges,
         p.topo_info.get("other_devices", []) + p.topo_info.get("unidentified", []),
-        _remembered_router_macs(
+        remembered_router_macs(
             p.own, p.db_rows, {sw.ip for sw in p.collected if sw.reachable},
             rt.fdb_macs | p.unconfirmed,
         ),
     )
-    _merge_router_macs(p.placement, p.hosts, p.bridges)
+    merge_router_macs(p.placement, p.hosts, p.bridges)
 
 
 def assemble_hosts(p: MapPass) -> None:
     """The devices of the map, the offline groups, the devices without a
     place, the groups behind trunks — with what the database knows."""
     # a record on an empty node has no port to be drawn at
-    p.hosts, p.offline_groups, p.unlocated, p.trunk_groups = _assemble_hosts(
+    p.hosts, p.offline_groups, p.unlocated, p.trunk_groups = assemble_host_lists(
         p.hosts, p.db_rows, p.pseudo_switches,
         {sw.ip for sw in p.collected if sw.reachable},
         p.unconfirmed,
@@ -459,7 +459,7 @@ def assemble_hosts(p: MapPass) -> None:
             **p.placement.merged,
             **{h["mac"]: h["merged_into"] for h in p.hosts if h.get("merged_into")},
         },
-        _nodes_on_port(p.bridges, p.pseudo_switches),
+        nodes_on_port(p.bridges, p.pseudo_switches),
         p.uplink_only,
         p.topo_info.get("trunk_names", {}),
     )
@@ -471,8 +471,8 @@ def assemble_hosts(p: MapPass) -> None:
         group["approximate"] = group["port"] in trunk_names.get(
             group["switch"], []
         )
-    _merge_db_fields(p.hosts, p.db_rows)
-    _merge_db_fields(p.unlocated, p.db_rows)
+    merge_db_fields(p.hosts, p.db_rows)
+    merge_db_fields(p.unlocated, p.db_rows)
 
 
 async def write_down(p: MapPass) -> None:
@@ -486,7 +486,7 @@ async def write_down(p: MapPass) -> None:
     fresh = [sw for sw in p.collected if sw.map_state == STATE_FRESH]
     fresh_ips = {sw.ip for sw in fresh}
     if p.observe:
-        await asyncio.to_thread(rt.db.upsert_lldp, _lldp_rows(fresh), p.now)
+        await asyncio.to_thread(rt.db.upsert_lldp, lldp_rows(fresh), p.now)
         await asyncio.to_thread(
             rt.db.upsert_bridges,
             [
@@ -518,24 +518,24 @@ async def date_bridges(p: MapPass) -> None:
         row = p.bridge_rows.get(bridge["chassis_id"], {})
         bridge["first_seen"] = row.get("first_seen", p.now)
         bridge["last_seen"] = row.get("last_seen", p.now)
-        bridge["known"] = _is_known_bridge(bridge)
-    _merge_bridge_identity(p.bridges, p.hosts, p.db_rows)
+        bridge["known"] = is_known_bridge(bridge)
+    merge_bridge_identity(p.bridges, p.hosts, p.db_rows)
 
 
 async def caption_routers(p: MapPass) -> None:
     """Each router's node: its address, its interfaces, and a note or a pin
     of its other MACs moved to it."""
     # the address the operator reaches a router at, for the caption
-    p.router_ips = _router_addresses(p.arp, p.identities)
+    p.router_ips = router_addresses(p.arp, p.identities)
     for host in p.hosts:
         if host["mac"] in p.router_ips:
             host["router_ip"] = p.router_ips[host["mac"]]
     for bridge in p.bridges:
         if bridge["chassis_id"] in p.router_ips:
             bridge["router_ip"] = p.router_ips[bridge["chassis_id"]]
-    _mark_router_nodes(p.placement, p.hosts, p.bridges, p.db_rows)
+    mark_router_nodes(p.placement, p.hosts, p.bridges, p.db_rows)
     if p.observe:
-        await _router_nodes_take_over(p.placement)
+        await router_nodes_take_over(p.placement)
 
 
 def find_uplink_suspects(p: MapPass) -> None:
@@ -551,10 +551,10 @@ def find_uplink_suspects(p: MapPass) -> None:
                 (h["switch"], h["port"], h.get("ip", ""))
                 for h in p.hosts if h.get("switch") and h.get("port")
             ],
-            _uplink_ports(),
-            infrastructure=_infrastructure(),
+            uplink_ports(),
+            infrastructure=infrastructure(),
             infrastructure_macs=set(p.router_ips) | {
-                mac for mac, ip in p.arp.items() if ip in _infrastructure()
+                mac for mac, ip in p.arp.items() if ip in infrastructure()
             },
         )
     )
@@ -572,7 +572,7 @@ def find_uplink_suspects(p: MapPass) -> None:
 
 def publish(p: MapPass) -> None:
     """The spanning-tree report, and the map published."""
-    p.stp_report = _stp_report(p.collected, p.topo_info.get("trunk_names", {}))
+    p.stp_report = stp_report(p.collected, p.topo_info.get("trunk_names", {}))
     rt.state.update(
         p.switches, p.links, p.hosts, p.pseudo_switches, p.vlan_names, p.unlocated,
         p.offline_groups, p.bridges, p.stp_report,
@@ -660,22 +660,22 @@ async def report_network(p: MapPass) -> None:
     """The bridges, the spanning tree, the damaged copies and the new MACs,
     to the alarms."""
     await rt.alarm_engine.clear_suppressed(
-        _suppressed_bridges(p.bridges, p.bridge_rows)
+        suppressed_bridges(p.bridges, p.bridge_rows)
     )
-    await rt.alarm_engine.on_bridges(p.bridges, _known_bridge_ids())
+    await rt.alarm_engine.on_bridges(p.bridges, known_bridge_ids())
     await rt.alarm_engine.on_stp(p.stp_report)
     await rt.alarm_engine.on_corruption(
         {f"{sw_ip}:{port}": found
          for (sw_ip, port), found in p.suspects.items()},
-        inbound_errors=_subject_inbound_errors,
-        window_minutes=_copies_window() / 60,
+        inbound_errors=subject_inbound_errors,
+        window_minutes=copies_window() / 60,
         maker=lambda mac: rt.vendors.lookup(mac).name or "",
     )
     if p.new_macs and rt.first_scan_done:
         rows = await asyncio.to_thread(rt.db.hosts_by_mac)
         await rt.alarm_engine.on_new_macs(
             p.new_macs,
-            {mac: _new_device_text(mac, rows[mac])
+            {mac: new_device_text(mac, rows[mac])
              for mac in p.new_macs if mac in rows},
         )
 
@@ -688,10 +688,10 @@ async def finish_scan(p: MapPass) -> None:
         "Scan finished: %d switches, %d links, %d hosts",
         len(p.switches), len(p.links), len(p.hosts),
     )
-    await _purge_layout_once()
+    await purge_layout_once()
     # A scan where no switch answered says nothing about where the
     # nodes are: it would count every note as one scan without its
     # node, and an outage of half an hour would empty the map of
     # them
     if p.answered:
-        await _reconcile_notes()
+        await reconcile_notes()

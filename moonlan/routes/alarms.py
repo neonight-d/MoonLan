@@ -16,10 +16,10 @@ from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 from .. import signin
-from ..derived import _copies_window, _subject_inbound_errors, lag_number
+from ..derived import copies_window, subject_inbound_errors, lag_number
 from ..journal import EVENT_GROUP, JOURNAL_GROUPS, JOURNAL_OTHER
 from ..runtime import rt
-from .common import _copy_samples
+from .common import copy_samples
 
 router = APIRouter()
 
@@ -101,9 +101,9 @@ async def api_alarms(
             samples = rt.alarm_engine.corruption_samples(row["subject"])
             if samples:
                 row["corruption"] = {
-                    "samples": _copy_samples(samples),
-                    "errors_in": _subject_inbound_errors(row["subject"]),
-                    "minutes": _copies_window() / 60,
+                    "samples": copy_samples(samples),
+                    "errors_in": subject_inbound_errors(row["subject"]),
+                    "minutes": copies_window() / 60,
                 }
     return {
         "alarms": rows,

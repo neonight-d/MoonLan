@@ -90,16 +90,16 @@ What is where:
 - **moonlan/routes/** — one module per subject, each with its own `router = APIRouter()`, and what only its routes use:
   - `system.py` — `/api/health`, `/api/about`, `/api/about/license`, `/` and `/index.html`; `WEB_DIR`, `BUILD`, `COPYRIGHT`, `VERSIONED_ASSETS`, `RevalidatedStaticFiles`;
   - `settings.py` — `/api/settings…`, `/api/me/notifications…`, `DELETE /api/users/{name}/notifications`;
-  - `notes.py` — `/api/notes…`, and the notes put on the nodes of `/api/topology` (`_attach_notes`);
+  - `notes.py` — `/api/notes…`, and the notes put on the nodes of `/api/topology` (`attach_notes`);
   - `layout.py` — `/api/layout…`;
   - `actions.py` — `/api/node-menu`, `/api/actions…`, `PATCH /api/host/{mac}`;
   - `alarms.py` — `/api/alarms…`, `/api/journal`;
   - `topology.py` — `/api/topology` with the load and LAG of its links, `/api/switch/{ip}/ports`, `/api/stp`, `/api/search`, `/api/skipped-oids`, `/api/status`;
   - `polling.py` — `POST /api/scan` and `GET /api/polling`, the only routes that need the poller; included last;
-  - `common.py` — what more than one of them uses: `_refuse`, `_copy_samples`;
+  - `common.py` — what more than one of them uses: `refuse`, `copy_samples`;
   - `__init__.py` — `include(app, router)` and nothing else: the package imports none of its modules, server.py imports the ones it includes. `include` puts each route of a router into `app.routes` as its own entry, in order. Not `app.include_router`: an included router is one opaque entry in `app.routes`, and the guard finds the rights of a request by the path of the route that will serve it (`signin.route_key`), as the test that every route is in the rights table does — the reason `signin.add_routes` adds its routes to the app itself.
-- **moonlan/derived.py** — what both the API and the poller derive from the state: `_uplink_ports`, `_copies_window`, `_subject_inbound_errors`, `_effective_monitored`, `_lag_groups`, `_sum_known`, `_rates_hide_age`, `_round`, `_loop_report`, `configured_switches`.
-- **moonlan/startup.py** — what the start says, and the port that only redirects: `configure_logging`; `_log_config` with `_config_missing`, `_log_settings` and `_setting_problem`; `_log_public_url` and `_log_transport`; `_log_certificate` (`CERT_WARN_DAYS`), which keeps the certificate it read in `rt.certificate`; `start_redirect_listener`.
+- **moonlan/derived.py** — what both the API and the poller derive from the state: `uplink_ports`, `copies_window`, `subject_inbound_errors`, `effective_monitored`, `lag_groups`, `sum_known`, `rates_hide_age`, `round_or_none`, `loop_report`, `configured_switches`.
+- **moonlan/startup.py** — what the start says, and the port that only redirects: `configure_logging`; `log_config` with `config_missing`, `_log_settings` and `_setting_problem`; `_log_public_url` and `_log_transport`; `log_certificate` (`CERT_WARN_DAYS`), which keeps the certificate it read in `rt.certificate`; `start_redirect_listener`.
 - **moonlan/housekeeping.py** — the cleanups (`purge_invalid_macs`, `purge_old_hosts`, `purge_journal`, `hide_confirmed_copies`, `purge_copies`, `drop_unpinned_positions`), the end of the certificate (`check_certificate_end`, `CERT_ALARM_DAYS`, `CERT_CHECK_SECONDS`), the leak watch's `resource_usage`, and `RESOURCE_LOG_SECONDS` and `CLEANUP_SECONDS`.
 - **moonlan/journal.py** — the journal's groups (`JOURNAL_GROUPS`, `JOURNAL_OTHER`, `EVENT_GROUP`), which the route of the journal and the daily cleanup both read; **moonlan/about.py** keeps `STARTED_AT`, which About and the map's switch cards both show.
 

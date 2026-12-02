@@ -26,7 +26,7 @@ log = logging.getLogger("moonlan")
 CERT_WARN_DAYS = 30
 
 
-def _config_missing() -> dict | None:
+def config_missing() -> dict | None:
     """Where config.yaml should be and the example to copy, when it is
     not there; None when it is"""
     report = rt.config.report
@@ -40,7 +40,7 @@ def _config_missing() -> dict | None:
     }
 
 
-def _log_config() -> None:
+def log_config() -> None:
     """One line on how much of the configuration is actually yours —
     a config.yaml left over from an older version silently overrides
     settings whose defaults have changed since.
@@ -60,7 +60,7 @@ def _log_config() -> None:
     if not report.exists:
         # in a container this is the first thing anyone sees (v0.8.3):
         # say where the file goes and what to start it from
-        missing = _config_missing()
+        missing = config_missing()
         log.warning(
             "No config.yaml: MoonLan runs on its defaults and polls no "
             "switch. Put one at %s — %s is the template to copy.",
@@ -247,7 +247,7 @@ def _log_transport() -> None:
                  rt.config.listen_hsts_max_age)
 
 
-def _log_certificate() -> None:
+def log_certificate() -> None:
     """listen.tls_cert at startup: who it is for, until when, and what
     will go wrong with it — before a browser finds out."""
     if not rt.config.listen_tls_cert:

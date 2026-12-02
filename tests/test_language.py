@@ -109,13 +109,13 @@ class StpReasonTest(unittest.TestCase):
 
 class DroppedLinkTest(unittest.TestCase):
     def test_a_new_entry_is_data(self):
-        details = json.loads(switches._dropped_link_details({
+        details = json.loads(switches.dropped_link_details({
             "a": "10.0.0.10", "b": "10.0.0.22", "a_port": "Gi0/2", "b_port": "Gi0/24",
             "source": "fdb", "reason": "behind", "behind": "10.0.0.21",
         }))
         self.assertEqual(details["reason"], "behind")
         self.assertEqual(details["behind"], "10.0.0.21")
-        ring = json.loads(switches._dropped_link_details({
+        ring = json.loads(switches.dropped_link_details({
             "a": "10.0.0.10", "b": "10.0.0.22", "a_port": "Gi0/2", "b_port": "Gi0/24",
             "source": "both", "reason": "cycle", "cycle": "10.0.0.10 [Gi0/2] — 10.0.0.22 [Gi0/24]",
         }))

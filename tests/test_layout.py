@@ -369,7 +369,7 @@ class NodeIdTest(unittest.TestCase):
         server.rt.state.bridges = self._bridges
 
     def test_a_host_drawn_as_a_bridge_is_not_a_node_of_its_own(self):
-        ids = upkeep._layout_node_ids()
+        ids = upkeep.layout_node_ids()
         self.assertIn("sw:10.0.0.10", ids)
         self.assertIn("host:aa:bb:cc:00:00:01", ids)
         self.assertIn("bridge:aa:bb:cc:00:00:02", ids)
@@ -582,7 +582,7 @@ class OffsetApiTest(unittest.TestCase):
         self.assertEqual(server.rt.db.layout(), {})
 
     def test_the_anchors_the_server_derives(self):
-        anchors = upkeep._layout_anchors()
+        anchors = upkeep.layout_anchors()
         self.assertEqual(anchors["sw:10.0.0.21"], CORE)
         self.assertEqual(anchors[OFFLINE], CORE)
         self.assertEqual(anchors[TRUNK], "sw:10.0.0.21")

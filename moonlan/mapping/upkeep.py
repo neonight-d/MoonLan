@@ -21,7 +21,7 @@ from ..runtime import rt
 log = logging.getLogger("moonlan")
 
 
-def _layout_anchors() -> dict[str, str]:
+def layout_anchors() -> dict[str, str]:
     """node id -> the node it hangs off, as the map draws it.
 
     The page reads this off the edges it has just built (the first edge
@@ -52,7 +52,7 @@ def _layout_anchors() -> dict[str, str]:
     return anchors
 
 
-def _layout_node_ids() -> set[str]:
+def layout_node_ids() -> set[str]:
     """Every node id the current map draws.
 
     The same ids the front end uses, built here so the housekeeping and
@@ -73,31 +73,31 @@ def _layout_node_ids() -> set[str]:
     return ids
 
 
-def _stand_in(offline_id: str) -> str:
+def stand_in(offline_id: str) -> str:
     """The switch without SNMP an offline group stands in for: the same
     switch and port"""
     return "pseudo:" + offline_id[len("offline:"):]
 
 
-def _noted_node_ids() -> set[str]:
+def noted_node_ids() -> set[str]:
     """The nodes a note can be written on now: everything on the map,
     and the devices MoonLan knows that are not on it. An offline group
     keeps the switch without SNMP of its port present: a night with
     every device of a room off is not a cable moved."""
     topo = rt.state.as_dict()
-    ids = {i for i in _layout_node_ids() if not notes.retired(i)}
+    ids = {i for i in layout_node_ids() if not notes.retired(i)}
     ids |= {"host:" + h["mac"] for h in topo.get("unlocated") or ()}
-    ids |= {_stand_in(g["id"]) for g in topo.get("offline_groups") or ()}
+    ids |= {stand_in(g["id"]) for g in topo.get("offline_groups") or ()}
     return ids
 
 
-async def _reconcile_notes() -> None:
+async def reconcile_notes() -> None:
     """Marks the notes whose node is not on the map after this scan, and
     unmarks those whose node is back (a cable put back in its port). A
     note is "without a node" only after notes.MISSING_SCANS scans in a
     row; it is never deleted."""
     changed = await asyncio.to_thread(
-        rt.db.reconcile_notes, _noted_node_ids(), time.time()
+        rt.db.reconcile_notes, noted_node_ids(), time.time()
     )
     if changed["lost"]:
         log.info(
@@ -113,7 +113,7 @@ async def _reconcile_notes() -> None:
         )
 
 
-async def _purge_layout_once() -> None:
+async def purge_layout_once() -> None:
     """Forgets positions of nodes that are both old and gone.
 
     Runs after the first scan of this process, because that is the
@@ -133,7 +133,7 @@ async def _purge_layout_once() -> None:
 
 async def purge_layout() -> None:
     gone = await asyncio.to_thread(
-        rt.db.purge_layout, rt.config.layout_keep_days, _layout_node_ids()
+        rt.db.purge_layout, rt.config.layout_keep_days, layout_node_ids()
     )
     if gone:
         log.info(
@@ -144,7 +144,7 @@ async def purge_layout() -> None:
             + (" and more" if len(gone) > 10 else ""),
         )
     moved = await asyncio.to_thread(
-        rt.db.drop_misplaced_offsets, _layout_anchors()
+        rt.db.drop_misplaced_offsets, layout_anchors()
     )
     if moved:
         log.info(

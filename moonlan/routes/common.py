@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from ..runtime import rt
 
 
-def _copy_samples(counts: dict[str, int]) -> list[dict]:
+def copy_samples(counts: dict[str, int]) -> list[dict]:
     """[{mac, vendor, n}] for the page, which words the conclusion"""
     return [
         {"mac": mac, "vendor": rt.vendors.lookup(mac).name or "", "n": n}
@@ -21,5 +21,5 @@ def _copy_samples(counts: dict[str, int]) -> list[dict]:
     ]
 
 
-def _refuse(error: str, status: int, **extra) -> JSONResponse:
+def refuse(error: str, status: int, **extra) -> JSONResponse:
     return JSONResponse({"error": error, **extra}, status_code=status)

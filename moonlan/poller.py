@@ -20,9 +20,9 @@ import time
 
 from . import counters, demo, loopdetect, pinger
 from .derived import (
-    _effective_monitored,
-    _lag_groups,
-    _sum_known,
+    effective_monitored,
+    lag_groups,
+    sum_known,
     configured_switches,
 )
 from .mapping import build
@@ -557,7 +557,7 @@ async def run_ping() -> None:
         # rebuilding metadata for the entire inventory every minute.
         meta = await asyncio.to_thread(rt.db.hosts_by_macs, results_by_mac)
         for mac, row in meta.items():
-            row["monitored"] = _effective_monitored(row)
+            row["monitored"] = effective_monitored(row)
             # A located host missing from the latest FDB is not
             # confirmed present, so it raises no alarms. Hosts that
             # were never located (ARP-only) keep alerting normally.
@@ -586,7 +586,7 @@ def _port_metrics(
     speed_mbps=0 so the utilization rule fires on the aggregate entry
     (sum of members against the total speed) instead, per the spec.
     """
-    groups = _lag_groups(sw)
+    groups = lag_groups(sw)
     in_lag = {m for members in groups.values() for m in members}
     metrics: list[dict] = []
     for if_index, r in rates.items():
@@ -612,8 +612,8 @@ def _port_metrics(
         metrics.append({
             "port": _lag_label(sw, members),
             "speed_mbps": sum(p.speed_mbps for p in member_ports if p.oper_up),
-            "in_mbps": _sum_known(r.in_mbps for r in member_rates),
-            "out_mbps": _sum_known(r.out_mbps for r in member_rates),
+            "in_mbps": sum_known(r.in_mbps for r in member_rates),
+            "out_mbps": sum_known(r.out_mbps for r in member_rates),
             # member errors are already alarmed individually
             "in_errors_per_min": 0.0,
             "out_errors_per_min": 0.0,
@@ -770,7 +770,7 @@ def _observed_subjects() -> set[tuple[str, str]]:
             p.name or str(p.if_index)
             for p in sw.ports.values() if p.is_physical
         ]
-        labels += [_lag_label(sw, members) for members in _lag_groups(sw).values()]
+        labels += [_lag_label(sw, members) for members in lag_groups(sw).values()]
         for label in labels:
             subject = f"{ip}:{label}"
             for alarm_type in (

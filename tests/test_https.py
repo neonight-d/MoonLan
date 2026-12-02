@@ -235,7 +235,7 @@ class CertificateAtStartupTest(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
         with self.assertLogs("moonlan", "INFO") as logged:
-            startup._log_certificate()
+            startup.log_certificate()
         return "\n".join(logged.output)
 
     def active(self):
@@ -271,7 +271,7 @@ class CertificateAtStartupTest(unittest.TestCase):
         self.startup(365)
         os.chmod(server.rt.config.listen_tls_key, 0o640)
         with self.assertLogs("moonlan", "INFO") as logged:
-            startup._log_certificate()
+            startup.log_certificate()
         self.assertTrue(any("chmod 600" in line for line in logged.output))
 
 

@@ -1,6 +1,6 @@
 """"Not on map" in two (v0.8.7).
 
-`_assemble_hosts()` put everything that is not on the map into one list:
+`assemble_host_lists()` put everything that is not on the map into one list:
 devices seen only on uplinks, devices known only from ARP, records whose
 port was reset — and records nobody had seen for longer than
 host_grace_hours. On the network this was written for that list had 480
@@ -75,7 +75,7 @@ class RecordsTest(unittest.TestCase):
             # a port the poll had no name for (v0.8.6), seen an hour ago
             RESET: row(RESET, switch=CORE, port="", last_seen=now - HOUR),
         }
-        _hosts, _groups, unlocated, _trunks = hosts._assemble_hosts(
+        _hosts, _groups, unlocated, _trunks = hosts.assemble_host_lists(
             [], rows, [], {CORE},
             uplink_only={UPLINK_ONLY: [(CORE, "Gi0/26")]},
         )

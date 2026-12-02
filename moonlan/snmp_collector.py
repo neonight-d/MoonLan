@@ -528,7 +528,7 @@ class SwitchData:
         )
 
 
-def _fmt_mac(raw: bytes) -> str:
+def fmt_mac(raw: bytes) -> str:
     return ":".join(f"{b:02x}" for b in raw)
 
 
@@ -1442,7 +1442,7 @@ class SnmpCollector:
 
         bridge_mac = await self._get(host, OID_BRIDGE_ADDRESS)
         if bridge_mac is not None:
-            data.bridge_mac = _fmt_mac(as_octets(bridge_mac))
+            data.bridge_mac = fmt_mac(as_octets(bridge_mac))
             data.own_macs.add(data.bridge_mac)
 
         # Interface MACs: real frames leave the switch with these source
@@ -1452,7 +1452,7 @@ class SnmpCollector:
         async for suffix, value in self._walk(host, OID_IF_PHYS_ADDRESS):
             raw = as_octets(value)
             if len(raw) == 6 and any(raw):
-                mac = _fmt_mac(raw)
+                mac = fmt_mac(raw)
                 data.own_macs.add(mac)
                 phys_addr[suffix[0]] = mac
 
@@ -1679,7 +1679,7 @@ class SnmpCollector:
             if len(raw) != 6:
                 continue
             ip = ".".join(str(octet) for octet in suffix[-4:])
-            arp[_fmt_mac(raw)] = ip
+            arp[fmt_mac(raw)] = ip
         log.info("ARP from %s: %d entries", host, len(arp))
         return arp
 
@@ -1697,7 +1697,7 @@ class SnmpCollector:
         async for suffix, value in self._walk(host, OID_IF_PHYS_ADDRESS):
             raw = as_octets(value)
             if len(raw) == 6 and any(raw):
-                phys[suffix[0]] = _fmt_mac(raw)
+                phys[suffix[0]] = fmt_mac(raw)
         if not phys:
             return RouterIdentity(address=host)
         names: dict[int, str] = {}

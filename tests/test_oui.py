@@ -398,7 +398,7 @@ class ServiceTest(Folder):
         self.use(oui.Registry.load(server.rt.config.oui_folder()))
         self.assertEqual(call(server.app, "GET", "/api/health").status, 200)
         with self.assertLogs("moonlan", "INFO") as logged:
-            startup._log_config()
+            startup.log_config()
         lines = [line for line in logged.output if "Vendors:" in line]
         self.assertEqual(len(lines), 1)
         self.assertIn("no IEEE register", lines[0])
@@ -427,7 +427,7 @@ class ServiceTest(Folder):
 
     def test_a_new_device_is_announced_with_its_maker(self):
         where = {"switch_ip": "10.0.0.1", "port": "Gi0/15"}
-        text = mapping_hosts._new_device_text(GIGA, where)
+        text = mapping_hosts.new_device_text(GIGA, where)
         self.assertEqual(
             text, "new device by GIGA-BYTE TECHNOLOGY CO.,LTD. on core "
                   "(10.0.0.1) Gi0/15"
@@ -436,11 +436,11 @@ class ServiceTest(Folder):
         self.assertIn("GIGA-BYTE TECHNOLOGY CO.,LTD.", notify.format_text(
             "new_mac", GIGA, "info", text, False))
         self.assertIn("random or hand-set address",
-                      mapping_hosts._new_device_text(PHONE, where))
+                      mapping_hosts.new_device_text(PHONE, where))
         self.assertIn("not in the IEEE register",
-                      mapping_hosts._new_device_text(NOBODY, where))
+                      mapping_hosts.new_device_text(NOBODY, where))
         self.use(oui.Registry.load(self.folder / "nowhere"))
-        self.assertEqual(mapping_hosts._new_device_text(GIGA, where),
+        self.assertEqual(mapping_hosts.new_device_text(GIGA, where),
                          "new device on core (10.0.0.1) Gi0/15")
 
     def test_lldp_neighbours_in_the_ports_panel(self):

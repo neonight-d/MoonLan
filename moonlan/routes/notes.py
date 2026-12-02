@@ -20,9 +20,9 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from .. import notes, signin
-from ..mapping.upkeep import _noted_node_ids, _stand_in
+from ..mapping.upkeep import noted_node_ids, stand_in
 from ..runtime import rt
-from .common import _refuse
+from .common import refuse
 
 log = logging.getLogger("moonlan")
 
@@ -48,7 +48,7 @@ async def _note_key_for(node_id: str) -> str:
     offline group on a port that never had one gets nothing: a name is
     not put on a port where no switch without SNMP ever was."""
     if node_id.startswith("offline:"):
-        key = _stand_in(node_id)
+        key = stand_in(node_id)
         drawn = {p["id"] for p in rt.state.as_dict().get("pseudo_switches") or ()}
         if key not in drawn and await asyncio.to_thread(rt.db.note, key):
             return key
@@ -68,7 +68,7 @@ async def _existing_note_key(node_id: str) -> str:
 
 
 def _note_refused(exc: notes.NoteError) -> JSONResponse:
-    return _refuse(exc.code, 400, text=str(exc))
+    return refuse(exc.code, 400, text=str(exc))
 
 
 async def _journal_note(event: str, node_id: str, details: dict) -> None:
@@ -133,7 +133,7 @@ async def api_import_notes(request: Request, dry_run: bool = Query(default=False
     overwritten; one line per MAC, the last one counts."""
     data = await request.body()
     if len(data) > notes.IMPORT_MAX_BYTES:
-        return _refuse("too_big", 413, text="a CSV of notes is at most 2 MB")
+        return refuse("too_big", 413, text="a CSV of notes is at most 2 MB")
     rows, errors, warnings = notes.parse_csv(data)
     existing = await asyncio.to_thread(rt.db.notes)
     plan = notes.plan_import(rows, existing, _mac_directory())
@@ -188,8 +188,8 @@ async def api_put_note(node_id: str, body: NoteBody):
     except notes.NoteError as exc:
         return _note_refused(exc)
     before = await asyncio.to_thread(rt.db.note, key)
-    if before is None and key not in _noted_node_ids():
-        return _refuse("no_node", 404, text="no such node on the map")
+    if before is None and key not in noted_node_ids():
+        return refuse("no_node", 404, text="no such node on the map")
     row = await asyncio.to_thread(
         rt.db.set_note, key, label, text, "manual", signin.actor(), time.time()
     )
@@ -214,7 +214,7 @@ async def api_delete_note(node_id: str):
     except notes.NoteError as exc:
         return _note_refused(exc)
     if not await asyncio.to_thread(rt.db.delete_note, key):
-        return _refuse("no_note", 404, text="this node has no note")
+        return refuse("no_note", 404, text="this node has no note")
     await _journal_note("note_changed", key, {"deleted": True})
     return {"node_id": key, "deleted": True}
 
@@ -230,13 +230,13 @@ async def api_move_note(node_id: str, body: NoteMove):
     except notes.NoteError as exc:
         return _note_refused(exc)
     if source == target:
-        return _refuse("same_node", 400, text="the note is already there")
+        return refuse("same_node", 400, text="the note is already there")
     if await asyncio.to_thread(rt.db.note, source) is None:
-        return _refuse("no_note", 404, text="this node has no note")
-    if target not in _noted_node_ids():
-        return _refuse("no_node", 404, text="no such node on the map")
+        return refuse("no_note", 404, text="this node has no note")
+    if target not in noted_node_ids():
+        return refuse("no_node", 404, text="no such node on the map")
     if not body.replace and await asyncio.to_thread(rt.db.note, target):
-        return _refuse("target_has_note", 409,
+        return refuse("target_has_note", 409,
                        text="the target node has a note of its own")
     row = await asyncio.to_thread(
         rt.db.move_note, source, target, signin.actor(), time.time()
@@ -245,7 +245,7 @@ async def api_move_note(node_id: str, body: NoteMove):
     return {"node_id": target, "note": notes.public(row)}
 
 
-def _attach_notes(topo: dict, rows: dict[str, dict]) -> None:
+def attach_notes(topo: dict, rows: dict[str, dict]) -> None:
     """Every node with a name or a note carries it as `note`. A device
     off the map has the note of the same device on it.
 
@@ -275,7 +275,7 @@ def _attach_notes(topo: dict, rows: dict[str, dict]) -> None:
     drawn = {node["id"] for node in topo.get("pseudo_switches") or ()}
     groups = []
     for group in topo.get("offline_groups") or ():
-        key = _stand_in(group["id"])
+        key = stand_in(group["id"])
         row = rows.get(key)
         if row and key not in drawn:
             group = {**group, "note": notes.public(row), "note_key": key}

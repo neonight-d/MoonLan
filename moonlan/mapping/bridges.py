@@ -12,13 +12,13 @@ from __future__ import annotations
 
 from .. import demo
 from ..alarm_texts import Switch, Text
-from ..derived import _uplink_ports
+from ..derived import uplink_ports
 from ..runtime import rt
 from ..snmp_collector import SwitchData
 from ..topology import port_name
 
 
-def _lldp_rows(collected: list[SwitchData]) -> list[dict]:
+def lldp_rows(collected: list[SwitchData]) -> list[dict]:
     """This poll's LLDP neighbours, flattened for the database."""
     rows: list[dict] = []
     for sw in collected:
@@ -43,7 +43,7 @@ def _lldp_rows(collected: list[SwitchData]) -> list[dict]:
     return rows
 
 
-def _infrastructure() -> set[str]:
+def infrastructure() -> set[str]:
     """Addresses of kit that is ours: the switches and the routers.
 
     In demo mode these come from the demo network, not from the
@@ -54,7 +54,7 @@ def _infrastructure() -> set[str]:
     return set(rt.config.switches) | set(rt.config.routers)
 
 
-def _merge_bridge_identity(
+def merge_bridge_identity(
     bridges: list[dict], hosts: list[dict], db_rows: dict[str, dict]
 ) -> None:
     """Gives a bridge node the identity of the device it IS.
@@ -101,7 +101,7 @@ def _merge_bridge_identity(
         bridge["also_ips"] = also
 
 
-def _suppressed_bridges(
+def suppressed_bridges(
     bridges: list[dict], bridge_rows: dict[str, dict]
 ) -> dict[str, str]:
     """chassis id -> why the configuration says it is not an alarm.
@@ -114,7 +114,7 @@ def _suppressed_bridges(
     for it is closed by this path, with the reason in the journal,
     rather than waiting for a neighbour that is never going away.
     """
-    uplinks = _uplink_ports()
+    uplinks = uplink_ports()
     known = set(rt.config.known_bridges)
     ours = _polled_identities()
     located: dict[str, tuple[str, str, str]] = {
@@ -158,7 +158,7 @@ def _polled_identities() -> dict[str, str]:
     from ARP) — a neighbour may name any of them as the chassis id.
     """
     ours: dict[str, Text] = {}
-    for ip in _infrastructure():
+    for ip in infrastructure():
         ours[ip.lower()] = Text(
             "unmanaged_bridge_detected.router" if ip in set(rt.config.routers)
             else "unmanaged_bridge_detected.switch"
@@ -174,21 +174,21 @@ def _polled_identities() -> dict[str, str]:
     return ours
 
 
-def _known_bridge_ids() -> set[str]:
+def known_bridge_ids() -> set[str]:
     """Chassis ids and addresses that must never raise a bridge alarm."""
     return set(rt.config.known_bridges) | set(_polled_identities())
 
 
-def _is_known_bridge(bridge: dict) -> bool:
+def is_known_bridge(bridge: dict) -> bool:
     """Known by configuration, or one of the devices we poll ourselves."""
-    known = _known_bridge_ids()
+    known = known_bridge_ids()
     return (
         bridge["chassis_id"].lower() in known
         or bridge.get("mgmt_ip", "").lower() in known
     )
 
 
-def _nodes_on_port(
+def nodes_on_port(
     bridges: list[dict], pseudo_switches: list[dict]
 ) -> dict[tuple[str, str], dict]:
     """(switch, port) -> the node standing on that cable, if any.

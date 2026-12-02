@@ -28,7 +28,7 @@ from ..topology import lldp_metadata
 log = logging.getLogger("moonlan")
 
 
-def _router_addresses(
+def router_addresses(
     arp: dict[str, str], identities: list[RouterIdentity] | None = None,
 ) -> dict[str, str]:
     """MAC -> the address config.routers actually reaches it at.
@@ -57,7 +57,7 @@ def _router_addresses(
     return found
 
 
-async def _release_router_macs(own: dict[str, RouterIdentity]) -> None:
+async def release_router_macs(own: dict[str, RouterIdentity]) -> None:
     """A router's own MACs, out of what the damaged-copy rules did to
     them: the mark of a copy cleared, a record held back confirmed. One
     INFO line for what was undone; a record that was only new is
@@ -83,12 +83,12 @@ async def _release_router_macs(own: dict[str, RouterIdentity]) -> None:
     )
 
 
-def _remembered_router_macs(
+def remembered_router_macs(
     own: dict[str, RouterIdentity], db_rows: dict[str, dict],
     switch_ips: set[str], drawn: set[str],
 ) -> dict[str, dict]:
     """The own MACs of routers the map would draw out of the grace
-    window — the records _assemble_hosts puts on the map grey — as
+    window — the records assemble_host_lists puts on the map grey — as
     mac -> {switch, port, last_seen}. `drawn` are the MACs this scan
     has already (and the unconfirmed ones)."""
     grace = rt.config.host_grace_hours * 3600
@@ -108,7 +108,7 @@ def _remembered_router_macs(
     return remembered
 
 
-def _merge_router_macs(placement, hosts: list[dict], bridges: list[dict]) -> None:
+def merge_router_macs(placement, hosts: list[dict], bridges: list[dict]) -> None:
     """This scan's hosts that are a router's MAC other than its node:
     drawn as the node. A bridge that is the router no longer counts
     them among the devices behind it — they are the bridge."""
@@ -126,7 +126,7 @@ def _merge_router_macs(placement, hosts: list[dict], bridges: list[dict]) -> Non
             bridge["host_count"] -= 1
 
 
-def _mark_router_nodes(
+def mark_router_nodes(
     placement, hosts: list[dict], bridges: list[dict],
     db_rows: dict[str, dict],
 ) -> None:
@@ -153,7 +153,7 @@ def _mark_router_nodes(
 MOONLAN_ACTOR = "@moonlan"
 
 
-async def _router_nodes_take_over(placement) -> None:
+async def router_nodes_take_over(placement) -> None:
     """A note or a pin on a router's MAC now drawn as its node goes to
     the node, once (v0.8.11).
 

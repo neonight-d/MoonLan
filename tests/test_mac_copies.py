@@ -488,7 +488,7 @@ class OldCopiesScanTest(ScanCase):
         self.assertEqual(self.drawn(), {SAMPLE})
         self.assertEqual(drawn["offline_groups"], [])
         self.assertEqual(drawn["unlocated"], [])
-        self.assertEqual(mapping_hosts._known_hosts_per_port(server.rt.db.hosts_by_mac(), {ACCESS}),
+        self.assertEqual(mapping_hosts.known_hosts_per_port(server.rt.db.hosts_by_mac(), {ACCESS}),
                          {(ACCESS, "Gi0/5"): 1})
         self.assertEqual(len(self.events()), 1)     # not once a scan
 
@@ -683,9 +683,9 @@ class HintScanTest(ScanCase):
         now = time.time()
         for n, errors in enumerate((0, 100, 300)):
             store.update(ACCESS, {5: Sample(ts=now - (2 - n) * 60, in_errors=errors)})
-        self.assertEqual(derived._subject_inbound_errors(f"{ACCESS}:Gi0/5"), 300)
-        self.assertIsNone(derived._subject_inbound_errors(f"{ACCESS}:Gi0/9"))
-        self.assertIsNone(derived._subject_inbound_errors("192.0.2.1:Gi0/5"))
+        self.assertEqual(derived.subject_inbound_errors(f"{ACCESS}:Gi0/5"), 300)
+        self.assertIsNone(derived.subject_inbound_errors(f"{ACCESS}:Gi0/9"))
+        self.assertIsNone(derived.subject_inbound_errors("192.0.2.1:Gi0/5"))
 
 
 HINT_PAGE = r"""

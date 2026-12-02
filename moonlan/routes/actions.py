@@ -20,7 +20,7 @@ from pydantic import BaseModel
 
 from .. import menu, probes, signin
 from ..runtime import rt
-from .common import _refuse
+from .common import refuse
 
 log = logging.getLogger("moonlan")
 
@@ -181,25 +181,25 @@ async def api_start_action(body: ActionBody, request: Request):
     tool is run against was found by MoonLan itself.
     """
     if body.action not in probes.ACTIONS:
-        return _refuse("unknown_action", 400, action=body.action)
+        return refuse("unknown_action", 400, action=body.action)
     ids = list(dict.fromkeys(body.nodes))
     if not ids:
-        return _refuse("no_targets", 400)
+        return refuse("no_targets", 400)
     limit = rt.config.context_menu.max_targets
     if len(ids) > limit:
         # refused, not trimmed: a silently shortened list reads as
         # "these are all of them"
-        return _refuse("too_many_targets", 400, limit=limit, count=len(ids))
+        return refuse("too_many_targets", 400, limit=limit, count=len(ids))
     if body.action == "traceroute" and len(ids) > 1:
-        return _refuse("traceroute_one", 400)
+        return refuse("traceroute_one", 400)
     if body.action == "ping" and not rt.tools.get("ping"):
-        return _refuse("tool_missing", 503, tool="ping")
+        return refuse("tool_missing", 503, tool="ping")
     if body.action == "traceroute" and not rt.tools.get("traceroute"):
-        return _refuse("tool_missing", 503, tool="traceroute")
+        return refuse("tool_missing", 503, tool="traceroute")
     nodes = await asyncio.to_thread(_node_directory)
     unknown = [node_id for node_id in ids if node_id not in nodes]
     if unknown:
-        return _refuse(
+        return refuse(
             "unknown_nodes", 404, nodes=unknown[:10],
             # the one mistake worth naming: an address is not a node id
             addresses=[n for n in unknown if probes.checked_address(n)],
@@ -222,7 +222,7 @@ async def api_start_action(body: ActionBody, request: Request):
             owner=signin.actor(),
         )
     except probes.Busy:
-        return _refuse("busy", 429, limit=rt.config.context_menu.max_running)
+        return refuse("busy", 429, limit=rt.config.context_menu.max_running)
     client = request.client.host if request.client else "?"
     shown = ", ".join(
         f"{t.node} ({t.ip or 'no address'})" for t in targets[:5]
@@ -244,5 +244,5 @@ async def api_action_state(job_id: str):
     if job is None or (
         who is not None and who.role != "admin" and job.owner != who.name
     ):
-        return _refuse("unknown_job", 404)
+        return refuse("unknown_job", 404)
     return job.as_dict()

@@ -19,23 +19,23 @@ from fastapi.responses import JSONResponse
 
 from .. import __version__, counters, oui
 from ..derived import (
-    _effective_monitored,
-    _lag_groups,
-    _loop_report,
-    _rates_hide_age,
-    _round,
-    _sum_known,
-    _uplink_ports,
+    effective_monitored,
+    lag_groups,
+    loop_report,
+    rates_hide_age,
+    round_or_none,
+    sum_known,
+    uplink_ports,
     lag_number,
 )
 from ..housekeeping import resource_usage
-from ..mapping.hosts import _mark_recent, _merge_db_fields
+from ..mapping.hosts import mark_recent, merge_db_fields
 from ..runtime import rt
 from ..snmp_collector import SwitchData
-from ..startup import _config_missing
+from ..startup import config_missing
 from ..topology import port_name
-from .common import _copy_samples
-from .notes import _attach_notes
+from .common import copy_samples
+from .notes import attach_notes
 
 router = APIRouter()
 
@@ -58,7 +58,7 @@ async def api_switch_ports(ip: str) -> dict:
     # Everything measured, however old. What is too old to show is
     # decided below, once, and said out loud rather than by omission.
     rates = rt.counter_store.current(ip)
-    hide_age = _rates_hide_age()
+    hide_age = rates_hide_age()
     now = time.time()
     db_hosts = await asyncio.to_thread(rt.db.hosts_by_mac)
     host_counts: Counter = Counter()
@@ -67,12 +67,12 @@ async def api_switch_ports(ip: str) -> dict:
         if h["switch"] != ip:
             continue
         host_counts[h["port"]] += 1
-        if _effective_monitored(db_hosts.get(h["mac"], {})):
+        if effective_monitored(db_hosts.get(h["mac"], {})):
             monitored_counts[h["port"]] += 1
     member_of: dict[int, str] = {}
     # the switch's own number of an aggregate, where it says (v0.8.15)
     lag_id_of: dict[int, int] = {}
-    for aggregate, members in _lag_groups(sw).items():
+    for aggregate, members in lag_groups(sw).items():
         number = sw.lag_ids.get(-aggregate) if aggregate < 0 else None
         if number is not None:
             lag_id_of[aggregate] = number
@@ -84,7 +84,7 @@ async def api_switch_ports(ip: str) -> dict:
         port: info for (sw_ip, port), info in rt.flap_by_port.items()
         if sw_ip == ip
     }
-    external = {port for sw_ip, port in _uplink_ports() if sw_ip == ip}
+    external = {port for sw_ip, port in uplink_ports() if sw_ip == ip}
     lldp_by_port: dict[int, list[dict]] = {}
     for neighbor in sw.lldp_neighbors:
         if neighbor.local_ifindex is None:
@@ -114,10 +114,10 @@ async def api_switch_ports(ip: str) -> dict:
             "speed_mbps": p.speed_mbps,
             "pvid": sw.port_pvid.get(p.if_index, 0),
             "lag": member_of.get(p.if_index, ""),
-            "in_mbps": _round(r.in_mbps if r else None),
-            "out_mbps": _round(r.out_mbps if r else None),
-            "errors_per_min": _round(r.errors_per_min if r else None),
-            "discards_per_min": _round(r.discards_per_min if r else None),
+            "in_mbps": round_or_none(r.in_mbps if r else None),
+            "out_mbps": round_or_none(r.out_mbps if r else None),
+            "errors_per_min": round_or_none(r.errors_per_min if r else None),
+            "discards_per_min": round_or_none(r.discards_per_min if r else None),
             # When the numbers above were measured, and how long ago.
             # None in both means this port has never been measured at
             # all — the one case "—" is allowed to mean.
@@ -133,7 +133,7 @@ async def api_switch_ports(ip: str) -> dict:
             # and the addresses they are copies of: one of them points
             # at that device's adapter, several at the port (v0.8.5)
             "suspect_macs": rt.suspect_by_port.get((ip, name), []),
-            "suspect_samples": _copy_samples(
+            "suspect_samples": copy_samples(
                 _copy_counts(rt.suspect_by_port.get((ip, name), []))
             ),
             # link-state transitions inside the flap window
@@ -171,7 +171,7 @@ async def api_switch_ports(ip: str) -> dict:
         "columns": _column_report(ip),
         # …and the same honesty about loop detection: which profile
         # answered, or that the model does not report it at all
-        "loop_detection": _loop_report(sw),
+        "loop_detection": loop_report(sw),
         # When a measured rate stops being fresh (shown dimmed, with
         # its age) and when it stops being shown at all. The panel
         # needs both to tell "stale" from "never measured"; neither
@@ -200,7 +200,7 @@ def _aggregate_row(
     port that looked down. So: up when a member is up, the speed of
     the members that are up (as the link's, `_lag_info`), traffic,
     errors and discards summed — one member not measured and the sum
-    is not known either (`_sum_known`) — and as old as its oldest
+    is not known either (`sum_known`) — and as old as its oldest
     member's reading.
     """
     ports = [sw.ports[m] for m in members if m in sw.ports]
@@ -211,10 +211,10 @@ def _aggregate_row(
     ages = [age for _r, age in shown]
 
     def total(field: str) -> float | None:
-        value = _sum_known(
+        value = sum_known(
             None if r is None else getattr(r, field) for r in known
         )
-        return _round(value)
+        return round_or_none(value)
 
     stamps = [rates[m].ts for m, (_r, age) in zip(members, shown)
               if age is not None]
@@ -437,7 +437,7 @@ def _link_load(link: dict) -> dict | None:
         sw = rt.switch_data.get(link[side])
         if sw is None:
             continue
-        rates = rt.counter_store.current(link[side], max_age=_rates_hide_age())
+        rates = rt.counter_store.current(link[side], max_age=rates_hide_age())
         if not rates:
             continue
         names = lag.get(f"{side}_members") or [link[f"{side}_port"]]
@@ -449,8 +449,8 @@ def _link_load(link: dict) -> dict | None:
         ]
         if not found:
             continue
-        in_mbps = _sum_known(r.in_mbps for r in found)
-        out_mbps = _sum_known(r.out_mbps for r in found)
+        in_mbps = sum_known(r.in_mbps for r in found)
+        out_mbps = sum_known(r.out_mbps for r in found)
         if in_mbps is None and out_mbps is None:
             continue  # this side knows nothing; try the other one
         if flip:  # B's in is A's out and vice versa
@@ -460,8 +460,8 @@ def _link_load(link: dict) -> dict | None:
         # has to be able to say so.
         age = round(max(time.time() - r.ts for r in found))
         return {
-            "in_mbps": _round(in_mbps),
-            "out_mbps": _round(out_mbps),
+            "in_mbps": round_or_none(in_mbps),
+            "out_mbps": round_or_none(out_mbps),
             "age_seconds": age,
         }
     return None
@@ -497,11 +497,11 @@ async def api_topology() -> JSONResponse:
     # Fresh DB data: ping is updated more often than SNMP polls happen
     db_hosts = await asyncio.to_thread(rt.db.hosts_by_mac)
     hosts = [dict(h) for h in topo["hosts"]]
-    _merge_db_fields(hosts, db_hosts)
+    merge_db_fields(hosts, db_hosts)
     topo["hosts"] = hosts
     unlocated = [dict(h) for h in topo.get("unlocated", [])]
-    _merge_db_fields(unlocated, db_hosts)
-    _mark_recent(unlocated, db_hosts, time.time())
+    merge_db_fields(unlocated, db_hosts)
+    mark_recent(unlocated, db_hosts, time.time())
     topo["unlocated"] = unlocated
     # a bridge node answers "is it up?" like any other device
     bridges = []
@@ -519,7 +519,7 @@ async def api_topology() -> JSONResponse:
         bridges.append(bridge)
     topo["bridges"] = bridges
     # no config.yaml: the empty map says where it goes (v0.8.3)
-    missing = _config_missing()
+    missing = config_missing()
     if missing:
         topo["config_missing"] = missing
     topo["switches"] = [
@@ -531,7 +531,7 @@ async def api_topology() -> JSONResponse:
             # loop detection is polled at the counters cadence, not by
             # the scan the rest of this map comes from, so it is
             # attached per request rather than baked into the topology
-            "loop": _loop_report(rt.switch_data.get(sw["ip"])),
+            "loop": loop_report(rt.switch_data.get(sw["ip"])),
         }
         for sw in topo["switches"]
     ]
@@ -546,6 +546,6 @@ async def api_topology() -> JSONResponse:
             link["load"] = load
         links.append(link)
     topo["links"] = links
-    _attach_notes(topo, await asyncio.to_thread(rt.db.notes))
+    attach_notes(topo, await asyncio.to_thread(rt.db.notes))
     _attach_lag_ids(topo)
     return JSONResponse(topo)

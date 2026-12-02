@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from .. import signin
-from ..mapping.upkeep import _layout_anchors, _layout_node_ids
+from ..mapping.upkeep import layout_anchors, layout_node_ids
 from ..runtime import rt
 
 log = logging.getLogger("moonlan")
@@ -59,7 +59,7 @@ def _current_offsets(saved: dict[str, dict]) -> dict[str, dict]:
     is left out, and the node is laid out from the pinned ones like
     anything else.
     """
-    anchors = _layout_anchors()
+    anchors = layout_anchors()
     kept = {}
     for node_id, pos in saved.items():
         anchor = pos.get("anchor")
@@ -77,7 +77,7 @@ def _current_offsets(saved: dict[str, dict]) -> dict[str, dict]:
 async def api_layout() -> dict:
     """Saved node positions, and how they compare with the map."""
     saved = _current_offsets(await asyncio.to_thread(rt.db.layout))
-    present = _layout_node_ids()
+    present = layout_node_ids()
     return {
         "nodes": saved,
         "saved_at": await asyncio.to_thread(rt.db.layout_saved_at),
