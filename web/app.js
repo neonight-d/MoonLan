@@ -6987,7 +6987,9 @@ els.aboutClose.addEventListener("click", () => els.about.classList.add("hidden")
 
    What the map shows and how alarms rise, out of config.yaml and into
    the page. Every role opens it; what one may not change is there all
-   the same, greyed, with who may (v0.7.2: explain, do not hide). A
+   the same, greyed, with who may (v0.7.2: explain, do not hide) — or,
+   with "Hide menu items my role cannot use" on, hidden, a line saying
+   so in its place (v0.8.17). A
    section saves its own changes in one request. What was typed and not
    saved survives a language change and another panel opened over it;
    closing the panel asks first. */
@@ -7477,10 +7479,18 @@ function settingsSection(name, open) {
 function renderSettings() {
   if (!settingsData) return;
   const open = openSettingsSections();
-  els.settingsBody.replaceChildren(
-    // one's own notifications first, for every role
-    foldSection("mine", open, myNotificationsParts(), false),
-    ...settingsData.sections.map((name) => settingsSection(name, open)));
+  // one's own notifications first, for every role
+  const parts = [foldSection("mine", open, myNotificationsParts(), false)];
+  // the sections only an administrator changes (v0.8.17): hidden from
+  // the others by "Hide menu items my role cannot use", read-only with
+  // the setting off; which of them were open stays remembered
+  if (!settingsData.can_edit && hideUnavailable()) {
+    parts.push(h("p", { class: "set-meta set-hidden-note",
+                        text: fmt("setAdminHidden", { setting: t("hideUnavailable") }) }));
+  } else {
+    parts.push(...settingsData.sections.map((name) => settingsSection(name, open)));
+  }
+  els.settingsBody.replaceChildren(...parts);
   watchMyLink();
 }
 
