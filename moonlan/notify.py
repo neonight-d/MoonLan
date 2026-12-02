@@ -44,6 +44,7 @@ import asyncio
 import html
 import json
 import logging
+import re
 import smtplib
 import socket
 import time
@@ -70,6 +71,16 @@ MARKS = {
 }
 # what the Bot API says when it cannot read a message's markup
 UNPARSED = "can't parse entities"
+# An address Telegram shows as code (v0.8.17): not a link, copied with a
+# tap. IPv4 — four numbers 0-255 with no digit or dot around (a full
+# stop after one still ends a sentence), so an OID or a version is not
+# one, and a mask after it stays outside; a MAC — six pairs of hex
+# digits with colons, in either case. A time or a port has no match.
+_OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
+ADDRESS = re.compile(
+    rf"(?<![\d.]){_OCTET}(?:\.{_OCTET}){{3}}(?!\d|\.\d)"
+    r"|(?<![\w:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}(?!\w|:\w)"
+)
 
 
 def mark(severity: str, cleared: bool = False, head: str | None = None) -> str:
@@ -79,12 +90,20 @@ def mark(severity: str, cleared: bool = False, head: str | None = None) -> str:
     return MARKS["cleared"] if cleared else MARKS.get(severity, MARKS["info"])
 
 
+def addresses_as_code(line: str) -> str:
+    """An escaped line with its IPv4 and MAC addresses in <code>: there
+    is no &, < or > in an address, so the escaping stays whole"""
+    return ADDRESS.sub(lambda found: f"<code>{found.group()}</code>", line)
+
+
 def telegram_html(lines: list[str], sign: str) -> str:
     """A Telegram message in the Bot API's HTML: the mark and the first
-    line in bold, the rest as it is — everything escaped"""
+    line in bold, the rest as it is with the addresses as code —
+    everything escaped"""
     first, *rest = lines
     return "\n".join([f"{sign} <b>{html.escape(first, quote=False)}</b>",
-                      *(html.escape(line, quote=False) for line in rest)])
+                      *(addresses_as_code(html.escape(line, quote=False))
+                        for line in rest)])
 
 
 def visible_length(text: str) -> int:

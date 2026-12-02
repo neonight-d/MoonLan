@@ -9,6 +9,9 @@ characters are the visible text. Should Telegram refuse the markup, the
 same message goes once as plain text, and the log says so once. A mail
 and syslog stay plain text.
 
+v0.8.17: after the first line the IPv4 and MAC addresses are code —
+not a link Telegram opens as http://10.1.6.5, copied with a tap.
+
 Run with:  python -m unittest discover -s tests
 """
 
@@ -69,7 +72,7 @@ def notifier(bot=None, names_of=names) -> Notifier:
 
 def visible(markup: str) -> str:
     """What Telegram shows of a message in its HTML"""
-    return html.unescape(re.sub(r"</?b>", "", markup))
+    return html.unescape(re.sub(r"</?(b|code)>", "", markup))
 
 
 class MarkTest(unittest.TestCase):
@@ -95,12 +98,12 @@ class MarkTest(unittest.TestCase):
                 call = self.sent("port_hosts_down", subject, "critical", words, head="FLAPPING")
                 self.assertTrue(call["text"].startswith("🔁 <b>[MoonLan] FLAPPING — "))
 
-    def test_the_lines_after_the_first_are_as_before(self):
+    def test_the_lines_after_the_first_are_not_bold(self):
         subject, raised, _ = cases()["port_hosts_down"]
         call = self.sent("port_hosts_down", subject, "critical", raised)
         lines = call["text"].splitlines()
         self.assertEqual(len(lines), 3)
-        self.assertEqual(lines[1], "access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”")
+        self.assertEqual(lines[1], "access-sw-1 (<code>10.1.0.21</code>), port Gi0/8 “Room 2”")
         self.assertNotIn("<b>", "".join(lines[1:]))
 
 
@@ -116,14 +119,101 @@ class EscapeTest(unittest.TestCase):
         asyncio.run(notifier(bot, tricky).notify("port_hosts_down", subject, "critical", raised))
         markup = bot.calls[-1]["text"]
         self.assertNotIn("<script>", markup)
-        self.assertIn("&lt;script&gt; (10.1.0.21), port Gi0/8 “A &amp; B”", markup)
+        self.assertIn("&lt;script&gt; (<code>10.1.0.21</code>), port Gi0/8 “A &amp; B”", markup)
         self.assertEqual(visible(markup).splitlines()[1], "<script> (10.1.0.21), port Gi0/8 “A & B”")
-        # only the bold of the first line is markup
-        self.assertEqual(re.findall(r"<[^>]*>", markup), ["<b>", "</b>"])
+        # only the bold of the first line and the addresses are markup
+        self.assertEqual(set(re.findall(r"<[^>]*>", markup)), {"<b>", "</b>", "<code>", "</code>"})
+        self.assertEqual(re.findall(r"</?b>", markup), ["<b>", "</b>"])
 
     def test_the_title_too(self):
         markup = notify.telegram_html(["[MoonLan] a <i>title</i> & co", "x"], "🔵")
         self.assertEqual(markup, "🔵 <b>[MoonLan] a &lt;i&gt;title&lt;/i&gt; &amp; co</b>\nx")
+
+
+class AddressCodeTest(unittest.TestCase):
+    """IPv4 and MAC addresses as code (v0.8.17): not a link, copied
+    with a tap — only in Telegram's HTML, only after the title"""
+
+    def code(self, line):
+        return notify.telegram_html(["title 10.1.0.21", line], "🔵").splitlines()[1]
+
+    def test_what_is_an_address(self):
+        for line, markup in (
+            ("10.1.0.21", "<code>10.1.0.21</code>"),
+            ("0.0.0.0 and 255.255.255.255", "<code>0.0.0.0</code> and <code>255.255.255.255</code>"),
+            ("02:ee:00:00:07:01", "<code>02:ee:00:00:07:01</code>"),
+            ("02:EE:0a:Bb:07:01", "<code>02:EE:0a:Bb:07:01</code>"),
+            # a name from a note with an address in it — wrapped too
+            ("Printer 10.1.6.5", "Printer <code>10.1.6.5</code>"),
+            # next to a bracket and a comma
+            ("Printer, room 2 (10.1.6.5), 10.1.6.6, …",
+             "Printer, room 2 (<code>10.1.6.5</code>), <code>10.1.6.6</code>, …"),
+            ("(02:ee:00:00:07:01),", "(<code>02:ee:00:00:07:01</code>),"),
+            # a full stop after one ends the sentence
+            ("is down at 10.1.0.21.", "is down at <code>10.1.0.21</code>."),
+            # a mask stays outside
+            ("10.1.0.0/24", "<code>10.1.0.0</code>/24"),
+        ):
+            with self.subTest(line):
+                self.assertEqual(self.code(line), markup)
+
+    def test_what_is_not(self):
+        for line in ("1.3.6.1.4.1.171", "6.49.23", "13:11", "08:55:41", "1/18", "Gi0/4",
+                     "ether3", "256.1.1.1", "10.1.0.300", "10.1.0", "10.1.0.21.5",
+                     "1.10.1.0.21", "02:ee:00:00:07", "02:ee:00:00:07:01:aa", "02:ee:00:00:07:0g",
+                     "printer.example.org"):
+            with self.subTest(line):
+                self.assertEqual(self.code(line), line)
+
+    def test_the_samples_show_it(self):
+        samples = (Path(__file__).resolve().parent / "fixtures" / "notification-samples.txt")
+        lines = [line.split("telegram: ", 1)[1] for line in
+                 samples.read_text(encoding="utf-8").splitlines() if "  telegram: " in line]
+        rest = [line for line in lines if "<b>" not in line]
+        self.assertGreater(sum("<code>" in line for line in rest), 100)
+        self.assertFalse(any("<code>" in line for line in lines if "<b>" in line))
+        bare = re.compile(r"(?<![>\w.:])(\d+\.\d+\.\d+\.\d+|([0-9a-f]{2}:){5}[0-9a-f]{2})(?![<\w])")
+        self.assertEqual([line for line in rest if bare.search(line)], [])
+
+    def test_not_in_the_title(self):
+        first = notify.telegram_html(["[MoonLan] 10.1.0.21", "x"], "🔵").splitlines()[0]
+        self.assertEqual(first, "🔵 <b>[MoonLan] 10.1.0.21</b>")
+
+    def test_after_the_escaping(self):
+        self.assertEqual(self.code("<10.1.0.21> & 02:ee:00:00:07:01"),
+                         "&lt;<code>10.1.0.21</code>&gt; &amp; <code>02:ee:00:00:07:01</code>")
+
+    def test_the_tags_are_not_counted(self):
+        # compose() fits the visible text to the limit (v0.8.16) and the
+        # tags come after it: what Telegram shows is the composed text
+        limits = []
+        real = notify.compose
+
+        def compose(*args, **kwargs):
+            limits.append(kwargs.get("limit"))
+            notice = real(*args, **kwargs)
+            texts.append(notice.text())
+            return notice
+
+        texts = []
+        bot = Bot()
+        subject, raised, _ = cases()["port_hosts_down"]
+        with unittest.mock.patch.object(notify, "compose", compose):
+            asyncio.run(notifier(bot).notify("port_hosts_down", subject, "critical", raised))
+        markup = bot.calls[-1]["text"]
+        self.assertEqual(markup.count("<code>"), 6)  # the switch and five devices
+        self.assertEqual(limits, [TELEGRAM_LIMIT - 3])
+        self.assertEqual(visible(markup), "🔴 " + texts[0])
+
+    def test_the_plain_retry_and_the_check_have_none(self):
+        bot = Bot(refuse=lambda: refusal("Bad Request: can't parse entities: x"))
+        subject, raised, _ = cases()["port_hosts_down"]
+        with self.assertLogs("moonlan.notify", "WARNING"):
+            asyncio.run(notifier(bot).notify("port_hosts_down", subject, "critical", raised))
+        self.assertIn("<code>10.1.0.21</code>", bot.calls[0]["text"])
+        self.assertNotIn("<code>", bot.calls[1]["text"])
+        self.assertIn("(10.1.0.21)", bot.calls[1]["text"])
+        self.assertNotIn("<code>", notify.check_html("MoonLan: a test message"))
 
 
 class LengthTest(unittest.TestCase):
