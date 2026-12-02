@@ -1225,39 +1225,39 @@ one tree · cleared after 1 min 12 s
 ## port_flapping raise en names
 [MoonLan] WARNING — Port flapping
 access-sw-1 (10.1.0.21), port Gi0/3
-the link changed state 4 times in 10 min, last at 00:00:00
+the link changed state 4 times in 10 min, last at 00:00
   telegram: 🟠 <b>[MoonLan] WARNING — Port flapping</b>
   telegram: access-sw-1 (10.1.0.21), port Gi0/3
-  telegram: the link changed state 4 times in 10 min, last at 00:00:00
+  telegram: the link changed state 4 times in 10 min, last at 00:00
   mail: [MoonLan] WARNING — Port flapping: access-sw-1, port Gi0/3
-  syslog: [MoonLan] WARNING port_flapping “Port flapping”: access-sw-1 (10.1.0.21), port Gi0/3 — the link changed state 4 times in 10 min, last at 00:00:00
+  syslog: [MoonLan] WARNING port_flapping “Port flapping”: access-sw-1 (10.1.0.21), port Gi0/3 — the link changed state 4 times in 10 min, last at 00:00
 ## port_flapping raise en addresses
 [MoonLan] WARNING — Port flapping
 10.1.0.21, port Gi0/3
-the link changed state 4 times in 10 min, last at 00:00:00
+the link changed state 4 times in 10 min, last at 00:00
   telegram: 🟠 <b>[MoonLan] WARNING — Port flapping</b>
   telegram: 10.1.0.21, port Gi0/3
-  telegram: the link changed state 4 times in 10 min, last at 00:00:00
+  telegram: the link changed state 4 times in 10 min, last at 00:00
   mail: [MoonLan] WARNING — Port flapping: 10.1.0.21, port Gi0/3
-  syslog: [MoonLan] WARNING port_flapping “Port flapping”: 10.1.0.21, port Gi0/3 — the link changed state 4 times in 10 min, last at 00:00:00
+  syslog: [MoonLan] WARNING port_flapping “Port flapping”: 10.1.0.21, port Gi0/3 — the link changed state 4 times in 10 min, last at 00:00
 ## port_flapping raise ru names
 [MoonLan] ВНИМАНИЕ — Флаппинг порта
 access-sw-1 (10.1.0.21), порт Gi0/3
-линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+линк сменил состояние 4 раза за 10 мин, последний — в 00:00
   telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Флаппинг порта</b>
   telegram: access-sw-1 (10.1.0.21), порт Gi0/3
-  telegram: линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+  telegram: линк сменил состояние 4 раза за 10 мин, последний — в 00:00
   mail: [MoonLan] ВНИМАНИЕ — Флаппинг порта: access-sw-1, порт Gi0/3
-  syslog: [MoonLan] ВНИМАНИЕ port_flapping «Флаппинг порта»: access-sw-1 (10.1.0.21), порт Gi0/3 — линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+  syslog: [MoonLan] ВНИМАНИЕ port_flapping «Флаппинг порта»: access-sw-1 (10.1.0.21), порт Gi0/3 — линк сменил состояние 4 раза за 10 мин, последний — в 00:00
 ## port_flapping raise ru addresses
 [MoonLan] ВНИМАНИЕ — Флаппинг порта
 10.1.0.21, порт Gi0/3
-линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+линк сменил состояние 4 раза за 10 мин, последний — в 00:00
   telegram: 🟠 <b>[MoonLan] ВНИМАНИЕ — Флаппинг порта</b>
   telegram: 10.1.0.21, порт Gi0/3
-  telegram: линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+  telegram: линк сменил состояние 4 раза за 10 мин, последний — в 00:00
   mail: [MoonLan] ВНИМАНИЕ — Флаппинг порта: 10.1.0.21, порт Gi0/3
-  syslog: [MoonLan] ВНИМАНИЕ port_flapping «Флаппинг порта»: 10.1.0.21, порт Gi0/3 — линк сменил состояние 4 раза за 10 мин, последний — в 00:00:00
+  syslog: [MoonLan] ВНИМАНИЕ port_flapping «Флаппинг порта»: 10.1.0.21, порт Gi0/3 — линк сменил состояние 4 раза за 10 мин, последний — в 00:00
 ## port_flapping clear en names
 [MoonLan] CLEARED — Port flapping
 access-sw-1 (10.1.0.21), port Gi0/3
@@ -1297,39 +1297,39 @@ access-sw-1 (10.1.0.21), порт Gi0/3
 ## loop_detected raise en names
 [MoonLan] CRITICAL — Loop detected
 access-sw-1 (10.1.0.21), port Gi0/4
-Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+Loop Detection reports a loop (raw status 2) since 00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
   telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
   telegram: access-sw-1 (10.1.0.21), port Gi0/4
-  telegram: Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+  telegram: Loop Detection reports a loop (raw status 2) since 00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
   mail: [MoonLan] CRITICAL — Loop detected: access-sw-1, port Gi0/4
-  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
 ## loop_detected raise en addresses
 [MoonLan] CRITICAL — Loop detected
 10.1.0.21, port Gi0/4
-Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+Loop Detection reports a loop (raw status 2) since 00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
   telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
   telegram: 10.1.0.21, port Gi0/4
-  telegram: Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+  telegram: Loop Detection reports a loop (raw status 2) since 00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
   mail: [MoonLan] CRITICAL — Loop detected: 10.1.0.21, port Gi0/4
-  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 00:00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 00:00. The port is blocked by the switch, the switch releases it 60 s after the loop is gone
 ## loop_detected raise ru names
 [MoonLan] КРИТИЧНО — Петля на порту
 access-sw-1 (10.1.0.21), порт Gi0/4
-Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+Loop Detection сообщает о петле (сырой статус 2) с 00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
   telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
   telegram: access-sw-1 (10.1.0.21), порт Gi0/4
-  telegram: Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: access-sw-1, порт Gi0/4
-  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
 ## loop_detected raise ru addresses
 [MoonLan] КРИТИЧНО — Петля на порту
 10.1.0.21, порт Gi0/4
-Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+Loop Detection сообщает о петле (сырой статус 2) с 00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
   telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
   telegram: 10.1.0.21, порт Gi0/4
-  telegram: Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: 10.1.0.21, порт Gi0/4
-  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 00:00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
+  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 00:00. Коммутатор заблокировал порт и освободит его через 60 с после того, как петля пропадёт
 ## loop_detected clear en names
 [MoonLan] CLEARED — Loop detected
 access-sw-1 (10.1.0.21), port Gi0/4
@@ -1582,42 +1582,42 @@ Printer, room 2 (10.1.6.5)
   telegram: не отвечает на пинг с 07:55
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: 10.1.6.5
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: 10.1.6.5 — не отвечает на пинг с 07:55
-## moment today seconds en names
+## moment today loop en names
 [MoonLan] CRITICAL — Loop detected
 access-sw-1 (10.1.0.21), port Gi0/4
-Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
+Loop Detection reports a loop (raw status 2) since 07:55. The port is blocked by the switch
   telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
   telegram: access-sw-1 (10.1.0.21), port Gi0/4
-  telegram: Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
+  telegram: Loop Detection reports a loop (raw status 2) since 07:55. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: access-sw-1, port Gi0/4
-  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
-## moment today seconds en addresses
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 07:55. The port is blocked by the switch
+## moment today loop en addresses
 [MoonLan] CRITICAL — Loop detected
 10.1.0.21, port Gi0/4
-Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
+Loop Detection reports a loop (raw status 2) since 07:55. The port is blocked by the switch
   telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
   telegram: 10.1.0.21, port Gi0/4
-  telegram: Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
+  telegram: Loop Detection reports a loop (raw status 2) since 07:55. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: 10.1.0.21, port Gi0/4
-  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 07:55:41. The port is blocked by the switch
-## moment today seconds ru names
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 07:55. The port is blocked by the switch
+## moment today loop ru names
 [MoonLan] КРИТИЧНО — Петля на порту
 access-sw-1 (10.1.0.21), порт Gi0/4
-Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
+Loop Detection сообщает о петле (сырой статус 2) с 07:55. Коммутатор заблокировал порт
   telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
   telegram: access-sw-1 (10.1.0.21), порт Gi0/4
-  telegram: Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 07:55. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: access-sw-1, порт Gi0/4
-  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
-## moment today seconds ru addresses
+  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 07:55. Коммутатор заблокировал порт
+## moment today loop ru addresses
 [MoonLan] КРИТИЧНО — Петля на порту
 10.1.0.21, порт Gi0/4
-Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
+Loop Detection сообщает о петле (сырой статус 2) с 07:55. Коммутатор заблокировал порт
   telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
   telegram: 10.1.0.21, порт Gi0/4
-  telegram: Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 07:55. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: 10.1.0.21, порт Gi0/4
-  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 07:55:41. Коммутатор заблокировал порт
+  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 07:55. Коммутатор заблокировал порт
 ## moment today at en names
 [MoonLan] CRITICAL — Mass host outage
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
@@ -1690,42 +1690,42 @@ Printer, room 2 (10.1.6.5)
   telegram: не отвечает на пинг с 08:55 14 июня
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: 10.1.6.5
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: 10.1.6.5 — не отвечает на пинг с 08:55 14 июня
-## moment yesterday seconds en names
+## moment yesterday loop en names
 [MoonLan] CRITICAL — Loop detected
 access-sw-1 (10.1.0.21), port Gi0/4
-Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
+Loop Detection reports a loop (raw status 2) since 08:55 on 14 Jun. The port is blocked by the switch
   telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
   telegram: access-sw-1 (10.1.0.21), port Gi0/4
-  telegram: Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
+  telegram: Loop Detection reports a loop (raw status 2) since 08:55 on 14 Jun. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: access-sw-1, port Gi0/4
-  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
-## moment yesterday seconds en addresses
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55 on 14 Jun. The port is blocked by the switch
+## moment yesterday loop en addresses
 [MoonLan] CRITICAL — Loop detected
 10.1.0.21, port Gi0/4
-Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
+Loop Detection reports a loop (raw status 2) since 08:55 on 14 Jun. The port is blocked by the switch
   telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
   telegram: 10.1.0.21, port Gi0/4
-  telegram: Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
+  telegram: Loop Detection reports a loop (raw status 2) since 08:55 on 14 Jun. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: 10.1.0.21, port Gi0/4
-  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55:41 on 14 Jun. The port is blocked by the switch
-## moment yesterday seconds ru names
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55 on 14 Jun. The port is blocked by the switch
+## moment yesterday loop ru names
 [MoonLan] КРИТИЧНО — Петля на порту
 access-sw-1 (10.1.0.21), порт Gi0/4
-Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
+Loop Detection сообщает о петле (сырой статус 2) с 08:55 14 июня. Коммутатор заблокировал порт
   telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
   telegram: access-sw-1 (10.1.0.21), порт Gi0/4
-  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55 14 июня. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: access-sw-1, порт Gi0/4
-  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
-## moment yesterday seconds ru addresses
+  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55 14 июня. Коммутатор заблокировал порт
+## moment yesterday loop ru addresses
 [MoonLan] КРИТИЧНО — Петля на порту
 10.1.0.21, порт Gi0/4
-Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
+Loop Detection сообщает о петле (сырой статус 2) с 08:55 14 июня. Коммутатор заблокировал порт
   telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
   telegram: 10.1.0.21, порт Gi0/4
-  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55 14 июня. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: 10.1.0.21, порт Gi0/4
-  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 14 июня. Коммутатор заблокировал порт
+  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55 14 июня. Коммутатор заблокировал порт
 ## moment yesterday at en names
 [MoonLan] CRITICAL — Mass host outage
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”
@@ -1798,42 +1798,42 @@ Printer, room 2 (10.1.6.5)
   telegram: не отвечает на пинг с 08:55 15 июня 2026
   mail: [MoonLan] ВНИМАНИЕ — Хост недоступен: 10.1.6.5
   syslog: [MoonLan] ВНИМАНИЕ host_down «Хост недоступен»: 10.1.6.5 — не отвечает на пинг с 08:55 15 июня 2026
-## moment last year seconds en names
+## moment last year loop en names
 [MoonLan] CRITICAL — Loop detected
 access-sw-1 (10.1.0.21), port Gi0/4
-Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
+Loop Detection reports a loop (raw status 2) since 08:55 on 15 Jun 2026. The port is blocked by the switch
   telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
   telegram: access-sw-1 (10.1.0.21), port Gi0/4
-  telegram: Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
+  telegram: Loop Detection reports a loop (raw status 2) since 08:55 on 15 Jun 2026. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: access-sw-1, port Gi0/4
-  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
-## moment last year seconds en addresses
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: access-sw-1 (10.1.0.21), port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55 on 15 Jun 2026. The port is blocked by the switch
+## moment last year loop en addresses
 [MoonLan] CRITICAL — Loop detected
 10.1.0.21, port Gi0/4
-Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
+Loop Detection reports a loop (raw status 2) since 08:55 on 15 Jun 2026. The port is blocked by the switch
   telegram: 🔴 <b>[MoonLan] CRITICAL — Loop detected</b>
   telegram: 10.1.0.21, port Gi0/4
-  telegram: Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
+  telegram: Loop Detection reports a loop (raw status 2) since 08:55 on 15 Jun 2026. The port is blocked by the switch
   mail: [MoonLan] CRITICAL — Loop detected: 10.1.0.21, port Gi0/4
-  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55:41 on 15 Jun 2026. The port is blocked by the switch
-## moment last year seconds ru names
+  syslog: [MoonLan] CRITICAL loop_detected “Loop detected”: 10.1.0.21, port Gi0/4 — Loop Detection reports a loop (raw status 2) since 08:55 on 15 Jun 2026. The port is blocked by the switch
+## moment last year loop ru names
 [MoonLan] КРИТИЧНО — Петля на порту
 access-sw-1 (10.1.0.21), порт Gi0/4
-Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
+Loop Detection сообщает о петле (сырой статус 2) с 08:55 15 июня 2026. Коммутатор заблокировал порт
   telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
   telegram: access-sw-1 (10.1.0.21), порт Gi0/4
-  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55 15 июня 2026. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: access-sw-1, порт Gi0/4
-  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
-## moment last year seconds ru addresses
+  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: access-sw-1 (10.1.0.21), порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55 15 июня 2026. Коммутатор заблокировал порт
+## moment last year loop ru addresses
 [MoonLan] КРИТИЧНО — Петля на порту
 10.1.0.21, порт Gi0/4
-Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
+Loop Detection сообщает о петле (сырой статус 2) с 08:55 15 июня 2026. Коммутатор заблокировал порт
   telegram: 🔴 <b>[MoonLan] КРИТИЧНО — Петля на порту</b>
   telegram: 10.1.0.21, порт Gi0/4
-  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
+  telegram: Loop Detection сообщает о петле (сырой статус 2) с 08:55 15 июня 2026. Коммутатор заблокировал порт
   mail: [MoonLan] КРИТИЧНО — Петля на порту: 10.1.0.21, порт Gi0/4
-  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55:41 15 июня 2026. Коммутатор заблокировал порт
+  syslog: [MoonLan] КРИТИЧНО loop_detected «Петля на порту»: 10.1.0.21, порт Gi0/4 — Loop Detection сообщает о петле (сырой статус 2) с 08:55 15 июня 2026. Коммутатор заблокировал порт
 ## moment last year at en names
 [MoonLan] CRITICAL — Mass host outage
 access-sw-1 (10.1.0.21), port Gi0/8 “Room 2”

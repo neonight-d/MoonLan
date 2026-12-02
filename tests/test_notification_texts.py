@@ -26,6 +26,7 @@ Run with:  python -m unittest discover -s tests
 import asyncio
 import logging
 import os
+import re
 import sys
 import time
 import unittest
@@ -200,7 +201,9 @@ def events():
     for word, at in MOMENTS:
         yield (f"moment {word}", "host_down", PRINTER.mac,
                Text("host_down.raise", device=PRINTER, since=at), {"now": M})
-        yield (f"moment {word} seconds", "loop_detected", f"{ACCESS}:Gi0/4",
+        # a loop's template writes its moment with seconds in the saved
+        # text (!S); a notification never does (v0.8.17)
+        yield (f"moment {word} loop", "loop_detected", f"{ACCESS}:Gi0/4",
                Text("loop_detected.raise", switch=Switch(ACCESS, "access-sw-1"), port="Gi0/4",
                     raw="2", since=at, recovery=""), {"now": M})
         yield (f"moment {word} at", "port_hosts_down", f"{ACCESS}:Gi0/8",
@@ -251,6 +254,22 @@ class SamplesTest(UtcTest):
         for index, (old, new) in enumerate(zip(kept, lines)):
             self.assertEqual(new, old, f"line {index + 1} of {SAMPLES.name}")
         self.assertEqual(len(lines), len(kept))
+
+    def test_no_seconds_in_any_notification(self):
+        # v0.8.17: Telegram, mail and syslog alike, in either zone; the
+        # pairs of a MAC are not a time
+        clock = re.compile(r"(?<![\w:])\d{2}:\d{2}:\d{2}(?![\w:])")
+        for zone in ("UTC", "Europe/Moscow"):
+            os.environ["TZ"] = zone
+            time.tzset()
+            with self.subTest(zone):
+                lines = samples()
+                self.assertEqual([line for line in lines if clock.search(line)], [])
+                self.assertTrue(any(re.search(r"\b\d{2}:\d{2}\b", line) for line in lines))
+        os.environ["TZ"] = "UTC"
+        time.tzset()
+        self.assertTrue(clock.search("since 07:55:41"))
+        self.assertFalse(clock.search("02:ee:00:00:00:08"))
 
     def test_the_look_of_a_raise_and_a_clear(self):
         subject, raised, cleared = cases()["port_hosts_down"]
@@ -375,7 +394,6 @@ class MomentTest(unittest.TestCase):
                 self.assertEqual(when(at - DAY, "since", "en", M), f"since {clock} on 14 Jun")
                 self.assertEqual(when(at - 365 * DAY, "at", "ru", M), f"15 июня 2026 в {clock}")
                 self.assertEqual(when(at - 365 * DAY, "at", "en", M), f"on 15 Jun 2026 at {clock}")
-                self.assertEqual(when(at, "since", "ru", M, seconds=True), f"с {clock}:41")
                 self.assertEqual(when(0, "at", "en", M), "at ?")
 
     def test_the_day_turns_at_local_midnight(self):

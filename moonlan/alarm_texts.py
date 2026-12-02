@@ -23,8 +23,9 @@ own: !w a moment ("2026-11-30 14:05"), !S a moment with seconds, !T the
 time of day or "?" for none, !D a date, !W a configured window ("2h",
 "10m"), !H how long something held ("1 m 12 s"). A format spec of
 "#one|few|many" writes the number with the word in its plural form
-("#one|other" in English). A Text among the parameters is written in
-the same language as the one holding it.
+("#one|other" in English). In a notification !w, !S and !T all write
+the moment by when(), without the seconds (v0.8.17). A Text among the
+parameters is written in the same language as the one holding it.
 
 `compose()` puts a notification together (v0.8.15): the head line with
 the title of the type, the line of what it is about — a switch, its
@@ -764,19 +765,20 @@ def moment(ts: float) -> str:
 
 
 def when(ts: float | None, how: str = "at", lang: str = "en",
-         now: float | None = None, seconds: bool = False) -> str:
+         now: float | None = None) -> str:
     """A moment as a notification says it, its preposition included:
     "at 08:55", "on 1 Dec at 08:55", "since 08:55 on 1 Dec 2025"; in
     Russian "в 08:55", "1 декабря в 08:55", "с 08:55 1 декабря 2025".
     Today and this year are the service's local time, as alarms.message
-    writes its moments; `how` is "at" or "since". No moment: "at ?"."""
+    writes its moments; `how` is "at" or "since". No moment: "at ?".
+    Never the seconds (v0.8.17): the saved text has them."""
     words = MOMENTS.get(lang, MOMENTS["en"])
     how = "since" if how == "since" else "at"
     if not ts:
         return words["at"].format(clock="?")
     at = time.localtime(ts)
     today = time.localtime(time.time() if now is None else now)
-    clock = time.strftime("%H:%M:%S" if seconds else "%H:%M", at)
+    clock = time.strftime("%H:%M", at)
     if (at.tm_year, at.tm_yday) == (today.tm_year, today.tm_yday):
         return words[how].format(clock=clock)
     day = f"{at.tm_mday} {MONTHS.get(lang, MONTHS['en'])[at.tm_mon - 1]}"
@@ -790,7 +792,6 @@ class _Moment:
     """A moment a notification's template writes with when()"""
 
     ts: float | None
-    seconds: bool = False
 
 
 # ---------- Text ----------
@@ -840,7 +841,7 @@ class _Writer(string.Formatter):
 
     def convert_field(self, value, conversion):
         if self.notice and conversion in ("w", "S", "T"):
-            return _Moment(value, seconds=conversion != "w")
+            return _Moment(value)
         if conversion == "w":
             return moment(value)
         if conversion == "S":
@@ -857,7 +858,7 @@ class _Writer(string.Formatter):
 
     def format_field(self, value, format_spec):
         if isinstance(value, _Moment):
-            return when(value.ts, format_spec or "at", self.lang, self.now, value.seconds)
+            return when(value.ts, format_spec or "at", self.lang, self.now)
         if isinstance(value, Text):
             return _write(value.key, value.params, self.lang, self.names, self.width,
                           self.notice, self.now)
