@@ -676,8 +676,8 @@ WORDS: dict[str, dict[str, str]] = {
     },
 }
 
-# The units of a duration: seconds, minutes, hours
-UNITS = {"en": ("s", "min", "h"), "ru": ("с", "мин", "ч")}
+# The units of a duration: seconds, minutes, hours, days
+UNITS = {"en": ("s", "min", "h", "d"), "ru": ("с", "мин", "ч", "дн")}
 
 # A moment in a notification (v0.8.16): today the time alone, this year
 # with the day, another year with the year too — the preposition with it
@@ -705,7 +705,7 @@ def window(seconds: float, lang: str = "en") -> str:
     """A configured window: whole hours or whole minutes"""
     seconds = int(seconds)
     if lang != "en":
-        _s, minutes, hours = UNITS.get(lang, UNITS["en"])
+        _s, minutes, hours, _d = UNITS.get(lang, UNITS["en"])
         if seconds % 3600 == 0:
             return f"{seconds // 3600} {hours}"
         return f"{seconds // 60} {minutes}"
@@ -730,15 +730,18 @@ def held(seconds: float, lang: str = "en") -> str:
 
 def duration(seconds: float, lang: str = "en") -> str:
     """How long an alarm lasted, for a notification read off the page:
-    "45 s", "1 min 12 s", "2 h 5 min" — the page's fmtDuration is
-    shorter ("1m"), too short for a message on its own"""
-    s, minutes, hours = UNITS.get(lang, UNITS["en"])
+    "45 s", "1 min 12 s", "2 h 5 min", "75 d 14 h" — the page's
+    fmtDuration is shorter ("1m"), too short for a message on its own.
+    The two largest units, the second one even at zero ("3 d 0 h")."""
+    s, minutes, hours, days = UNITS.get(lang, UNITS["en"])
     seconds = max(0, int(seconds))
     if seconds < 60:
         return f"{seconds} {s}"
     if seconds < 3600:
         return f"{seconds // 60} {minutes} {seconds % 60} {s}"
-    return f"{seconds // 3600} {hours} {(seconds % 3600) // 60} {minutes}"
+    if seconds < 86400:
+        return f"{seconds // 3600} {hours} {(seconds % 3600) // 60} {minutes}"
+    return f"{seconds // 86400} {days} {(seconds % 86400) // 3600} {hours}"
 
 
 def plural(n, forms: list[str], lang: str) -> str:

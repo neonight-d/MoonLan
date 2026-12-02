@@ -6847,13 +6847,6 @@ async function openAbout() {
   renderAbout();
 }
 
-// "3 d 4 h" for a service up for days, "2 h 5 m" for less
-function fmtUptime(seconds) {
-  const days = Math.floor(seconds / 86400);
-  if (!days) return fmtDuration(seconds);
-  return days + t("durD") + " " + Math.floor((seconds % 86400) / 3600) + t("durH");
-}
-
 /* A sentence with links in it: "Built with {claude} by {anthropic}" */
 function withLinks(text, links) {
   return text.split(/(\{\w+\})/).map((part) => {
@@ -6927,7 +6920,7 @@ function renderAbout() {
       ["Python", data.server.python],
       [t("aboutOs"), data.server.os],
       [t("aboutUptime"), fmt("aboutUptimeSince", {
-        uptime: fmtUptime(data.server.uptime), time: fmtTime(data.server.started_at),
+        uptime: fmtDuration(data.server.uptime), time: fmtTime(data.server.started_at),
       })],
       [t("aboutSignIn"), t(data.server.sign_in ? "aboutSignInOn" : "aboutSignInOff")],
       ["HTTPS", t("aboutHttps_" + data.server.https)],
@@ -9469,13 +9462,15 @@ function drawPulse(ctx) {
   ctx.restore();
 }
 
+// "45s", "12m", "2h 5m", "75d 14h" (v0.8.17: days, as the uptime had)
 function fmtDuration(seconds) {
   seconds = Math.max(0, Math.floor(seconds));
   if (seconds < 60) return seconds + t("durS");
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return minutes + t("durM");
   const hours = Math.floor(minutes / 60);
-  return hours + t("durH") + " " + (minutes % 60) + t("durM");
+  if (hours < 24) return hours + t("durH") + " " + (minutes % 60) + t("durM");
+  return Math.floor(hours / 24) + t("durD") + " " + (hours % 24) + t("durH");
 }
 
 /* One alarms request; also picks up the flap window for the tooltip */
@@ -9666,8 +9661,8 @@ function stpReasonText(sw) {
     root: p.root || t("stpReasonEmpty"),
     cost: p.cost,
     changes: p.changes,
-    since: p.since == null ? "—" : fmtUptime(p.since),
-    uptime: p.uptime == null ? "—" : fmtUptime(p.uptime),
+    since: p.since == null ? "—" : fmtDuration(p.since),
+    uptime: p.uptime == null ? "—" : fmtDuration(p.uptime),
     count: p.count,
     neighbours: (p.neighbours || []).map(switchName).join(", "),
   });

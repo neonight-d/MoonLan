@@ -38,7 +38,7 @@ import service_fixture  # noqa: E402,F401  (a config for server)
 from moonlan import alarm_names, server  # noqa: E402
 from moonlan.alarm_texts import (  # noqa: E402
     TELEGRAM_LIMIT, Address, Bridge, Device, Devices, Lag, Port, Switch, Text,
-    compose, duration, one_line, when,
+    compose, duration, held, one_line, when,
 )
 from moonlan.alarms import (  # noqa: E402
     FLAP_TYPES, SEVERITIES, _mass_text, stale_cleared_words, stale_switch_message,
@@ -393,11 +393,37 @@ class MomentTest(unittest.TestCase):
 
 
 class DurationTest(unittest.TestCase):
-    def test_the_three_ranges(self):
+    def test_the_four_ranges(self):
         for seconds, en, ru in ((45, "45 s", "45 с"), (72, "1 min 12 s", "1 мин 12 с"),
-                                (7500, "2 h 5 min", "2 ч 5 мин")):
+                                (7500, "2 h 5 min", "2 ч 5 мин"),
+                                (75 * 86400 + 14 * 3600 + 59, "75 d 14 h", "75 дн 14 ч")):
             self.assertEqual(duration(seconds, "en"), en)
             self.assertEqual(duration(seconds, "ru"), ru)
+
+    def test_the_borders(self):
+        # v0.8.17: days; the second unit is written at zero too
+        for seconds, en, ru in ((59, "59 s", "59 с"), (60, "1 min 0 s", "1 мин 0 с"),
+                                (3599, "59 min 59 s", "59 мин 59 с"),
+                                (3600, "1 h 0 min", "1 ч 0 мин"),
+                                (86399, "23 h 59 min", "23 ч 59 мин"),
+                                (86400, "1 d 0 h", "1 дн 0 ч"),
+                                (3 * 86400, "3 d 0 h", "3 дн 0 ч"),
+                                (1814 * 3600 + 60, "75 d 14 h", "75 дн 14 ч")):
+            with self.subTest(seconds):
+                self.assertEqual(duration(seconds, "en"), en)
+                self.assertEqual(duration(seconds, "ru"), ru)
+
+    def test_the_english_held_is_the_saved_text(self):
+        # plain() writes it; it has no days
+        for seconds, text in ((45, "45 s"), (72, "1 m 12 s"), (7500, "2 h 5 m"),
+                              (1814 * 3600 + 60, "1814 h 1 m")):
+            self.assertEqual(held(seconds, "en"), text)
+        self.assertEqual(held(1814 * 3600 + 60, "ru"), "75 дн 14 ч")
+
+    def test_a_loop_gone_after_days(self):
+        lasted = Text("loop_detected.held", seconds=1814 * 3600 + 60)
+        self.assertEqual(lasted.render("en"), " after 1814 h 1 m")
+        self.assertEqual(lasted.render("ru"), " через 75 дн 14 ч")
 
     def test_russian_plurals(self):
         for n, word in ((1, "1 устройство замолчало"), (3, "3 устройства замолчали"),
