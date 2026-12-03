@@ -1,3 +1,3 @@
 """MoonLan — builds a local network map from SNMP data."""
 
-__version__ = "0.8.17"
+__version__ = "0.8.18"
