@@ -145,7 +145,8 @@ const lines = (cls, parts) => {
     def test_the_account_card_switch(self):
         out = self.run_page(
             "asRole('viewer'); const box = deviceSettings();"
-            "const input = box.children.find((c) => c.tag === 'label').children[0];"
+            # the box's label: the format of times has one too (v0.8.18)
+            "const input = box.children.find((c) => c.tag === 'label' && c.children[0].tag === 'input').children[0];"
             "els.arrangeBtn = fake('button'); fitHeader = () => {};"
             "els.moreMenu = fake('div'); els.moreMenu.classList.add('hidden');"
             "input.checked = false; input.dispatch = null;"

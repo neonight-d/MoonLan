@@ -4,10 +4,10 @@ Five sections of Settings (map, polling, thresholds, channels,
 recipients) only an administrator changes: /api/settings says
 can_edit: false to everybody else. With "Hide menu items my role cannot
 use" on — the default — a viewer, a user or the console sees only "My
-notifications" and one dim line saying the others are hidden; with it
-off, all six, the five read-only with setAdminOnly, as before. An
-administrator, and everybody while sign-in is off, sees all six either
-way. Turning the setting draws open Settings again, and the sections
+notifications", "On this device" (v0.8.18) and one dim line saying the
+others are hidden; with it off, all seven, the five read-only with
+setAdminOnly, as before. An administrator, and everybody while sign-in
+is off, sees all seven either way. Turning the setting draws open Settings again, and the sections
 that were open stay open. The API does not change.
 
 Run with:  python -m unittest discover -s tests
@@ -77,7 +77,9 @@ out.lineRu = fmt("setAdminHidden", { setting: t("hideUnavailable") });
 __done(out);
 """
 
-ALL = ["mine", "map", "polling", "thresholds", "channels", "recipients"]
+# "On this device" (v0.8.18) after "My notifications", for everybody
+ALL = ["mine", "device", "map", "polling", "thresholds", "channels", "recipients"]
+OWN = ["mine", "device"]
 
 
 @unittest.skipUnless(NODE, "node is not installed")
@@ -96,7 +98,7 @@ class SettingsByRoleTest(unittest.TestCase):
         for role in ("viewer", "user"):
             with self.subTest(role):
                 seen = self.out[role]["hidden"]
-                self.assertEqual(seen["sections"], ["mine"])
+                self.assertEqual(seen["sections"], OWN)
                 self.assertEqual(seen["note"], self.out["line"])
                 self.assertEqual((seen["readonly"], seen["save"]), ([], 0))
 
@@ -125,7 +127,7 @@ class SettingsByRoleTest(unittest.TestCase):
 
     def test_turning_the_setting_draws_it_again(self):
         self.assertEqual(self.out["turnedOff"]["sections"], ALL)
-        self.assertEqual(self.out["turnedOn"]["sections"], ["mine"])
+        self.assertEqual(self.out["turnedOn"]["sections"], OWN)
 
     def test_the_open_sections_are_remembered(self):
         # polling was open before the sections were hidden, and is open

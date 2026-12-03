@@ -219,6 +219,10 @@ function setLang(newLang) {
   renderSidebar();
   renderGraph();
   // every panel and dialog that is open, in the new language
+  redrawOpenPanels();
+}
+
+function redrawOpenPanels() {
   for (const [panel, redraw] of panelRedraws) {
     if (!panel.classList.contains("hidden")) redraw();
   }
@@ -304,6 +308,8 @@ function setHideUnavailable(on) {
   if (!els.alarms.classList.contains("hidden") && lastAlarms) renderAlarms();
   if (!els.notesPanel.classList.contains("hidden") && notesPanelShows === "orphans") renderOrphans();
   if (!els.settings.classList.contains("hidden")) renderSettings();
+  // the same box in the account card (v0.8.18: and in Settings)
+  if (!els.account.classList.contains("hidden")) renderAccount();
   fitHeader();
 }
 
@@ -1549,13 +1555,14 @@ function renderAccount() {
   ].filter(Boolean));
 }
 
-/* The account card's settings of this browser (v0.8.15): the language
-   — on a computer; a phone has it in More, right above the card — and
-   whether the menus show what the role cannot use */
-function deviceSettings() {
-  const box = h("input", { type: "checkbox", class: "hide-unavailable" });
-  box.checked = hideUnavailable();
-  box.addEventListener("change", () => setHideUnavailable(box.checked));
+/* The settings of this browser (v0.8.15): the language — on a
+   computer; a phone has it in More, right above the card — the format
+   of dates and times (v0.8.18) and, while sign-in is on, whether the
+   menus show what the role cannot use. The account card has them under
+   "On this device", and so has Settings (v0.8.18), for every role and
+   with sign-in off, where there is no card: `inSettings` gives the
+   parts without the card's heading, the section's button is one. */
+function deviceSettings(inSettings = false) {
   let language = null;
   if (!isPhone()) {
     const langs = h("span", { class: "lang-switch account-lang", role: "group", "aria-label": t("langSwitch") });
@@ -1568,11 +1575,35 @@ function deviceSettings() {
     language = h("div", { class: "device-setting device-lang" },
       h("span", { text: t("langLabel") }), langs);
   }
-  return h("section", { class: "device-settings" },
-    h("h4", { text: t("onThisDevice") }),
+  const format = h("select", { class: "time-format" },
+    ...TIME_FORMATS.map((value) => h("option", {
+      value, selected: value === timeFormat(), text: timeFormatOption(value),
+    })));
+  format.addEventListener("change", () => setTimeFormat(format.value));
+  const parts = [
     language,
-    h("label", { class: "device-setting" }, box, " " + t("hideUnavailable")),
-    h("p", { class: "hint-line", text: t("hideUnavailableHint") }));
+    h("label", { class: "device-setting device-select" }, h("span", { text: t("timeFormatLabel") }), format),
+  ];
+  // without sign-in everybody is an administrator: nothing to hide
+  if (me && me.sign_in) {
+    const box = h("input", { type: "checkbox", class: "hide-unavailable" });
+    box.checked = hideUnavailable();
+    box.addEventListener("change", () => setHideUnavailable(box.checked));
+    parts.push(
+      h("label", { class: "device-setting" }, box, " " + t("hideUnavailable")),
+      h("p", { class: "hint-line", text: t("hideUnavailableHint") }));
+  }
+  if (inSettings) return parts.filter(Boolean);
+  return h("section", { class: "device-settings" },
+    h("h4", { text: t("onThisDevice") }), ...parts);
+}
+
+/* A format in the list, with what it makes of the time now: "ISO 8601
+   — 2026-12-03 11:50:49"; relative, of five minutes ago */
+function timeFormatOption(format) {
+  const now = Date.now() / 1000;
+  const example = withTimeFormat(format, () => fmtTime(format === "relative" ? now - 300 : now));
+  return t("timeFormat_" + format) + " — " + example;
 }
 
 /* Keys: the name, what it may do, when added and last used — and a
@@ -1591,10 +1622,10 @@ function keyList(keys, remove) {
       key.unconfirmed
         ? h("span", { class: "bad", text: t("keyUnconfirmed") })
         : t(key.passwordless ? "keyPasswordlessShort" : "keySecondShort"),
-      " · " + [
-        fmt("keyAddedOn", { date: fmtDate(key.created_at) }),
-        key.last_used ? fmt("keyUsedOn", { date: fmtTime(key.last_used) }) : t("keyNeverUsed"),
-      ].join(" · ")))));
+      " · " + fmt("keyAddedOn", { date: fmtDate(key.created_at) }) + " · ",
+      key.last_used
+        ? stampTime(h("span"), key.last_used, "time", () => fmt("keyUsedOn", { date: fmtTime(key.last_used) }))
+        : t("keyNeverUsed")))));
 }
 
 async function removeOwnKey(key) {
@@ -1685,7 +1716,8 @@ function userState(user) {
   const parts = [];
   if (user.disabled) parts.push(h("span", { class: "bad", text: t("stateDisabled") }));
   else if (user.locked_until > now) {
-    parts.push(h("span", { class: "bad", text: fmt("stateLocked", { time: fmtTime(user.locked_until) }) }));
+    parts.push(stampTime(h("span", { class: "bad" }), user.locked_until, "time",
+      () => fmt("stateLocked", { time: fmtTime(user.locked_until) })));
   } else parts.push(t("stateActive"));
   if (user.must_change) parts.push(t("stateMustChange"));
   const keys = (user.passkeys || []).length;
@@ -1706,7 +1738,7 @@ function userState(user) {
     }));
   }
   parts.push(user.last_login
-    ? fmt("userLastLogin", { time: fmtTime(user.last_login) })
+    ? stampTime(h("span"), user.last_login, "time", () => fmt("userLastLogin", { time: fmtTime(user.last_login) }))
     : t("userNever"));
   parts.push(fmt("userSessions", { n: user.sessions }));
   const line = h("div", { class: "state" });
@@ -3124,11 +3156,12 @@ function refusalText(answer) {
    as the second source it is, not merged into the one-off result. */
 function monitorText(monitor) {
   if (!monitor || monitor.ping_up == null) return t("monitorNone");
+  // markup, for a relative moment's element (v0.8.18)
   if (monitor.ping_up) {
-    return fmt("monitorUp", { time: fmtTime(monitor.last_ping_ok) });
+    return fmtHtml("monitorUp", { time: timeHtml(monitor.last_ping_ok) });
   }
   return monitor.last_ping_ok
-    ? fmt("monitorDown", { time: fmtTime(monitor.last_ping_ok) })
+    ? fmtHtml("monitorDown", { time: timeHtml(monitor.last_ping_ok) })
     : t("monitorNever");
 }
 
@@ -3400,35 +3433,213 @@ function statusColor(h) {
   return h.ping_up ? colors.ok : colors.dim;
 }
 
-function fmtTime(ts) {
-  return ts ? new Date(ts * 1000).toLocaleString(locale()) : "—";
+/* ---------- dates and times (v0.8.18) ----------
+
+   Every date and time the page writes goes through the helpers below,
+   and they write it in the format this browser chose under "On this
+   device": as the page's language has it (`auto`, what the page always
+   did), 24-hour, ISO 8601, 12-hour, or — for a moment a person reads
+   in passing, fmtTime and fmtDayTime — relative, "5 min ago". Kept in
+   this browser; a value it does not know is `auto`. Durations
+   (fmtDuration) and the times in notifications (the server's) are not
+   dates and do not change. */
+const TIME_FORMAT_KEY = "moonlan-time-format";
+const TIME_FORMATS = ["auto", "dmy24", "iso", "mdy12", "relative"];
+let timeFormatChoice = (() => {
+  let kept = null;
+  try {
+    kept = localStorage.getItem(TIME_FORMAT_KEY);
+  } catch (e) {
+    kept = null;
+  }
+  return TIME_FORMATS.includes(kept) ? kept : "auto";
+})();
+
+function timeFormat() {
+  return timeFormatChoice;
+}
+
+/* What `build` writes in another format — the exact time in the
+   tooltip of a relative one, the examples of the choice */
+function withTimeFormat(format, build) {
+  const was = timeFormatChoice;
+  timeFormatChoice = format;
+  try {
+    return build();
+  } finally {
+    timeFormatChoice = was;
+  }
+}
+
+const pad2 = (n) => String(n).padStart(2, "0");
+
+function timeParts(ts) {
+  const d = new Date(ts * 1000);
+  return { y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(),
+           h: d.getHours(), mi: d.getMinutes(), s: d.getSeconds() };
+}
+
+/* "03.12.2026", "2026-12-03", "12/3/2026" — without the year "03.12",
+   "12-03", "12/3" */
+function fixedDate(p, format, year) {
+  if (format === "iso") return (year ? p.y + "-" : "") + pad2(p.mo) + "-" + pad2(p.d);
+  if (format === "mdy12") return p.mo + "/" + p.d + (year ? "/" + p.y : "");
+  return pad2(p.d) + "." + pad2(p.mo) + (year ? "." + p.y : "");
+}
+
+/* "11:50:49", "11:50:49 AM" — without the seconds "11:50", "11:50 AM" */
+function fixedClock(p, format, seconds) {
+  const tail = seconds ? ":" + pad2(p.s) : "";
+  if (format === "mdy12") {
+    return (p.h % 12 || 12) + ":" + pad2(p.mi) + tail + (p.h < 12 ? " AM" : " PM");
+  }
+  return pad2(p.h) + ":" + pad2(p.mi) + tail;
+}
+
+/* A format of its own, or null for the language's */
+function fixedFormat() {
+  const format = timeFormat();
+  return format === "auto" || format === "relative" ? null : format;
+}
+
+/* "just now", "5 min ago", "3 h ago", "2 d ago" — or null: a week and
+   older, and a moment ahead of this computer's clock, are written as
+   the language has them */
+function relativeTime(ts) {
+  const ago = Date.now() / 1000 - ts;
+  if (!(ago >= 0) || ago >= 7 * 86400) return null;
+  if (ago < 60) return t("relJustNow");
+  if (ago < 3600) return fmt("relMinutes", { n: Math.floor(ago / 60) });
+  if (ago < 86400) return fmt("relHours", { n: Math.floor(ago / 3600) });
+  return fmt("relDays", { n: Math.floor(ago / 86400) });
+}
+
+/* The moment as the page's language writes it: `auto`, and the exact
+   time in the tooltip of a relative one */
+function autoTime(ts) {
+  return new Date(ts * 1000).toLocaleString(locale());
+}
+
+/* A moment. `absolute`: a document that outlives the page — the
+   exported sheet — says when, never "5 min ago". */
+function fmtTime(ts, absolute) {
+  if (!ts) return "—";
+  if (timeFormat() === "relative" && !absolute) {
+    const ago = relativeTime(ts);
+    if (ago) return ago;
+  }
+  const format = fixedFormat();
+  if (!format) return autoTime(ts);
+  const p = timeParts(ts);
+  return fixedDate(p, format, true) + " " + fixedClock(p, format, true);
 }
 
 function fmtDate(ts) {
-  return ts ? new Date(ts * 1000).toLocaleDateString(locale()) : "—";
+  if (!ts) return "—";
+  const format = fixedFormat();
+  if (!format) return new Date(ts * 1000).toLocaleDateString(locale());
+  return fixedDate(timeParts(ts), format, true);
 }
 
 /* "22.11": the day a record was last seen (v0.8.7) */
 function fmtDay(ts) {
-  return ts
-    ? new Date(ts * 1000).toLocaleDateString(locale(), { day: "2-digit", month: "2-digit" })
-    : "—";
+  if (!ts) return "—";
+  const format = fixedFormat();
+  if (!format) {
+    return new Date(ts * 1000).toLocaleDateString(locale(), { day: "2-digit", month: "2-digit" });
+  }
+  return fixedDate(timeParts(ts), format, false);
 }
 
-/* "22.11 14:20": a moment a card names in passing (v0.8.7) */
-function fmtDayTime(ts) {
-  return ts
-    ? new Date(ts * 1000).toLocaleString(locale(), {
-        day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
-      })
-    : "—";
+/* "22.11 14:20": a moment a card names in passing (v0.8.7);
+   `absolute` as fmtTime's */
+function fmtDayTime(ts, absolute) {
+  if (!ts) return "—";
+  if (timeFormat() === "relative" && !absolute) {
+    const ago = relativeTime(ts);
+    if (ago) return ago;
+  }
+  const format = fixedFormat();
+  if (!format) {
+    return new Date(ts * 1000).toLocaleString(locale(), {
+      day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+    });
+  }
+  const p = timeParts(ts);
+  return fixedDate(p, format, false) + " " + fixedClock(p, format, false);
 }
 
 /* "14:20" */
 function fmtClock(ts) {
-  return ts
-    ? new Date(ts * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })
-    : "—";
+  if (!ts) return "—";
+  const format = fixedFormat();
+  if (!format) {
+    return new Date(ts * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+  }
+  return fixedClock(timeParts(ts), format, false);
+}
+
+/* "14:20:05": the header's short status, when a code or a link runs out */
+function clock(ts) {
+  const format = fixedFormat();
+  if (!format) return new Date(ts * 1000).toLocaleTimeString(locale());
+  return fixedClock(timeParts(ts), format, true);
+}
+
+/* A moment that stands in an element of its own — a journal entry, an
+   alarm, a line of a card. Relative, the element keeps the moment in
+   data-ts, says it again every 30 seconds in place (tickTimes) and has
+   the exact time in its tooltip. `build` is for a sentence the moment
+   is a part of: it writes the whole of it, and is kept for the tick. */
+const timeBuilders = new WeakMap();
+
+function stampTime(el, ts, kind = "time", build = null) {
+  const say = build || (() => (kind === "daytime" ? fmtDayTime(ts) : fmtTime(ts)));
+  el.textContent = say();
+  if (ts && timeFormat() === "relative" && relativeTime(ts)) {
+    el.dataset.ts = String(ts);
+    el.dataset.tsKind = kind;
+    el.title = withTimeFormat("auto", say);
+    if (build) timeBuilders.set(el, build);
+  }
+  return el;
+}
+
+function timeEl(ts, kind = "time") {
+  return stampTime(document.createElement("span"), ts, kind);
+}
+
+/* The same for a card drawn as markup */
+function timeHtml(ts, kind = "time") {
+  const text = kind === "daytime" ? fmtDayTime(ts) : fmtTime(ts);
+  if (!(ts && timeFormat() === "relative" && relativeTime(ts))) return text;
+  return html`<span data-ts="${String(ts)}" data-ts-kind="${kind}" title="${autoTime(ts)}">${text}</span>`;
+}
+
+/* Every 30 seconds, relative: the moments on the screen said again,
+   in place — no panel drawn again, nothing asked of the server */
+function tickTimes() {
+  if (timeFormat() !== "relative") return;
+  for (const el of document.querySelectorAll("[data-ts]")) {
+    const ts = Number(el.dataset.ts);
+    const build = timeBuilders.get(el);
+    el.textContent = build ? build()
+      : el.dataset.tsKind === "daytime" ? fmtDayTime(ts) : fmtTime(ts);
+  }
+  updateScanStatus();
+}
+
+/* The format chosen: kept, and everything on the screen written in it */
+function setTimeFormat(format) {
+  timeFormatChoice = TIME_FORMATS.includes(format) ? format : "auto";
+  try {
+    localStorage.setItem(TIME_FORMAT_KEY, timeFormatChoice);
+  } catch (e) {
+    /* kept for this page only */
+  }
+  updateScanStatus();
+  renderSidebar();
+  redrawOpenPanels();
 }
 
 /* ---------- where a switch's data comes from (v0.8.7) ----------
@@ -3503,20 +3714,18 @@ function fmtAge(seconds) {
     : fmt("ageHours", { h: hours });
 }
 
-function clock(ts) {
-  return new Date(ts * 1000).toLocaleTimeString(locale());
-}
-
 /* The status line, in two lengths (see fitHeader): the whole sentence,
    and a short form the header falls back to when one row would not
    hold everything. The sentence, and why, are always in the tooltip. */
-function setScanStatus(full, short, cls, hint) {
+function setScanStatus(full, short, cls, hint, ts) {
   els.scanStatus.className = "status" + (cls ? " " + cls : "");
   els.scanStatus.replaceChildren(
     h("span", { class: "st-full", text: full }),
     h("span", { class: "st-short", text: short })
   );
-  els.scanStatus.title = hint ? full + "\n\n" + hint : full;
+  // "5 min ago" says when to the minute only in the tooltip (v0.8.18)
+  const exact = ts && timeFormat() === "relative" ? "\n" + autoTime(ts) : "";
+  els.scanStatus.title = full + exact + (hint ? "\n\n" + hint : "");
   renderStatusButton(full, short, cls, hint);
   fitHeader();
 }
@@ -3557,13 +3766,12 @@ function renderStatusCard() {
   const late = topology.scan_over_budget || [];
   if (statusInfo.cls === "partial" && late.length) {
     const byIp = Object.fromEntries((topology.switches || []).map((sw) => [sw.ip, sw]));
-    parts.push(h("ul", { class: "status-card-late" }, ...late.map((ip) =>
-      h("li", {
-        text: fmt("statusLate", {
-          name: switchName(ip),
-          when: byIp[ip] && byIp[ip].polled_at ? fmtTime(byIp[ip].polled_at) : "—",
-        }),
-      }))));
+    parts.push(h("ul", { class: "status-card-late" }, ...late.map((ip) => {
+      const at = byIp[ip] && byIp[ip].polled_at;
+      return stampTime(h("li"), at, "time", () => fmt("statusLate", {
+        name: switchName(ip), when: at ? fmtTime(at) : "—",
+      }));
+    })));
   }
   if (statusInfo.hint) parts.push(h("p", { class: "status-card-hint", text: statusInfo.hint }));
   els.statusCardBody.replaceChildren(...parts);
@@ -3593,7 +3801,7 @@ function updateScanStatus() {
       fmt("serviceOffline", {
         time: topology.last_scan ? fmtTime(topology.last_scan) : t("noData"),
       }),
-      t("serviceOfflineShort"), "offline", t("serviceOfflineHint")
+      t("serviceOfflineShort"), "offline", t("serviceOfflineHint"), topology.last_scan
     );
     return;
   }
@@ -3613,10 +3821,9 @@ function updateScanStatus() {
   // started. It now says so, and keeps the map from the last good one.
   if (topology.last_error) {
     setScanStatus(
-      t("scanFailed") +
-        new Date(topology.last_error_ts * 1000).toLocaleString(locale()),
+      t("scanFailed") + fmtTime(topology.last_error_ts),
       fmt("scanFailedShort", { time: clock(topology.last_error_ts) }),
-      "failed", topology.last_error
+      "failed", topology.last_error, topology.last_error_ts
     );
     return;
   }
@@ -3624,8 +3831,7 @@ function updateScanStatus() {
     setScanStatus(t("noData"), t("noData"));
     return;
   }
-  let full =
-    t("scanPrefix") + new Date(topology.last_scan * 1000).toLocaleString(locale());
+  let full = t("scanPrefix") + fmtTime(topology.last_scan);
   // Switches the last scan gave up waiting for. Worth seeing — their
   // part of the map is older than the rest — but not an alarm: they
   // answer, and nothing about them is being claimed. Short of room the
@@ -3638,7 +3844,8 @@ function updateScanStatus() {
     full, clock(topology.last_scan), late.length ? "partial" : "",
     late.length
       ? fmt("scanOverBudgetHint", { switches: late.map(switchName).join(", ") })
-      : ""
+      : "",
+    topology.last_scan
   );
 }
 
@@ -4448,8 +4655,9 @@ function buildGraphData() {
     if (fromReading.length) {
       edge.color = { ...edge.color, opacity: Math.min(edge.color.opacity, 0.35) };
       edge.semantic.push("reading");
+      // a tooltip is where the exact time is, never "5 min ago" (v0.8.18)
       edge.title = fmt("byReadingFrom", {
-        time: fmtDayTime(Math.min(...fromReading.map((ip) => swPolledAt.get(ip) || 0))),
+        time: fmtDayTime(Math.min(...fromReading.map((ip) => swPolledAt.get(ip) || 0)), true),
       });
     }
     // a port STP is holding in discarding carries no traffic at all
@@ -6638,8 +6846,8 @@ async function printSchema({ contents, ports, notesTable, title, paper, orientat
   const legend = exportLegend(model);
   const meta = [
     t("sheetScan") + " " + (topology.last_scan
-      ? new Date(topology.last_scan * 1000).toLocaleString(locale()) : t("noData")),
-    t("sheetExported") + " " + new Date().toLocaleString(locale()),
+      ? fmtTime(topology.last_scan, true) : t("noData")),
+    t("sheetExported") + " " + fmtTime(Date.now() / 1000, true),
     me && me.name ? t("sheetBy") + " " + me.name : "",
     version ? "MoonLan " + version : "MoonLan",
   ].filter(Boolean);
@@ -6985,9 +7193,10 @@ function renderAbout() {
     rows([
       ["Python", data.server.python],
       [t("aboutOs"), data.server.os],
-      [t("aboutUptime"), fmt("aboutUptimeSince", {
-        uptime: fmtDuration(data.server.uptime), time: fmtTime(data.server.started_at),
-      })],
+      [t("aboutUptime"), stampTime(h("span"), data.server.started_at, "time", () =>
+        fmt("aboutUptimeSince", {
+          uptime: fmtDuration(data.server.uptime), time: fmtTime(data.server.started_at),
+        }))],
       [t("aboutSignIn"), t(data.server.sign_in ? "aboutSignInOn" : "aboutSignInOff")],
       ["HTTPS", t("aboutHttps_" + data.server.https)],
     ]),
@@ -7177,7 +7386,7 @@ function channelName(channel) {
 function settingWord(value, kind) {
   if (typeof value === "boolean") return t(value ? "valOn" : "valOff");
   if (Array.isArray(value)) return value.length ? value.map((v) => (SETTING_CHANNELS.includes(v) ? channelName(v) : v)).join(", ") : "—";
-  if (typeof value === "number") return value.toLocaleString(locale(), { maximumFractionDigits: 6 });
+  if (typeof value === "number") return new Intl.NumberFormat(locale(), { maximumFractionDigits: 6 }).format(value);
   return String(value);
 }
 
@@ -7210,13 +7419,15 @@ function settingErrorText(error, s) {
 // "changed by anna, 28.10.2026 13:05", or moved from config.yaml
 function settingChangedLine(s) {
   if (!s.updated_by && !s.updated_at) return null;
-  const time = fmtTime(s.updated_at);
-  const text = s.updated_by === "config.yaml"
-    ? fmt("setMovedAt", { time: time })
-    : s.updated_by
-    ? fmt("setChangedBy", { user: s.updated_by, time: time })
-    : fmt("setChangedAt", { time: time });
-  return h("div", { class: "set-meta", text: text });
+  const text = () => {
+    const time = fmtTime(s.updated_at);
+    return s.updated_by === "config.yaml"
+      ? fmt("setMovedAt", { time: time })
+      : s.updated_by
+      ? fmt("setChangedBy", { user: s.updated_by, time: time })
+      : fmt("setChangedAt", { time: time });
+  };
+  return stampTime(h("div", { class: "set-meta" }), s.updated_at, "time", text);
 }
 
 /* The label with its ⓘ, and the hint the ⓘ opens */
@@ -7547,6 +7758,9 @@ function renderSettings() {
   const open = openSettingsSections();
   // one's own notifications first, for every role
   const parts = [foldSection("mine", open, myNotificationsParts(), false)];
+  // this browser's own (v0.8.18): every role, sign-in on or off, never
+  // hidden — none of it is the server's
+  parts.push(foldSection("device", open, deviceSettings(true), false));
   // the sections only an administrator changes (v0.8.17): hidden from
   // the others by "Hide menu items my role cannot use", read-only with
   // the setting off; which of them were open stays remembered
@@ -7593,7 +7807,7 @@ async function loadMyNotifications() {
 function myErrorText(answer) {
   const code = (answer && answer.error) || "other";
   if (answer && answer.retry_at) {
-    return fmt("myErr_" + code, { time: new Date(answer.retry_at * 1000).toLocaleTimeString(locale()) });
+    return fmt("myErr_" + code, { time: clock(answer.retry_at) });
   }
   if (code === "wrong_code") return fmt("myErr_wrong_code", { n: answer.left });
   if (code === "channel_off") return t("channelWhy_" + answer.why);
@@ -7713,7 +7927,7 @@ function myEmail() {
       myBody({ address: pending.address }), again, loadMyNotifications));
     parts.push(
       h("p", { class: "set-meta", text: fmt("myCodeSent", {
-        address: pending.address, time: new Date(pending.expires_at * 1000).toLocaleTimeString(locale()),
+        address: pending.address, time: clock(pending.expires_at),
       }) }),
       h("div", { class: "set-input set-add" }, code, confirm),
       h("div", {}, again));
@@ -7768,7 +7982,7 @@ function myTelegram() {
         h("p", {}, h("a", { href: myLink.link, target: "_blank", rel: "noopener noreferrer", class: "my-link", text: myLink.link })),
         qr ? h("div", { class: "my-qr" }, qr) : null,
         h("p", { class: "set-meta", role: "status", text: fmt("myLinkUntil", {
-          time: new Date(link.expires_at * 1000).toLocaleTimeString(locale()),
+          time: clock(link.expires_at),
         }) }));
     } else {
       // made by this account in another page, or before a reload
@@ -7972,7 +8186,9 @@ function renderNoteSlot(nodeId, draft) {
     const rows = [];
     if (note.label) rows.push(h("dt", { text: t("noteLabel") }), h("dd", { class: "note-label", text: note.label }));
     if (note.note) rows.push(h("dt", { text: t("noteText") }), h("dd", { class: "note-text", text: note.note }));
-    parts.push(h("dl", { class: "note-dl" }, ...rows), h("p", { class: "note-meta", text: noteMeta(note) }));
+    parts.push(h("dl", { class: "note-dl" }, ...rows),
+      stampTime(h("p", { class: "note-meta" }), note.source === "import" ? null : note.updated_at,
+        "time", () => noteMeta(note)));
   }
   const button = h("button", { id: "note-btn", class: "panel-btn", type: "button", text: t("noteBtn") });
   roleButton(button, "user", noteBlock(nodeId));
@@ -8178,11 +8394,13 @@ function orphanRow(note) {
     note.label ? h("div", { class: "orphan-label", text: note.label }) : null,
     note.note ? h("div", { class: "orphan-note", text: note.note }) : null,
     h("div", { class: "orphan-where", text: nodeWords(note.node_id) }),
-    h("div", { class: "orphan-since", text: note.retired
-      ? t("orphanRetired")
-      : note.state === "missing"
-      ? fmt("orphanSince", { time: fmtTime(note.missing_since) })
-      : fmt("orphanImported", { date: fmtDate(note.updated_at) }) }),
+    stampTime(h("div", { class: "orphan-since" }),
+      !note.retired && note.state === "missing" ? note.missing_since : null, "time",
+      () => note.retired
+        ? t("orphanRetired")
+        : note.state === "missing"
+        ? fmt("orphanSince", { time: fmtTime(note.missing_since) })
+        : fmt("orphanImported", { date: fmtDate(note.updated_at) })),
     remove);
 }
 
@@ -8505,7 +8723,7 @@ function showDetails(nodeId) {
         <dt>${t("ipAddr")}</dt><dd>${sw.ip}</dd>
         <dt>${t("swPollBudget")}</dt><dd>${sw.budget_seconds} ${t("durS")}</dd>
         ${at ? html`<dt>${t("swSeenOn")}</dt><dd>${switchName(at.switch)} ${at.port}</dd>` : ""}
-        <dt>${t("lastReply")}</dt><dd>${fmtTime(sw.last_ping_ok)}</dd></dl>`;
+        <dt>${t("lastReply")}</dt><dd>${timeHtml(sw.last_ping_ok)}</dd></dl>`;
     } else {
       card = html`<h3>${sw.name}</h3>
         ${switchStateHint(sw)}${loop.supported === false
@@ -8515,9 +8733,9 @@ function showDetails(nodeId) {
         <dt>${t("bridgeMac")}</dt><dd>${sw.mac || "—"}</dd>
         ${vendorRow(sw)}
         <dt>${t("portsUpTotal")}</dt><dd>${sw.ports_up} / ${sw.ports_total}</dd>
-        <dt>${t("lastReply")}</dt><dd>${fmtTime(sw.last_ping_ok)}</dd>
+        <dt>${t("lastReply")}</dt><dd>${timeHtml(sw.last_ping_ok)}</dd>
         ${switchState(sw) !== "fresh"
-          ? html`<dt>${t("dataFrom")}</dt><dd>${fmtTime(sw.polled_at)}${
+          ? html`<dt>${t("dataFrom")}</dt><dd>${timeHtml(sw.polled_at)}${
               sw.over_budget_scans >= 2
                 ? " · " + fmt("staleSwitchScans", { n: sw.over_budget_scans })
                 : ""
@@ -8534,7 +8752,7 @@ function showDetails(nodeId) {
     const group = (topology.offline_groups || []).find((g) => g.id === nodeId);
     if (!group) return;
     const members = topology.hosts.filter((h) => h.via === nodeId);
-    const rows = memberRows(members, hostLabel, (h) => fmtTime(h.last_seen));
+    const rows = memberRows(members, hostLabel, (h) => timeHtml(h.last_seen));
     card = html`<h3>${fmt("offlineGroupTitle", { n: group.count })}</h3>
       ${group.approximate
         ? hintKey("offlineGroupGuessHint")
@@ -8544,7 +8762,7 @@ function showDetails(nodeId) {
       ${group.via_name
         ? html`<dt>${t("behindBridge")}</dt><dd>${group.via_name}</dd>`
         : ""}
-      <dt>${t("lastSeenLabel")}</dt><dd>${fmtTime(group.last_seen_max)}</dd>
+      <dt>${t("lastSeenLabel")}</dt><dd>${timeHtml(group.last_seen_max)}</dd>
       </dl><ul class="offline-list">${rows}</ul>`;
   } else if (nodeId.startsWith("trunk:")) {
     const group = (topology.trunk_groups || []).find((g) => g.id === nodeId);
@@ -8602,7 +8820,7 @@ function showDetails(nodeId) {
       ${bridge.ip && !(bridge.mgmt_ips || []).includes(bridge.ip)
         ? html`<dt>${t("ipAddr")}</dt><dd>${bridge.ip}</dd>` : ""}
       ${bridge.ip
-        ? html`<dt>${t("lastReply")}</dt><dd>${fmtTime(bridge.last_ping_ok)}</dd>`
+        ? html`<dt>${t("lastReply")}</dt><dd>${timeHtml(bridge.last_ping_ok)}</dd>`
         : ""}
       ${(bridge.also_ips || []).length
         ? html`<dt>${t("sameDevice")}</dt><dd>${bridge.also_ips.join(", ")}</dd>`
@@ -8621,8 +8839,8 @@ function showDetails(nodeId) {
       ${bridge.shares_port || bridge.external
         ? ""
         : html`<dt>${t("devicesBehindPort")}</dt><dd>${bridge.host_count ?? 0}</dd>`}
-      <dt>${t("firstSeen")}</dt><dd>${fmtTime(bridge.first_seen)}</dd>
-      <dt>${t("lastSeenLabel")}</dt><dd>${fmtTime(bridge.last_seen)}</dd>
+      <dt>${t("firstSeen")}</dt><dd>${timeHtml(bridge.first_seen)}</dd>
+      <dt>${t("lastSeenLabel")}</dt><dd>${timeHtml(bridge.last_seen)}</dd>
       </dl>`;
   } else if (nodeId.startsWith("external:")) {
     const external = (topology.external_networks || []).find(
@@ -8707,7 +8925,7 @@ function showDetails(nodeId) {
       <dt>${t("name")}</dt><dd>${host.name || "—"}</dd>
       <dt>${t("ipAddr")}</dt><dd>${host.ip || "—"}</dd>
       <dt>${t("ipConfirmedLabel")}</dt><dd>${
-        host.ip_confirmed ? fmtTime(host.ip_confirmed) : t("ipNotConfirmed")
+        host.ip_confirmed ? timeHtml(host.ip_confirmed) : t("ipNotConfirmed")
       }</dd>
       <dt>${t("macAddr")}</dt><dd>${host.mac}${
         host.random_mac ? html` <span class="chip" title="${t("randomMacHint")}">${t("randomMac")}</span>` : ""
@@ -8735,12 +8953,12 @@ function showDetails(nodeId) {
         ? html`<dt>${t("mgmtIp")}</dt><dd>${addressList(host.lldp.mgmt_ips)}</dd>`
         : ""}
       ${routerInterfaces(host.router)}
-      <dt>${t("lastReply")}</dt><dd>${fmtTime(host.last_ping_ok)}</dd>
-      <dt>${t("lastSeenLabel")}</dt><dd>${fmtTime(host.last_seen)}</dd>
+      <dt>${t("lastReply")}</dt><dd>${timeHtml(host.last_ping_ok)}</dd>
+      <dt>${t("lastSeenLabel")}</dt><dd>${timeHtml(host.last_seen)}</dd>
       ${host.from_saved
-        ? html`<dt>${t("readingFrom")}</dt><dd>${fmtTime(host.reading_at)}</dd>`
+        ? html`<dt>${t("readingFrom")}</dt><dd>${timeHtml(host.reading_at)}</dd>`
         : ""}
-      ${offMap ? html`<dt>${t("lastArpLabel")}</dt><dd>${fmtTime(host.last_arp)}</dd>` : ""}
+      ${offMap ? html`<dt>${t("lastArpLabel")}</dt><dd>${timeHtml(host.last_arp)}</dd>` : ""}
       <dt>${t("firstSeen")}</dt><dd>${fmtDate(host.first_seen)}</dd></dl>
       <button type="button" id="monitor-btn" class="panel-btn${host.monitored ? " active" : ""}">
         ${host.monitored ? "★" : "☆"} ${t("monitorBtn")}</button>`;
@@ -9258,7 +9476,7 @@ function renderPorts(data) {
         chip.textContent = "⇅ " + p.flaps;
         chip.title = fmt("portFlappingHint", {
           n: p.flaps,
-          when: p.flaps_last ? fmtTime(p.flaps_last) : "—",
+          when: p.flaps_last ? fmtTime(p.flaps_last, true) : "—",
         });
         marks.append(" ", chip);
       }
@@ -9383,7 +9601,9 @@ function showLinkDetails(edgeId) {
     (sw) => (sw.ip === link.a || sw.ip === link.b) && MUTED_STATES.has(switchState(sw))
   );
   const readingAt = fromReading.length
-    ? " · " + fmt("byReadingFrom", { time: fmtDayTime(Math.min(...fromReading.map((sw) => sw.polled_at || 0))) })
+    ? html` · ${fmtHtml("byReadingFrom", {
+        time: timeHtml(Math.min(...fromReading.map((sw) => sw.polled_at || 0)), "daytime"),
+      })}`
     : "";
   rows.push(html`<dt>${t("linkSource")}</dt><dd title="${sourceHint}">${sourceLabel}${readingAt}</dd>`);
   const hints = [];
@@ -9648,7 +9868,7 @@ function renderAlarms() {
         });
         const since = document.createElement("span");
         since.className = "flap-since";
-        since.textContent = t("lastRaiseLabel") + " " + fmtTime(a.last_raise);
+        since.append(t("lastRaiseLabel") + " ", timeEl(a.last_raise));
         head.append(flap, since);
       }
       if (isActive) {
@@ -9700,9 +9920,8 @@ function renderAlarms() {
       }
       const sub = document.createElement("div");
       sub.className = "alarm-sub";
-      sub.textContent = isActive
-        ? fmtTime(a.ts_raised) + " · " + fmtDuration(now - a.ts_raised)
-        : fmtTime(a.ts_raised) + " · " + t("clearedAt") + fmtTime(a.ts_cleared);
+      if (isActive) sub.append(timeEl(a.ts_raised), " · " + fmtDuration(now - a.ts_raised));
+      else sub.append(timeEl(a.ts_raised), " · " + t("clearedAt"), timeEl(a.ts_cleared));
       li.append(sub);
       ul.append(li);
     }
@@ -10147,7 +10366,7 @@ function journalItem(ev) {
   const item = document.createElement("li");
   const time = document.createElement("span");
   time.className = "ev-time";
-  time.textContent = fmtTime(ev.ts);
+  stampTime(time, ev.ts);
   const type = document.createElement("span");
   type.className =
     {
@@ -11074,3 +11293,5 @@ loadMe();
 loadTopology();
 setInterval(loadTopology, REFRESH_MS);
 setInterval(watchLayoutMotion, 1000);
+// "5 min ago" kept true on the screen (v0.8.18)
+setInterval(tickTimes, 30 * 1000);

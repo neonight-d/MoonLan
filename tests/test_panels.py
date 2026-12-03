@@ -49,8 +49,12 @@ class RedrawTest(unittest.TestCase):
 
     def test_set_lang_asks_every_open_one(self):
         body = function("setLang")
-        self.assertIn("for (const [panel, redraw] of panelRedraws)", body)
-        self.assertIn('if (!panel.classList.contains("hidden")) redraw();', body)
+        # one loop, shared with a new format of times (v0.8.18)
+        self.assertIn("redrawOpenPanels();", body)
+        loop = function("redrawOpenPanels")
+        self.assertIn("for (const [panel, redraw] of panelRedraws)", loop)
+        self.assertIn('if (!panel.classList.contains("hidden")) redraw();', loop)
+        self.assertIn("redrawOpenPanels();", function("setTimeFormat"))
         # no panel named by hand any more
         self.assertNotIn("renderJournal", body)
 

@@ -1712,5 +1712,8 @@ body.gated .toolbar > button { display: none; }
 .device-settings { margin-top: 1rem; border-top: 1px solid var(--line, #2a3342); padding-top: 0.6rem; }
 .device-settings h4 { margin: 0 0 0.4rem; font-size: 0.85rem; color: var(--text-dim); font-weight: 600; }
 .device-setting { display: flex; gap: 0.4rem; align-items: center; cursor: pointer; }
+/* a choice of several (v0.8.18): the name, then the list */
+.device-select { flex-wrap: wrap; margin: 0.3rem 0; cursor: default; }
+.device-select select { max-width: 100%; }
 .context-menu-none { padding: 0.45rem 0.8rem; color: var(--text-dim); cursor: default; }
 .device-lang { justify-content: space-between; margin-bottom: 0.5rem; cursor: default; }
