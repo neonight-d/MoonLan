@@ -7,20 +7,46 @@
      Chrome, Edge, Opera and Safari, whose user agent says AppleWebKit.
      Firefox says it nowhere, on a computer or on Android, and keeps
      its own floating scrollbars.
-   - data-fonts: the set of fonts chosen under "On this device" — set
-     here, or the page is drawn in the default set first and then
-     changes. app.js sets it again when the set changes; its FONT_SETS
-     has the same four names, which tests/test_early.py holds to this
-     list. */
+   - data-font-ui and data-font-mono (v0.8.19): the text font and the
+     monospaced one chosen under "On this device" — a set, or "Custom…"
+     with a family of each kind — set here, or the page is drawn in the
+     default fonts first and then changes. data-fonts keeps the set's
+     name, or "custom". app.js sets them again when the choice changes;
+     its FONT_SETS, FONT_UI and FONT_MONO have the same names, which
+     tests/test_early.py holds to these tables. Anything unknown is the
+     default. */
 (function () {
   var root = document.documentElement;
   if (/AppleWebKit/.test(navigator.userAgent)) root.classList.add("webkit-scrollbars");
-  var sets = ["inter-dejavu", "inter-jetbrains", "noto", "system"];
-  var chosen = null;
-  try {
-    chosen = localStorage.getItem("moonlan-fonts");
-  } catch (e) {
-    chosen = null;
+  var SETS = {
+    "inter-dejavu": ["inter", "dejavu-mono"],
+    "inter-jetbrains": ["inter", "jetbrains-mono"],
+    "noto": ["noto-sans", "noto-mono"],
+    "adwaita": ["adwaita-sans", "adwaita-mono"],
+    "cantarell": ["cantarell", "dejavu-mono"],
+    "system": ["system", "system"]
+  };
+  var UI = ["inter", "adwaita-sans", "cantarell", "noto-sans", "system"];
+  var MONO = ["dejavu-mono", "jetbrains-mono", "adwaita-mono", "noto-mono", "system"];
+  var read = function (key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (e) {
+      return null;
+    }
+  };
+  var chosen = read("moonlan-fonts");
+  var pair = SETS["inter-dejavu"];
+  if (chosen === "custom") {
+    var ui = read("moonlan-font-ui");
+    var mono = read("moonlan-font-mono");
+    pair = [UI.indexOf(ui) >= 0 ? ui : pair[0], MONO.indexOf(mono) >= 0 ? mono : pair[1]];
+  } else if (Object.prototype.hasOwnProperty.call(SETS, chosen)) {
+    pair = SETS[chosen];
+  } else {
+    chosen = "inter-dejavu";
   }
-  root.setAttribute("data-fonts", sets.indexOf(chosen) >= 0 ? chosen : "inter-dejavu");
+  root.setAttribute("data-fonts", chosen);
+  root.setAttribute("data-font-ui", pair[0]);
+  root.setAttribute("data-font-mono", pair[1]);
 })();

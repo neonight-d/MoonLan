@@ -166,27 +166,47 @@ class SourceTest(unittest.TestCase):
             with self.subTest(value):
                 self.assertIn(value, ("var(--font-ui)", "var(--font-mono)", "inherit"))
 
-    def test_the_sets(self):
-        self.assertIn(":root,\n:root[data-fonts=\"inter-dejavu\"] {", STYLE)
-        for name, ui, mono in (("inter-jetbrains", '"Inter"', '"JetBrains Mono"'),
-                               ("noto", '"Noto Sans"', '"Noto Sans Mono"')):
-            block = css_block(f':root[data-fonts="{name}"]')
-            self.assertIn(f"--font-ui: {ui}, system-ui", block)
-            self.assertIn(f"--font-mono: {mono}, ", block)
-        system = css_block(':root[data-fonts="system"]')
-        self.assertIn('--font-ui: system-ui, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", sans-serif;', system)
+    def test_the_families(self):
+        # one attribute for each kind (v0.8.19), every family ending in
+        # the system's own
+        self.assertIn(':root,\n:root[data-font-ui="inter"] {', STYLE)
+        self.assertIn(':root,\n:root[data-font-mono="dejavu-mono"] {', STYLE)
+        for name, first in (("inter", '"Inter"'), ("adwaita-sans", '"Adwaita Sans"'),
+                            ("cantarell", '"Cantarell"'), ("noto-sans", '"Noto Sans"')):
+            block = css_block(f':root[data-font-ui="{name}"]')
+            self.assertIn(f"--font-ui: {first}, system-ui", block)
+        for name, first in (("dejavu-mono", '"DejaVu Sans Mono"'), ("jetbrains-mono", '"JetBrains Mono"'),
+                            ("adwaita-mono", '"Adwaita Mono"'), ("noto-mono", '"Noto Sans Mono"')):
+            block = css_block(f':root[data-font-mono="{name}"]')
+            self.assertIn(f"--font-mono: {first}, Consolas, ", block)
+        self.assertIn('--font-ui: system-ui, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", sans-serif;',
+                      css_block(':root[data-font-ui="system"]'))
         self.assertIn('--font-mono: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", '
-                      '"Liberation Mono", Menlo, monospace;', system)
+                      '"Liberation Mono", Menlo, monospace;', css_block(':root[data-font-mono="system"]'))
+        self.assertNotIn("data-fonts", STYLE)
         self.assertIn("button, input, select, textarea { font-family: inherit; }", STYLE)
+
+    def test_every_family_of_app_js_in_the_style(self):
+        for attr, table in (("data-font-ui", "FONT_UI"), ("data-font-mono", "FONT_MONO")):
+            block = APP[APP.index(f"const {table} = {{"):]
+            block = block[:block.index("\n};")]
+            for name in re.findall(r'^  "?([a-z-]+)"?: \{ family:', block, re.M):
+                with self.subTest((attr, name)):
+                    self.assertIn(f':root[{attr}="{name}"] {{', STYLE)
 
     def test_words(self):
         for lang in ("en", "ru"):
             table = strings(lang)
             for key in ("fontsLabel", "fontSamplePort", "fontSet_inter_dejavu", "fontSet_inter_jetbrains",
-                        "fontSet_noto", "fontSet_system"):
+                        "fontSet_noto", "fontSet_system", "fontSet_adwaita", "fontSet_cantarell",
+                        "fontSet_custom", "fontSetHint_inter_dejavu", "fontSetHint_adwaita",
+                        "fontSetHint_cantarell", "fontUiLabel", "fontMonoLabel", "fontFamily_system",
+                        "fontNoteGnome48", "fontNoteGnomeOld"):
                 with self.subTest((lang, key)):
                     self.assertTrue(table.get(key))
         self.assertEqual(strings("ru")["fontSet_system"], "Системные")
+        self.assertEqual(strings("ru")["fontSet_custom"], "Свой…")
+        self.assertEqual(strings("ru")["fontSetHint_cantarell"], "GNOME до 48")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
 /* MoonLan — night theme: dark sky, moonlight */
 
 /* The page's own fonts (v0.8.18), served by MoonLan: no internet. A
-   browser downloads only what the chosen set (html[data-fonts]) uses;
+   browser downloads only what the chosen pair (html[data-font-ui],
+   html[data-font-mono]) uses;
    the other declarations cost nothing. Where each file comes from,
    and what subset of it, is web/vendor/fonts/SOURCES.md. Inter and
    Noto Sans are variable, 400 to 700. */
@@ -117,28 +118,45 @@
   font-size: 15px;
 }
 
-/* The fonts (v0.8.18): a set chosen under "On this device", kept in
-   the browser and put on <html data-fonts> by app.js; the page reads
-   only these two variables. Each set ends in the system's own, which
-   also writes whatever a font lacks. The map's canvas has the same
-   lists in app.js (FONT_SETS), without ui-monospace: only Safari knows
-   it, and Chrome and Firefox wrote the map's addresses with serifs. */
+/* The fonts (v0.8.18): chosen under "On this device", kept in the
+   browser and put on <html> by early.js and app.js — since v0.8.19 a
+   text font (data-font-ui) and a monospaced one (data-font-mono), a
+   set's pair or one's own. The page reads only these two variables.
+   Each family ends in the system's own, which also writes whatever a
+   font lacks. The map's canvas has the same lists in app.js (FONT_UI,
+   FONT_MONO), without ui-monospace: only Safari knows it, and Chrome
+   and Firefox wrote the map's addresses with serifs. */
 :root,
-:root[data-fonts="inter-dejavu"] {
+:root[data-font-ui="inter"] {
   --font-ui: "Inter", system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif;
-  --font-mono: "DejaVu Sans Mono", Consolas, "Liberation Mono", Menlo, monospace;
 }
-:root[data-fonts="inter-jetbrains"] {
-  --font-ui: "Inter", system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif;
-  --font-mono: "JetBrains Mono", Consolas, "Liberation Mono", Menlo, monospace;
+:root[data-font-ui="adwaita-sans"] {
+  --font-ui: "Adwaita Sans", system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif;
 }
-:root[data-fonts="noto"] {
+:root[data-font-ui="cantarell"] {
+  --font-ui: "Cantarell", system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif;
+}
+:root[data-font-ui="noto-sans"] {
   --font-ui: "Noto Sans", system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif;
-  --font-mono: "Noto Sans Mono", Consolas, "Liberation Mono", Menlo, monospace;
 }
 /* as before v0.8.18, with the fall-backs a Windows or a Linux has */
-:root[data-fonts="system"] {
+:root[data-font-ui="system"] {
   --font-ui: system-ui, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", sans-serif;
+}
+:root,
+:root[data-font-mono="dejavu-mono"] {
+  --font-mono: "DejaVu Sans Mono", Consolas, "Liberation Mono", Menlo, monospace;
+}
+:root[data-font-mono="jetbrains-mono"] {
+  --font-mono: "JetBrains Mono", Consolas, "Liberation Mono", Menlo, monospace;
+}
+:root[data-font-mono="adwaita-mono"] {
+  --font-mono: "Adwaita Mono", Consolas, "Liberation Mono", Menlo, monospace;
+}
+:root[data-font-mono="noto-mono"] {
+  --font-mono: "Noto Sans Mono", Consolas, "Liberation Mono", Menlo, monospace;
+}
+:root[data-font-mono="system"] {
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace;
 }
 /* the controls take the page's font, not the browser's own */
@@ -1950,6 +1968,8 @@ body.gated .toolbar > button { display: none; }
 .device-select { flex-wrap: wrap; margin: 0.3rem 0; cursor: default; }
 .device-select .select-box { max-width: 100%; }
 .time-format-now { margin: -0.1rem 0 0.4rem; }
+/* "Custom…" (v0.8.19): a text font and a monospaced one, under the set */
+.device-sub { padding-left: 1rem; }
 /* the chosen fonts at work: a port, two addresses, a room */
 .font-sample { margin: 0 0 0.4rem; padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
 .font-sample-mono { font-family: var(--font-mono); }

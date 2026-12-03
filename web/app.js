@@ -1583,12 +1583,14 @@ function deviceSettings(inSettings = false) {
     className: "time-format", onChange: setTimeFormat,
   });
   const now = h("p", { class: "hint-line time-format-now", text: timeFormatNow() });
-  // the fonts (v0.8.18), and a line written in them
+  // the fonts (v0.8.18): a set, or "Custom…" and a family of each kind
+  // under it (v0.8.19); then a line written in them
   const fontsName = h("span", { text: t("fontsLabel") });
   const fonts = selectBox({
-    options: FONT_SET_NAMES.map((value) => ({ value, label: t("fontSet_" + value.replace("-", "_")) })),
+    options: FONT_SET_NAMES.map(fontSetOption),
     value: fontSet(), label: fontsName, className: "font-set", onChange: setFonts,
   });
+  const custom = fontSet() === "custom" ? customFontLists() : [];
   const sample = h("p", { class: "font-sample" },
     t("fontSamplePort") + " · ",
     h("span", { class: "font-sample-mono", text: "10.1.6.5" }), " · ",
@@ -1598,6 +1600,7 @@ function deviceSettings(inSettings = false) {
     h("label", { class: "device-setting device-select" }, formatName, format),
     now,
     h("label", { class: "device-setting device-select" }, fontsName, fonts),
+    ...custom,
     sample,
   ];
   // without sign-in everybody is an administrator: nothing to hide
@@ -1612,6 +1615,35 @@ function deviceSettings(inSettings = false) {
   if (inSettings) return parts.filter(Boolean);
   return h("section", { class: "device-settings" },
     h("h4", { text: t("onThisDevice") }), ...parts);
+}
+
+/* A set in the list: its fonts, and on a line of its own what it is
+   for — the default, GNOME 48+, GNOME before 48 */
+function fontSetOption(value) {
+  const key = value.replace("-", "_");
+  const hint = t("fontSetHint_" + key);
+  return { value, label: t("fontSet_" + key), hint: hint === "fontSetHint_" + key ? null : hint };
+}
+
+/* "Custom…": a list of the five text fonts and one of the five
+   monospaced, each name written in its own font — the browser fetches
+   a family when the list with its name is open */
+function customFontLists() {
+  const pair = fontPair();
+  const list = (kind, table, words) => {
+    const caption = h("span", { text: t(words) });
+    const box = selectBox({
+      value: pair[kind], label: caption, className: "font-" + kind,
+      options: Object.keys(table).map((value) => ({
+        value, label: table[value].family || t("fontFamily_system"),
+        font: table[value].list,
+        hint: table[value].note ? t(table[value].note) : null,
+      })),
+      onChange: (value) => setCustomFont(kind, value),
+    });
+    return h("label", { class: "device-setting device-select device-sub" }, caption, box);
+  };
+  return [list("ui", FONT_UI, "fontUiLabel"), list("mono", FONT_MONO, "fontMonoLabel")];
 }
 
 /* A format in the list: its name, and what it makes of the time now
@@ -3938,63 +3970,102 @@ function setTimeFormat(format) {
   redrawOpenPanels();
 }
 
-/* ---------- fonts (v0.8.18) ----------
+/* ---------- fonts (v0.8.18, a pair of one's own since v0.8.19) ----------
 
-   Three sets of the page's own fonts, in web/vendor/fonts and served
-   by MoonLan — Inter + DejaVu Sans Mono by default, Inter + JetBrains
-   Mono, Noto Sans + Noto Sans Mono — and the system's. A setting of
-   this browser, put on <html data-fonts>; style.css has the lists for
-   the page. The map is a canvas, which takes a font by name from its
-   own list: here, the same names without the generic family of the
-   system's monospace that only Safari knows; Chrome and Firefox,
-   given that one alone, drew the map's IP addresses in
-   their canvas default, Times New Roman or DejaVu Serif. A canvas
-   draws only a font already loaded, so both weights of both families
-   are loaded first, then every node and link takes them again. */
-// web/early.js reads the same key before the first paint and knows the
-// same four names (tests/test_early.py holds the two lists together)
+   The page's own fonts, in web/vendor/fonts and served by MoonLan,
+   and the system's. A text font and a monospaced one, chosen as a set
+   — Inter + DejaVu Sans Mono by default, Inter + JetBrains Mono, Noto
+   Sans + Noto Sans Mono, GNOME's Adwaita Sans + Adwaita Mono and
+   Cantarell + DejaVu Sans Mono, the system's — or one by one under
+   "Custom…". A setting of this browser, put on <html data-font-ui>
+   and <html data-font-mono>; style.css has the lists for the page.
+   The map is a canvas, which takes a font by name from its own list:
+   here, the same names without the generic family of the system's
+   monospace that only Safari knows; Chrome and Firefox, given that
+   one alone, drew the map's IP addresses in their canvas default,
+   Times New Roman or DejaVu Serif. A canvas draws only a font already
+   loaded, so both weights of both families are loaded first, then
+   every node and link takes them again. */
+// web/early.js reads the same keys before the first paint and knows the
+// same names (tests/test_early.py holds the tables together)
 const FONTS_KEY = "moonlan-fonts";
+const FONT_UI_KEY = "moonlan-font-ui";
+const FONT_MONO_KEY = "moonlan-font-mono";
 const UI_TAIL = 'system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif';
 const MONO_TAIL = 'Consolas, "Liberation Mono", Menlo, monospace';
-const FONT_SETS = {
-  "inter-dejavu": { ui: '"Inter", ' + UI_TAIL, mono: '"DejaVu Sans Mono", ' + MONO_TAIL,
-                    families: ["Inter", "DejaVu Sans Mono"] },
-  "inter-jetbrains": { ui: '"Inter", ' + UI_TAIL, mono: '"JetBrains Mono", ' + MONO_TAIL,
-                       families: ["Inter", "JetBrains Mono"] },
-  noto: { ui: '"Noto Sans", ' + UI_TAIL, mono: '"Noto Sans Mono", ' + MONO_TAIL,
-          families: ["Noto Sans", "Noto Sans Mono"] },
-  system: { ui: 'system-ui, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", sans-serif',
-            mono: '"Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace',
-            families: [] },
+const FONT_UI = {
+  inter: { family: "Inter", list: '"Inter", ' + UI_TAIL },
+  "adwaita-sans": { family: "Adwaita Sans", list: '"Adwaita Sans", ' + UI_TAIL, note: "fontNoteGnome48" },
+  cantarell: { family: "Cantarell", list: '"Cantarell", ' + UI_TAIL, note: "fontNoteGnomeOld" },
+  "noto-sans": { family: "Noto Sans", list: '"Noto Sans", ' + UI_TAIL },
+  system: { family: null, list: 'system-ui, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", sans-serif' },
 };
-const FONT_SET_NAMES = Object.keys(FONT_SETS);
-let fontSetChoice = (() => {
-  let kept = null;
+const FONT_MONO = {
+  "dejavu-mono": { family: "DejaVu Sans Mono", list: '"DejaVu Sans Mono", ' + MONO_TAIL },
+  "jetbrains-mono": { family: "JetBrains Mono", list: '"JetBrains Mono", ' + MONO_TAIL },
+  "adwaita-mono": { family: "Adwaita Mono", list: '"Adwaita Mono", ' + MONO_TAIL, note: "fontNoteGnome48" },
+  "noto-mono": { family: "Noto Sans Mono", list: '"Noto Sans Mono", ' + MONO_TAIL },
+  system: { family: null, list: '"Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace' },
+};
+const FONT_SETS = {
+  "inter-dejavu": { ui: "inter", mono: "dejavu-mono" },
+  "inter-jetbrains": { ui: "inter", mono: "jetbrains-mono" },
+  noto: { ui: "noto-sans", mono: "noto-mono" },
+  adwaita: { ui: "adwaita-sans", mono: "adwaita-mono" },
+  cantarell: { ui: "cantarell", mono: "dejavu-mono" },
+  system: { ui: "system", mono: "system" },
+};
+const FONT_SET_NAMES = [...Object.keys(FONT_SETS), "custom"];
+const DEFAULT_FONTS = "inter-dejavu";
+
+// a name of the table itself, not one of every object's ("constructor")
+function ownKey(table, key) {
+  return typeof key === "string" && Object.prototype.hasOwnProperty.call(table, key);
+}
+
+function keptFont(key) {
   try {
-    kept = localStorage.getItem(FONTS_KEY);
+    return localStorage.getItem(key);
   } catch (e) {
-    kept = null;
+    return null;
   }
-  return FONT_SET_NAMES.includes(kept) ? kept : "inter-dejavu";
+}
+
+let fontSetChoice = FONT_SET_NAMES.includes(keptFont(FONTS_KEY)) ? keptFont(FONTS_KEY) : DEFAULT_FONTS;
+// the pair of "Custom…": what was kept, a family unknown the default's
+let customFonts = (() => {
+  const ui = keptFont(FONT_UI_KEY);
+  const mono = keptFont(FONT_MONO_KEY);
+  const base = FONT_SETS[DEFAULT_FONTS];
+  return { ui: ownKey(FONT_UI, ui) ? ui : base.ui, mono: ownKey(FONT_MONO, mono) ? mono : base.mono,
+           kept: ownKey(FONT_UI, ui) && ownKey(FONT_MONO, mono) };
 })();
-// settled once the chosen set is loaded and the map has taken it
+// settled once the chosen fonts are loaded and the map has taken them
 let canvasFontsReady = Promise.resolve();
 
 function fontSet() {
   return fontSetChoice;
 }
 
-/* The faces the map's canvas is given */
-function canvasFonts() {
+/* The two families in use: the set's, or the custom pair */
+function fontPair() {
   const set = FONT_SETS[fontSet()];
-  return { ui: set.ui, mono: set.mono };
+  return set ? { ui: set.ui, mono: set.mono } : { ui: customFonts.ui, mono: customFonts.mono };
 }
 
-/* Both weights of both families of the set, for the canvas */
+/* The faces the map's canvas is given */
+function canvasFonts() {
+  const pair = fontPair();
+  return { ui: FONT_UI[pair.ui].list, mono: FONT_MONO[pair.mono].list };
+}
+
+/* Both weights of both families in use, for the canvas */
 function loadCanvasFonts() {
   const fonts = document.fonts;
   if (!fonts || typeof fonts.load !== "function") return Promise.resolve();
-  const loads = FONT_SETS[fontSet()].families.flatMap((family) =>
+  const pair = fontPair();
+  const families = [FONT_UI[pair.ui].family, FONT_MONO[pair.mono].family].filter(Boolean);
+  const loads = families.flatMap((family) =>
     ["400", "700"].map((weight) => fonts.load(weight + ' 14px "' + family + '"')));
   return Promise.all(loads).then(() => undefined, () => undefined);
 }
@@ -4010,25 +4081,57 @@ function refreshCanvasFonts() {
   network.redraw();
 }
 
-/* The set on the page, and on the map once its fonts are in */
+/* The fonts on the page, and on the map once they are in */
 function applyFonts() {
-  document.documentElement.setAttribute("data-fonts", fontSet());
+  const pair = fontPair();
+  const root = document.documentElement;
+  root.setAttribute("data-fonts", fontSet());
+  root.setAttribute("data-font-ui", pair.ui);
+  root.setAttribute("data-font-mono", pair.mono);
   canvasFontsReady = loadCanvasFonts().then(refreshCanvasFonts);
   return canvasFontsReady;
 }
 
-function setFonts(name) {
-  fontSetChoice = FONT_SET_NAMES.includes(name) ? name : "inter-dejavu";
+function storeFont(key, value) {
   try {
-    localStorage.setItem(FONTS_KEY, fontSetChoice);
+    localStorage.setItem(key, value);
   } catch (e) {
     /* kept for this page only */
   }
+}
+
+/* "On this device" wherever it is open: the lists and the sample */
+function fontsChanged() {
   applyFonts();
-  // the list and its sample, wherever "On this device" is open
   if (!els.settings.classList.contains("hidden")) renderSettings();
   if (!els.account.classList.contains("hidden")) renderAccount();
   fitHeader();
+}
+
+/* A set, or "custom": the first time "Custom…" starts from the pair
+   in use, later it comes back as it was left */
+function setFonts(name) {
+  name = FONT_SET_NAMES.includes(name) ? name : DEFAULT_FONTS;
+  if (name === "custom" && !customFonts.kept) {
+    customFonts = { ...fontPair(), kept: true };
+    storeFont(FONT_UI_KEY, customFonts.ui);
+    storeFont(FONT_MONO_KEY, customFonts.mono);
+  }
+  fontSetChoice = name;
+  storeFont(FONTS_KEY, name);
+  fontsChanged();
+}
+
+/* One family of "Custom…": kind is "ui" or "mono" */
+function setCustomFont(kind, value) {
+  const table = kind === "ui" ? FONT_UI : FONT_MONO;
+  if (!ownKey(table, value)) return;
+  customFonts = { ...fontPair(), ...(fontSet() === "custom" ? customFonts : {}), [kind]: value, kept: true };
+  storeFont(FONT_UI_KEY, customFonts.ui);
+  storeFont(FONT_MONO_KEY, customFonts.mono);
+  fontSetChoice = "custom";
+  storeFont(FONTS_KEY, "custom");
+  fontsChanged();
 }
 
 /* ---------- where a switch's data comes from (v0.8.7) ----------
