@@ -328,7 +328,7 @@ RU: dict[str, str] = {
         "{switch} {did} полный опрос с {at!w}; на карте — {shown}"
     ),
     "switch_stale.since_start": (
-        "{switch} {did} полный опрос с запуска службы в {at!w}; на карте "
+        "{switch} {did} полный опрос с запуска службы в {at!w}; на карте — "
         "пустой узел"
     ),
     "switch_stale.did_not": "не завершил",
@@ -560,7 +560,7 @@ NOTICE_RU: dict[str, str] = {
     "switch_down.raise": "не отвечает по SNMP {since!w:since}",
     "switch_stale.since_poll": "{did} полный опрос {at!w:since}; на карте — {shown}",
     "switch_stale.since_start": (
-        "{did} полный опрос с запуска службы {at!w}; на карте пустой узел"
+        "{did} полный опрос с запуска службы {at!w}; на карте — пустой узел"
     ),
     "port_discards.raise": (
         "{discards:.0f} отбрасываний в минуту (вход: {in_rate:.0f}, выход: "

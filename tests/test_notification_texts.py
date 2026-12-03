@@ -470,6 +470,23 @@ class StaleRussianTest(UtcTest):
                 self.assertNotIn("на карте —", str(message))
 
 
+class StaleSinceStartTest(UtcTest):
+    """switch_stale in Russian, nothing read since the start (v0.8.18):
+    "на карте — пустой узел", with the dash since_poll has since
+    v0.8.17, in the full text and in the notification's"""
+
+    def test_the_dash(self):
+        message = stale_switch_message(
+            "access-sw-1", {"answered": False, "polled_at": 0, "started_at": T}, ACCESS)
+        self.assertIn("с запуска службы в 2027-01-01 00:00; на карте — пустой узел. ",
+                      message.render("ru"))
+        notice = compose("switch_stale", ACCESS, "warning", message, "ru", names, now=T + 60)
+        self.assertTrue(notice.body.split(". ")[0].endswith(
+            " полный опрос с запуска службы в 00:00; на карте — пустой узел"), notice.body)
+        # English keeps its words
+        self.assertNotIn("—", message.render("en").split(". ")[0])
+
+
 class LengthTest(unittest.TestCase):
     def test_telegram_fits_with_any_names(self):
         def long_names(ref):

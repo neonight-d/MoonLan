@@ -7988,13 +7988,15 @@ function myRemoveButton(channel, label) {
   return remove;
 }
 
-// a channel the server does not send through: greyed, and why
+// a channel the server does not send through: greyed, and why — the
+// one reason, which names config.yaml itself (v0.8.18: "not set up in
+// config.yaml: Not switched on in config.yaml" said it twice)
 function myChannelHead(channel, sub) {
   const state = myNotes.channels[channel];
   return [
     h("h4", { class: "card-sub", text: channelName(channel) }),
     state.ready ? null : h("p", { class: "set-readonly",
-      text: t("channelNotSet") + ": " + t("channelWhy_" + state.why) + (sub ? " " + t("mySavedNotWorking") : "") }),
+      text: t("channelWhy_" + state.why) + (sub ? " " + t("mySavedNotWorking") : "") }),
   ];
 }
 
