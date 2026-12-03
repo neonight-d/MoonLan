@@ -281,6 +281,8 @@ els.journalList = {
 const filterButtons = [];
 els.journalFilters = {
   setAttribute: () => {},
+  // the phone's fade classes (v0.8.19)
+  classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   replaceChildren: (...nodes) => { filterButtons.length = 0; filterButtons.push(...nodes); },
 };
 const moreClasses = new Set(["hidden"]);

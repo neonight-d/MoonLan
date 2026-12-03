@@ -10293,7 +10293,10 @@ async function toggleStp() {
    Eight buttons did not fit a row, and the row's sideways scroll was
    found by nobody on a computer (v0.8.18): four are buttons, the other
    four are in a menu behind "More ▾", whose button carries the name of
-   a filter picked from it. */
+   a filter picked from it. On a phone a finger scrolls sideways at
+   once, and "More ▾" left an empty place at the right (v0.8.19): the
+   phone has all eight in one row again, scrolled by the finger, faded
+   at an edge with more beyond it. */
 const JOURNAL_GROUP_KEY = "moonlan-journal-group";
 const JOURNAL_FILTERS = ["all", "alarms", "devices", "ping", "addresses", "map", "users", "settings"];
 const JOURNAL_MAIN = ["all", "alarms", "devices", "ping"];
@@ -10318,8 +10321,9 @@ function journalUrl(before) {
 }
 
 /* The row of filters, in the page's language, the chosen one pressed:
-   the four main ones, then "More ▾" — named after the chosen filter
-   and pressed when that one is in its menu */
+   on a computer the four main ones, then "More ▾" — named after the
+   chosen filter and pressed when that one is in its menu; on a phone
+   all eight, the chosen one scrolled into the row's sight */
 function renderJournalFilters() {
   closeJournalMenu(false);
   const box = els.journalFilters;
@@ -10329,7 +10333,8 @@ function renderJournalFilters() {
   const focusMore = !!had && had === journalMoreButton;
   const focusGroup = !focusMore && had && box.contains && box.contains(had) ? had.dataset.group : null;
   box.setAttribute("aria-label", t("journalFilters"));
-  const main = JOURNAL_MAIN.map((group) => {
+  const phone = isPhone();
+  const main = (phone ? JOURNAL_FILTERS : JOURNAL_MAIN).map((group) => {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.group = group;
@@ -10338,6 +10343,24 @@ function renderJournalFilters() {
     button.addEventListener("click", () => setJournalGroup(group));
     return button;
   });
+  if (phone) {
+    journalMoreButton = null;
+    box.replaceChildren(...main);
+    // a filter that had the focus has it back, "More ▾" gives it to the
+    // chosen one
+    if (focusGroup || focusMore) {
+      const want = focusGroup || journalGroup;
+      (main.find((b) => b.dataset.group === want) || main[0]).focus();
+    }
+    journalRowFade();
+    // measured once the row is laid out: the panel may be opening
+    requestAnimationFrame(() => {
+      showChosenJournalFilter();
+      journalRowFade();
+    });
+    return;
+  }
+  box.classList.remove("fade-left", "fade-right");
   const inMenu = !JOURNAL_MAIN.includes(journalGroup);
   const more = document.createElement("button");
   more.type = "button";
@@ -10356,6 +10379,35 @@ function renderJournalFilters() {
   box.replaceChildren(...main, more);
   if (focusMore) more.focus();
   else if (focusGroup) (main.find((b) => b.dataset.group === focusGroup) || more).focus();
+}
+
+/* The phone's row: the chosen filter in sight. Only when it is not —
+   a row already showing it is not moved under the finger. */
+function showChosenJournalFilter() {
+  const box = els.journalFilters;
+  const button = [...(box.children || [])].find((b) => b.dataset && b.dataset.group === journalGroup);
+  if (!button || !box.clientWidth) return;
+  const left = button.offsetLeft;
+  const right = left + button.offsetWidth;
+  if (left < box.scrollLeft) box.scrollLeft = Math.max(0, left - 24);
+  else if (right > box.scrollLeft + box.clientWidth) box.scrollLeft = right - box.clientWidth + 24;
+}
+
+/* A soft fade at an edge of the phone's row with more filters beyond
+   it: the right one while the row goes on, the left one once it is
+   scrolled. Kept up as the finger scrolls. */
+function journalRowFade() {
+  const box = els.journalFilters;
+  const phone = isPhone();
+  const beyond = phone ? box.scrollWidth - box.clientWidth : 0;
+  box.classList.toggle("fade-left", phone && beyond > 1 && box.scrollLeft > 1);
+  box.classList.toggle("fade-right", phone && beyond > 1 && box.scrollLeft < beyond - 1);
+}
+
+/* Over 720 px or under it, on a resize or a turn of the phone: the row
+   drawn as that side has it, the choice kept, the menu closed */
+function journalPhoneChanged() {
+  renderJournalFilters();
 }
 
 /* The other four filters: a menu like the page's others, under its
@@ -10850,6 +10902,7 @@ els.alarmsClose.addEventListener("click", () =>
 els.stpBtn.addEventListener("click", toggleStp);
 els.stpClose.addEventListener("click", () => els.stp.classList.add("hidden"));
 window.addEventListener("resize", fitHeader);
+window.addEventListener("resize", journalRowFade);
 els.langRu.addEventListener("click", () => setLang("ru"));
 els.langEn.addEventListener("click", () => setLang("en"));
 
@@ -11334,6 +11387,7 @@ function phoneModeChanged() {
   }
   placeMapTools();
   fitHeader();
+  journalPhoneChanged();
 }
 
 for (const button of els.tabbar.querySelectorAll(".tab")) {
@@ -11355,6 +11409,7 @@ els.arrangeBannerOff.addEventListener("click", () => {
   if (arrangeMode) toggleArrangeMode();
 });
 window.addEventListener("popstate", phonePopState);
+els.journalFilters.addEventListener("scroll", journalRowFade, { passive: true });
 window.matchMedia(PHONE_MEDIA).addEventListener("change", phoneModeChanged);
 applyPhoneScale();
 if (typeof MutationObserver === "function") {

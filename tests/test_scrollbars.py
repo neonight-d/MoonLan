@@ -51,7 +51,12 @@ class ScrollbarTest(unittest.TestCase):
 
     def test_every_webkit_rule_hangs_on_the_class(self):
         webkit = [s for s in selectors() if "::-webkit-scrollbar" in s]
-        self.assertEqual(len(webkit), 6)
+        # the page's six, and the journal's phone row that hides its bar
+        # (v0.8.19)
+        self.assertEqual(len([s for s in webkit if s.startswith("html.webkit-scrollbars ::")]), 6)
+        self.assertEqual([s for s in webkit if not s.startswith("html.webkit-scrollbars ::")],
+                         ["html.webkit-scrollbars #journal-filters::-webkit-scrollbar"])
+        self.assertIn("html.webkit-scrollbars #journal-filters::-webkit-scrollbar { display: none; }", RULES)
         for selector in webkit:
             with self.subTest(selector):
                 self.assertTrue(selector.startswith("html.webkit-scrollbars "))

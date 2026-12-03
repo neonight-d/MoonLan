@@ -588,9 +588,10 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 #journal-list .ev-down { color: var(--warn); }
 #journal-list .ev-up   { color: var(--ok); }
 /* What the journal shows (v0.8.6): one row of buttons, one pressed —
-   four of them and "More ▾" since v0.8.18, the rest in its menu. The
-   row no longer scrolls sideways (nobody found that scroll on a
-   computer); a long translation wraps it instead, on a phone too. */
+   on a computer four of them and "More ▾" since v0.8.18, the rest in
+   its menu. There the row does not scroll sideways (nobody found that
+   scroll on a computer); a long translation wraps it instead. On a
+   phone all eight scroll again (v0.8.19, below). */
 .journal-filters {
   display: flex;
   flex-wrap: wrap;
@@ -611,6 +612,10 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
   border-color: var(--ok);
 }
 .journal-more { display: block; margin: 10px auto 4px; }
+/* The phone's row (v0.8.19): all eight filters, scrolled sideways by a
+   finger, no bar seen; a soft fade at an edge with more filters beyond
+   it — app.js sets fade-left and fade-right as the row scrolls */
+html.webkit-scrollbars #journal-filters::-webkit-scrollbar { display: none; }
 
 /* ---------- alarms ---------- */
 
@@ -1656,6 +1661,28 @@ body.gated .toolbar > button { display: none; }
     box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5);
   }
   .journal-filters button { min-height: 36px; padding: 0 9px; font-size: 0.85rem; }
+  #journal-filters {
+    position: relative;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    --fade: 28px;
+  }
+  #journal-filters.fade-right {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
+  }
+  #journal-filters.fade-left {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade));
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade));
+  }
+  #journal-filters.fade-left.fade-right {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade),
+                                        #000 calc(100% - var(--fade)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade),
+                                #000 calc(100% - var(--fade)), transparent);
+  }
 
   /* the map's tools: bottom right, over the card's sheet when it is up */
   .map-tools {
