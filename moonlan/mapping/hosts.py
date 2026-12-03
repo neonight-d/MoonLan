@@ -435,6 +435,86 @@ async def resolve_names() -> None:
         log.info("Reverse DNS: got %d names out of %d", resolved, len(candidates))
 
 
+# A name once taken from reverse DNS stayed for good, even when the
+# record was long gone — or was never the network's own: a provider's
+# DNS answers for private ranges too, with a placeholder (v0.8.19). The
+# recheck asks again about every name once a day, the oldest first,
+# thirty at a time; its own loop in lifecycle.py, outside the map's
+# build.
+DNS_RECHECK_SECONDS = 86400
+DNS_UNSURE_RETRY_SECONDS = 3600
+DNS_RECHECK_BATCH = 30
+# h_errno of socket.herror that says there is no record: HOST_NOT_FOUND
+# and NO_DATA; TRY_AGAIN (2) and NO_RECOVERY (3) say nothing either way
+DNS_NO_RECORD = (1, 4)
+
+
+async def reverse_dns_outcome(ip: str) -> tuple[str, str]:
+    """What reverse DNS says of `ip`: ("name", name); ("missing", "")
+    when there is surely no record; ("unknown", "") for a timeout, a
+    server that failed or any other error — nothing either way."""
+    try:
+        name, _, _ = await asyncio.wait_for(
+            asyncio.to_thread(socket.gethostbyaddr, ip), timeout=DNS_TIMEOUT
+        )
+    except socket.herror as exc:
+        return ("missing", "") if exc.errno in DNS_NO_RECORD else ("unknown", "")
+    except socket.gaierror as exc:
+        return ("missing", "") if exc.errno == socket.EAI_NONAME else ("unknown", "")
+    except (OSError, asyncio.TimeoutError):
+        return "unknown", ""
+    return ("name", name) if name else ("unknown", "")
+
+
+def recheck_due(mac: str, now: float) -> bool:
+    """A name not checked since the start, or a day after its check —
+    an hour after one that said nothing either way"""
+    wait = DNS_UNSURE_RETRY_SECONDS if mac in rt.dns_unsure else DNS_RECHECK_SECONDS
+    return now - rt.dns_checked.get(mac, 0) >= wait
+
+
+async def recheck_names() -> dict[str, int]:
+    """One pass of the recheck: the same name is kept, another one is
+    written, a record surely gone takes the name off — the hourly
+    resolve_names looks for one again — and an answer that says
+    nothing keeps it for an hour. Names of notes are not these: they
+    live with the notes and are not touched."""
+    now = time.time()
+    due = [
+        (mac, ip, name)
+        for mac, ip, name in await asyncio.to_thread(rt.db.hosts_with_name)
+        if recheck_due(mac, now)
+    ]
+    due.sort(key=lambda row: rt.dns_checked.get(row[0], 0))
+    due = due[:DNS_RECHECK_BATCH]
+    counts = {"checked": len(due), "changed": 0, "removed": 0}
+    if not due:
+        return counts
+    outcomes = await asyncio.gather(*(reverse_dns_outcome(ip) for _, ip, _ in due))
+    for (mac, _, old), (outcome, name) in zip(due, outcomes):
+        rt.dns_checked[mac] = now
+        if outcome == "unknown":
+            rt.dns_unsure.add(mac)
+            continue
+        rt.dns_unsure.discard(mac)
+        if outcome == "name" and name != old:
+            await asyncio.to_thread(rt.db.set_name, mac, name)
+            await asyncio.to_thread(
+                rt.db.add_event, now, "dns_name_changed", mac, f"{old} → {name}"
+            )
+            counts["changed"] += 1
+        elif outcome == "missing":
+            await asyncio.to_thread(rt.db.set_name, mac, "")
+            await asyncio.to_thread(rt.db.add_event, now, "dns_name_cleared", mac, old)
+            counts["removed"] += 1
+    if counts["changed"] or counts["removed"]:
+        log.info(
+            "Reverse DNS recheck: %d checked, %d changed, %d removed",
+            counts["checked"], counts["changed"], counts["removed"],
+        )
+    return counts
+
+
 def marked_copies(db_rows: dict[str, dict]) -> set[str]:
     """Records marked as damaged copies (v0.8.5)."""
     return {mac for mac, row in db_rows.items() if row.get("corrupt_of")}

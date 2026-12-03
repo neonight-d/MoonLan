@@ -87,6 +87,8 @@ class Runtime:
     _host_locks: dict[str, asyncio.Lock] = field(default_factory=dict)
     _identity_reported: dict[str, frozenset[str]] = field(default_factory=dict)
     _dns_attempts: dict[str, float] = field(default_factory=dict)
+    dns_checked: dict[str, float] = field(default_factory=dict)
+    dns_unsure: set[str] = field(default_factory=set)
     interval_changed: dict[str, asyncio.Event] = field(default_factory=dict)
     _loop_logged: dict[str, str] = field(default_factory=dict)
 

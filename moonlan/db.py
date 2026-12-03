@@ -1361,6 +1361,15 @@ class Database:
             ).fetchall()
         return [(row["mac"], row["ip"]) for row in rows]
 
+    def hosts_with_name(self) -> list[tuple[str, str, str]]:
+        """(mac, ip, name) of hosts with an IP and a name from reverse
+        DNS — what the daily recheck asks about again (v0.8.19)."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT mac, ip, name FROM hosts WHERE ip != '' AND name != ''"
+            ).fetchall()
+        return [(row["mac"], row["ip"], row["name"]) for row in rows]
+
     def hosts_without_name(self) -> list[tuple[str, str]]:
         """(mac, ip) pairs of hosts with an IP but no name — reverse DNS candidates."""
         with self._lock:

@@ -10949,7 +10949,7 @@ function journalItem(ev) {
   type.textContent = translated === "ev_" + ev.event ? ev.event : translated;
   const host = document.createElement("span");
   host.className = "ev-host";
-  host.textContent = accountEventText(ev) || noteEventText(ev) ||
+  host.textContent = dnsEventText(ev) || accountEventText(ev) || noteEventText(ev) ||
     settingsEventText(ev) || linkDroppedText(ev) || copiesEventText(ev) ||
     ev.name || ev.ip || ev.mac ||
     layoutEventText(ev);
@@ -10971,6 +10971,13 @@ function journalItem(ev) {
     item.append(who);
   }
   return item;
+}
+
+/* A name from reverse DNS checked again (v0.8.19): "old → new", or
+   the name taken off — with the address, the device has no name now */
+function dnsEventText(ev) {
+  if (ev.event !== "dns_name_changed" && ev.event !== "dns_name_cleared") return "";
+  return [ev.details, ev.ip].filter(Boolean).join(" · ");
 }
 
 /* A save in Settings (v0.8.4), and what a start moved from

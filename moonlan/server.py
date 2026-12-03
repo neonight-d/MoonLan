@@ -258,6 +258,14 @@ rt._identity_reported: dict[str, frozenset[str]] = {}
 rt._dns_attempts: dict[str, float] = {}
 
 
+# A name from reverse DNS checked again once a day (v0.8.19): mac ->
+# unix time of its last check, and the MACs whose last answer said
+# nothing either way — those are asked again in an hour. In memory: a
+# restart checks every name again, thirty at a time.
+rt.dns_checked: dict[str, float] = {}
+rt.dns_unsure: set[str] = set()
+
+
 # A loop's sleep, cut short when its interval is changed in Settings
 # (v0.8.4): without it a new interval held only after the sleep in
 # progress — up to ten minutes for the scan.

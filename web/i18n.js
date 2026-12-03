@@ -833,6 +833,8 @@ const I18N = {
     uplinkOnlyHintShort: "Seen only on uplinks, location unknown",
     uplinkOnlySeenOn: "Seen on",
     ev_ip_released: "IP address released",
+    ev_dns_name_changed: "DNS name changed",
+    ev_dns_name_cleared: "DNS name removed",
     staleHint:
       "The MAC address is missing from the current switch tables — " +
       "the device is shown at the port where it was seen last.",
@@ -2187,6 +2189,8 @@ const I18N = {
     uplinkOnlyHintShort: "Виден только на аплинках, место неизвестно",
     uplinkOnlySeenOn: "Виден на",
     ev_ip_released: "IP-адрес освобождён",
+    ev_dns_name_changed: "Имя из DNS изменилось",
+    ev_dns_name_cleared: "Имя из DNS снято",
     staleHint:
       "MAC-адреса нет в текущих таблицах коммутаторов — устройство " +
       "показано на порту, где оно было замечено в последний раз.",

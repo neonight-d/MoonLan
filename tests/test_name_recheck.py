@@ -1,0 +1,278 @@
+"""Names from reverse DNS checked again once a day (v0.8.19).
+
+MoonLan took a host's name from reverse DNS once and kept it for good:
+on the network this was written for a phone kept a provider's
+placeholder name for months after its record was gone. A seventh loop
+— not in _build_map, so the effects fixture stays as it is, and not in
+the demo — asks again about every name a day after its last check, the
+oldest first, thirty a pass. An answer is one of three: a name, surely
+no record (the name is taken off, and the hourly search looks for one
+again), or nothing either way (the name stays, asked again in an
+hour). A change and a removal are journal events of "devices".
+
+Run with:  python -m unittest discover -s tests
+"""
+
+import asyncio
+import contextlib
+import io
+import socket
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from service_fixture import SWITCHES  # noqa: E402,F401
+
+from moonlan import journal, lifecycle, server  # noqa: E402
+from moonlan.db import Database  # noqa: E402
+from moonlan.mapping import hosts  # noqa: E402
+from web_source import strings  # noqa: E402
+
+DAY = 86400
+
+
+def mac(n):
+    return f"02:ee:00:00:01:{n:02x}"
+
+
+class OutcomeTest(unittest.IsolatedAsyncioTestCase):
+    """reverse_dns_outcome: what socket.gethostbyaddr's answer means"""
+
+    async def outcome(self, effect):
+        def lookup(ip):
+            if isinstance(effect, BaseException):
+                raise effect
+            if callable(effect):
+                return effect(ip)
+            return effect, [], [ip]
+        with mock.patch.object(hosts.socket, "gethostbyaddr", lookup):
+            return await hosts.reverse_dns_outcome("10.1.6.5")
+
+    async def test_a_name(self):
+        self.assertEqual(await self.outcome("pc-1.example.test"), ("name", "pc-1.example.test"))
+
+    async def test_surely_no_record(self):
+        for exc in (socket.herror(1, "Unknown host"), socket.herror(4, "No address associated with name"),
+                    socket.gaierror(socket.EAI_NONAME, "Name or service not known")):
+            with self.subTest(exc):
+                self.assertEqual(await self.outcome(exc), ("missing", ""))
+
+    async def test_nothing_either_way(self):
+        for exc in (socket.herror(2, "Host name lookup failure"), socket.herror(3, "Unknown server error"),
+                    socket.gaierror(socket.EAI_AGAIN, "Temporary failure"), OSError("network is down"),
+                    TimeoutError()):
+            with self.subTest(exc):
+                self.assertEqual(await self.outcome(exc), ("unknown", ""))
+
+    async def test_a_timeout(self):
+        def slow(ip):
+            time.sleep(0.3)
+            return "late.example.test", [], [ip]
+        with mock.patch.object(hosts, "DNS_TIMEOUT", 0.05):
+            self.assertEqual(await self.outcome(slow), ("unknown", ""))
+
+    async def test_the_old_lookup_is_as_it_was(self):
+        # the effects fixture replaces it: it stays, with its two answers
+        self.assertTrue(callable(hosts._reverse_dns))
+        with mock.patch.object(hosts.socket, "gethostbyaddr", side_effect=socket.herror(1, "x")):
+            self.assertEqual(await hosts._reverse_dns("10.1.6.5"), "")
+
+
+class RecheckTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self._db = server.rt.db
+        self._tmp = tempfile.TemporaryDirectory()
+        server.rt.db = Database(Path(self._tmp.name) / "names.db")
+        self._checked = dict(server.rt.dns_checked)
+        self._unsure = set(server.rt.dns_unsure)
+        server.rt.dns_checked.clear()
+        server.rt.dns_unsure.clear()
+        self.answers = {}
+        self.asked = []
+
+    def tearDown(self):
+        server.rt.db.close()
+        server.rt.db = self._db
+        server.rt.dns_checked.clear()
+        server.rt.dns_checked.update(self._checked)
+        server.rt.dns_unsure.clear()
+        server.rt.dns_unsure.update(self._unsure)
+        self._tmp.cleanup()
+
+    def host(self, n, name, ip=None):
+        with server.rt.db._lock, server.rt.db._conn:
+            server.rt.db._conn.execute(
+                "INSERT INTO hosts (mac, ip, name, first_seen, last_seen) VALUES (?, ?, ?, 1, 1)",
+                (mac(n), ip if ip is not None else f"10.1.6.{n}", name))
+
+    async def fake(self, ip):
+        self.asked.append(ip)
+        return self.answers.get(ip, ("name", "same"))
+
+    async def recheck(self, now=None):
+        with mock.patch.object(hosts, "reverse_dns_outcome", self.fake), \
+                mock.patch.object(hosts.time, "time", return_value=now or 1_000_000.0):
+            return await hosts.recheck_names()
+
+    def names(self):
+        return {m: name for m, _, name in server.rt.db.hosts_with_name()}
+
+    def events(self):
+        return [(e["event"], e["mac"], e["details"]) for e in server.rt.db.journal(100)]
+
+    async def test_three_outcomes(self):
+        self.host(1, "same")
+        self.host(2, "old.example.test")
+        self.host(3, "unused.example.test")
+        self.host(4, "kept.example.test")
+        self.answers = {"10.1.6.2": ("name", "new.example.test"), "10.1.6.3": ("missing", ""),
+                        "10.1.6.4": ("unknown", "")}
+        with self.assertLogs("moonlan", level="INFO") as logged:
+            counts = await self.recheck()
+        self.assertEqual(counts, {"checked": 4, "changed": 1, "removed": 1})
+        self.assertEqual(self.names(), {mac(1): "same", mac(2): "new.example.test", mac(4): "kept.example.test"})
+        self.assertEqual(sorted(self.events()), sorted([
+            ("dns_name_changed", mac(2), "old.example.test → new.example.test"),
+            ("dns_name_cleared", mac(3), "unused.example.test")]))
+        self.assertEqual([r.getMessage() for r in logged.records],
+                         ["Reverse DNS recheck: 4 checked, 1 changed, 1 removed"])
+        self.assertEqual(server.rt.dns_unsure, {mac(4)})
+        # a name taken off goes back to the hourly search for one
+        self.assertIn((mac(3), "10.1.6.3"), server.rt.db.hosts_without_name())
+
+    async def test_nothing_changed_says_nothing(self):
+        self.host(1, "same")
+        with self.assertNoLogs("moonlan", level="INFO"):
+            counts = await self.recheck()
+        self.assertEqual(counts, {"checked": 1, "changed": 0, "removed": 0})
+        self.assertEqual(self.events(), [])
+
+    async def test_a_day_and_an_hour(self):
+        self.host(1, "same")
+        self.host(2, "kept.example.test")
+        self.answers = {"10.1.6.2": ("unknown", "")}
+        start = 1_000_000.0
+        await self.recheck(start)
+        self.assertEqual(sorted(self.asked), ["10.1.6.1", "10.1.6.2"])
+        # the same name kept: its time noted, nothing else
+        self.assertEqual(server.rt.dns_checked, {mac(1): start, mac(2): start})
+        self.asked.clear()
+        await self.recheck(start + 3599)
+        self.assertEqual(self.asked, [])
+        # an answer of nothing either way: again in an hour
+        await self.recheck(start + 3600)
+        self.assertEqual(self.asked, ["10.1.6.2"])
+        self.asked.clear()
+        # now it answers: back to once a day
+        self.answers = {}
+        await self.recheck(start + 7200)
+        self.assertEqual(self.asked, ["10.1.6.2"])
+        self.assertEqual(server.rt.dns_unsure, set())
+        self.asked.clear()
+        await self.recheck(start + DAY - 1)
+        self.assertEqual(self.asked, [])
+        await self.recheck(start + DAY)
+        self.assertEqual(self.asked, ["10.1.6.1"])
+        self.asked.clear()
+        await self.recheck(start + 7200 + DAY)
+        self.assertEqual(self.asked, ["10.1.6.2"])
+
+    async def test_thirty_a_pass_the_oldest_first(self):
+        for n in range(1, 41):
+            self.host(n, "same")
+        now = 1_000_000.0
+        # ten checked long ago, the rest never since the start
+        for n in range(31, 41):
+            server.rt.dns_checked[mac(n)] = now - 3 * DAY - n
+        counts = await self.recheck(now)
+        self.assertEqual(counts["checked"], 30)
+        # never checked counts as the oldest of all
+        asked = set(self.asked)
+        self.assertEqual(len(asked), 30)
+        self.assertEqual(len(asked & {f"10.1.6.{n}" for n in range(1, 31)}), 30)
+        self.asked.clear()
+        await self.recheck(now + 60)
+        # the next pass: the ten left, the oldest of them first in line
+        self.assertEqual(sorted(self.asked), sorted(f"10.1.6.{n}" for n in range(31, 41)))
+
+    async def test_without_an_ip_or_a_name_not_asked(self):
+        self.host(1, "")
+        self.host(2, "noip.example.test", ip="")
+        counts = await self.recheck()
+        self.assertEqual((counts["checked"], self.asked), (0, []))
+
+    async def test_a_note_s_name_is_not_touched(self):
+        self.host(3, "unused.example.test")
+        server.rt.db.set_note("host:" + mac(3), "Room 2 phone", "on the desk", "manual", "anna", 1.0)
+        self.answers = {"10.1.6.3": ("missing", "")}
+        await self.recheck()
+        self.assertEqual(self.names(), {})
+        note = server.rt.db.note("host:" + mac(3))
+        self.assertEqual((note["label"], note["note"]), ("Room 2 phone", "on the desk"))
+
+
+class JournalTest(unittest.TestCase):
+    def test_both_events_are_devices(self):
+        for event in ("dns_name_changed", "dns_name_cleared"):
+            with self.subTest(event):
+                self.assertEqual(journal.EVENT_GROUP[event], "devices")
+
+    def test_words_on_the_page(self):
+        en, ru = strings("en"), strings("ru")
+        self.assertEqual(en["ev_dns_name_changed"], "DNS name changed")
+        self.assertEqual(en["ev_dns_name_cleared"], "DNS name removed")
+        self.assertEqual(ru["ev_dns_name_changed"], "Имя из DNS изменилось")
+        self.assertEqual(ru["ev_dns_name_cleared"], "Имя из DNS снято")
+
+
+class LoopTest(unittest.IsolatedAsyncioTestCase):
+    def test_the_demo_does_not_start_it(self):
+        demo = server.rt.config.demo
+        try:
+            server.rt.config.demo = False
+            names = [loop.__name__ for loop in lifecycle.loops()]
+            self.assertEqual(len(names), 7)
+            self.assertEqual(names[-1], "periodic_name_recheck")
+            server.rt.config.demo = True
+            names = [loop.__name__ for loop in lifecycle.loops()]
+            self.assertEqual(len(names), 6)
+            self.assertNotIn("periodic_name_recheck", names)
+        finally:
+            server.rt.config.demo = demo
+
+    async def test_five_minutes_then_every_ten(self):
+        slept, passes = [], []
+
+        async def sleep(seconds):
+            slept.append(seconds)
+            if len(slept) > 3:
+                raise asyncio.CancelledError
+
+        async def recheck():
+            passes.append(len(slept))
+            if len(passes) == 2:
+                raise RuntimeError("DNS server on fire")
+
+        with mock.patch.object(lifecycle.asyncio, "sleep", sleep), \
+                mock.patch.object(lifecycle, "recheck_names", recheck), \
+                contextlib.redirect_stderr(io.StringIO()), \
+                self.assertLogs("moonlan", level="ERROR") as logged:
+            with self.assertRaises(asyncio.CancelledError):
+                await lifecycle.periodic_name_recheck()
+        self.assertEqual(slept, [300, 600, 600, 600])
+        # a pass that failed is logged, and the loop goes on
+        self.assertEqual(passes, [1, 2, 3])
+        self.assertIn("Reverse DNS recheck failed", logged.output[0])
+
+    def test_not_in_the_map_s_build(self):
+        build = (Path(hosts.__file__).parent / "build.py").read_text(encoding="utf-8")
+        self.assertNotIn("recheck_names", build)
+        self.assertNotIn("reverse_dns_outcome", build)
+
+
+if __name__ == "__main__":
+    unittest.main()

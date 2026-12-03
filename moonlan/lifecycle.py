@@ -1,9 +1,11 @@
 """The life of the service: its start, its loops, its end (v0.8.14).
 
 lifespan — what the start does before the first request, in its order,
-and what the end undoes — and the six loops it starts: the scan, ping,
+and what the end undoes — and the loops it starts: the scan, ping,
 the counters, the leak watch, the certificate and the daily cleanup,
-each sleeping its interval, cut short when Settings change it. Moved
+each sleeping its interval, cut short when Settings change it — and
+since v0.8.19 a seventh, the recheck of names from reverse DNS, which
+the demo does not start. Moved
 out of server.py word for word, the fourth stage of taking it apart
 (docs/ARCHITECTURE.md); the state is read as rt.X when they run.
 Nothing here imports moonlan.server or a module of routes.
@@ -32,6 +34,7 @@ from .housekeeping import (
     purge_old_hosts,
     resource_usage,
 )
+from .mapping.hosts import recheck_names
 from .mapping.upkeep import purge_layout
 from .poller import restore_readings, run_counters, run_ping, run_scan
 from .runtime import rt
@@ -148,6 +151,40 @@ async def periodic_certificate_check() -> None:
             log.exception("Certificate check failed")
 
 
+# The names from reverse DNS asked about again (v0.8.19): a pass every
+# ten minutes, the first five minutes after the start; each pass takes
+# at most thirty of the names due (mapping/hosts.py). Not in the demo,
+# whose *.demo.lan names no DNS knows.
+NAME_RECHECK_FIRST_SECONDS = 5 * 60
+NAME_RECHECK_SECONDS = 10 * 60
+
+
+async def periodic_name_recheck() -> None:
+    await asyncio.sleep(NAME_RECHECK_FIRST_SECONDS)
+    while True:
+        try:
+            await recheck_names()
+        except Exception:
+            log.exception("Reverse DNS recheck failed")
+        await asyncio.sleep(NAME_RECHECK_SECONDS)
+
+
+def loops() -> list:
+    """The loops the start begins, in their order: the six, and the
+    recheck of names but in the demo"""
+    every = [
+        periodic_scan,
+        periodic_ping,
+        periodic_counters,
+        periodic_resource_log,
+        periodic_certificate_check,
+        periodic_cleanup,
+    ]
+    if not rt.config.demo:
+        every.append(periodic_name_recheck)
+    return every
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging()
@@ -187,14 +224,7 @@ async def lifespan(app: FastAPI):
     if await asyncio.to_thread(rt.accounts.waiting_links, time.time()):
         rt.personal.ensure_polling()
     redirect = await start_redirect_listener()
-    tasks = [
-        asyncio.create_task(periodic_scan()),
-        asyncio.create_task(periodic_ping()),
-        asyncio.create_task(periodic_counters()),
-        asyncio.create_task(periodic_resource_log()),
-        asyncio.create_task(periodic_certificate_check()),
-        asyncio.create_task(periodic_cleanup()),
-    ]
+    tasks = [asyncio.create_task(loop()) for loop in loops()]
     yield
     for task in tasks:
         task.cancel()

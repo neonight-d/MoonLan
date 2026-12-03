@@ -23,6 +23,8 @@ JOURNAL_GROUPS: dict[str, tuple[str, ...]] = {
     "devices": (
         "new_mac", "hosts_purged", "copies_removed", "monitor_on",
         "monitor_off",
+        # a name from reverse DNS checked again (v0.8.19)
+        "dns_name_changed", "dns_name_cleared",
     ),
     "map": (
         "layout_pinned", "layout_released", "layout_saved",
