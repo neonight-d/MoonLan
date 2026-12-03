@@ -6,6 +6,50 @@ for before the next one started.
 
 Русская версия — [CHANGELOG_RU.md](CHANGELOG_RU.md).
 
+## v0.8.19 — 2026-12-03
+
+The journal's row on a phone, the page's own drop-down lists, GNOME's
+fonts and a pair of one's own, names from DNS checked again daily.
+
+**The journal on a phone.** "More ▾" left an empty place at the right
+of a phone's row, and a finger is used to scrolling sideways: up to
+720 px the row has all eight filters again, scrolled by the finger with
+no bar seen, a soft fade at an edge with more filters beyond it, the
+chosen one brought into sight. A computer keeps four buttons and "More
+▾"; turning the phone or resizing the window across 720 px draws the
+row again with the choice kept.
+
+**The page's own drop-down lists.** Every list — the time format and
+the fonts of "On this device", both roles of Users, the export window's
+paper and orientation — is drawn by the page now, dark like its menus,
+the chosen item ticked; not by the browser, in its own font. It works
+with the mouse, a finger and the keyboard (WAI-ARIA's select-only
+combobox: Enter, Space or Alt+↓ open it, the arrows, Home, End and
+letters typed move, Enter picks, Esc closes, Tab picks and goes on),
+opens upwards where there is no room below, and a phone's items are a
+finger high. The time format's button shows the name only, each item
+an example of its own, and "Now: …" under it — no example cut short on
+a phone any more.
+
+**GNOME's fonts.** Cantarell, Adwaita Sans and Adwaita Mono, from
+GNOME's own releases, OFL 1.1, served by MoonLan like the others. Two
+new sets — Adwaita Sans + Adwaita Mono (GNOME 48+) and Cantarell +
+DejaVu Sans Mono (GNOME before 48) — and "Custom…": a text font and a
+monospaced one of one's own, each name in the list written in its own
+font. The pair is there from the first paint after a reload, and the
+map's labels take it.
+
+**Names from DNS checked again.** A name once taken from reverse DNS
+was kept for good — on the network this was written for, a phone kept
+a provider's placeholder name for months after its record had gone.
+MoonLan now asks again about every name a day after it last did,
+thirty at a time: another name is written ("DNS name changed" in the
+journal, with both), a record surely gone takes the name off ("DNS name
+removed") and the hourly search looks for a new one, and an answer that
+says nothing either way keeps the name for another hour. Not in the
+demo. docs/OPERATIONS.md says where the names come from and how to keep
+a provider's DNS out of it.
+
 ## v0.8.18 — 2026-12-03
 
 Journal filters with More, an alarm level filter, the format of times

@@ -78,7 +78,7 @@ What is where:
 
 - **moonlan/server.py** — the process put together: filling `rt` at its import, its 41 fields in the order of `Runtime`, and `_demo_probe` for `rt.jobs`; the app, its middleware, `signin.add_routes`, the modules of routes/ in their order, the static page last; the strict module. About 300 lines. uvicorn runs `moonlan.server:app`.
 - **moonlan/runtime.py** — `Runtime`, a dataclass with a field, and its type, for each of the 41 pieces of mutable state the globals of server.py were: the config, the database and the accounts one, the topology state, the public address and the certificate, the sign-in, the notifier and the alarm engine, the readings, counters and flaps of the switches, the flags of the first scan and the cleanup, the collector, the locks… `FIELDS` is their names, the one list; `rt` is the one instance. Nothing from MoonLan is imported there but for the annotations.
-- **moonlan/lifecycle.py** — `lifespan`: what the start does before the first request, in its order, and what the end undoes; the six loops it starts (`periodic_scan`, `periodic_ping`, `periodic_counters`, `periodic_cleanup`, `periodic_resource_log`, `periodic_certificate_check`), `sleep_interval` and `_scan_seconds`.
+- **moonlan/lifecycle.py** — `lifespan`: what the start does before the first request, in its order, and what the end undoes; the loops it starts, listed by `loops()` (`periodic_scan`, `periodic_ping`, `periodic_counters`, `periodic_cleanup`, `periodic_resource_log`, `periodic_certificate_check` and, but in the demo, `periodic_name_recheck` since v0.8.19), `sleep_interval` and `_scan_seconds`.
 - **moonlan/poller.py** — the collector and the lock per switch (`get_collector`, `host_lock`, `loop_profiles`), the scan within its budget (`run_scan`, `_collect_within_budget`, `_settle`), the restore of the saved readings (`restore_readings`), the routers' ARP and identity, ping (`run_ping`), the counters and what they say about loops and flaps (`run_counters`), and `_build_map`, which calls the steps of the map in order.
 - **moonlan/mapping/** — the map, piece by piece; the package imports none of its modules:
   - `hosts.py` — the hosts on the map and in the database: distorted MACs, the addresses ARP no longer confirms, the devices behind a port and where the database last placed them, the inventory split into the map's hosts, offline groups and the ones off the map, the text of `new_mac`, the fields from the database, reverse DNS;
@@ -194,14 +194,33 @@ The page's fonts are files of its own, `web/vendor/fonts/<family>/`,
 with their licences and `SOURCES.md` (where each file comes from, its
 SHA-256, the subset command), served by MoonLan like vis-network — no
 font comes from the internet (v0.8.18). `style.css` declares them and
-gives each set `--font-ui` and `--font-mono` under `html[data-fonts]`;
-every `font-family` reads those two. The map's canvas takes a font by
-name, so `FONT_SETS` in `app.js` has the same lists, loaded with
-`document.fonts.load()` before the canvas uses them.
+sets `--font-ui` from `html[data-font-ui]` and `--font-mono` from
+`html[data-font-mono]` (v0.8.19; `data-fonts` until then, which now only
+names the set or `custom`); every `font-family` reads those two. A set
+is a pair of the two (`FONT_SETS`), "Custom…" any text family with any
+monospaced one (`FONT_UI`, `FONT_MONO`, kept as `moonlan-font-ui` and
+`moonlan-font-mono`). The map's canvas takes a font by name, so
+`FONT_UI` and `FONT_MONO` in `app.js` have the same lists, both weights
+of the pair loaded with `document.fonts.load()` before the canvas uses
+them.
+
+Every drop-down list of the page is `selectBox()` in `app.js` (v0.8.19):
+a button and a list by WAI-ARIA's select-only combobox pattern, the
+focus on the button and the active item its `aria-activedescendant`.
+The value stays in a real `<select>`, hidden after the button: a form
+reads it by its name, `.value` and `change` are as they were, and its
+`value`, `selectedIndex` and `disabled` have setters of their own
+(`watchProperty`) that keep the button in step. The list is put on
+`<body>` while it is open — a panel that scrolls would cut it, and a
+`<label>` around the box would take its clicks — and placed under the
+button or over it (`placeSelectList`). No `h("select"` is left outside
+the helper; `tests/test_select_box.py` holds that.
 
 `web/early.js`, the first script of `<head>` and versioned like
 `app.js`, puts on `<html>` what has to be there before the first paint
-(v0.8.18): `data-fonts` from the browser's choice, and the class
+(v0.8.18): `data-font-ui` and `data-font-mono` from the browser's
+choice (its own copy of the three tables, which `tests/test_early.py`
+holds to `app.js`), and the class
 `webkit-scrollbars` for an AppleWebKit user agent. The thin
 `::-webkit-scrollbar` rules of `style.css` hang on that class, not on
 `@supports`: Firefox 153 understands the selector, and a width set by
@@ -235,7 +254,12 @@ Content-Security-Policy runs none.
    (`ipNetToMediaPhysAddress`), names via reverse DNS. Each router
    also reports its own interfaces — `ifPhysAddress`, `ifName`,
    `ipAddrTable` — and is drawn as one node whichever of its MACs the
-   switches see (v0.8.11).
+   switches see (v0.8.11). A name found is checked again a day later by
+   a loop of its own, `periodic_name_recheck` (v0.8.19), outside
+   `_build_map` — so `tests/test_build_map_effects.py` does not see it —
+   with `reverse_dns_outcome()` in `mapping/hosts.py`, which tells a
+   name, a record surely gone and an answer of nothing either way
+   apart; its times are in `rt.dns_checked` and `rt.dns_unsure`.
 6. All hosts with an IP and all switches are pinged regularly; status
    and last-reply time are visible in the list, on the map and in the
    device card.

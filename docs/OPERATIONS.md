@@ -199,6 +199,46 @@ sudo systemctl enable --now moonlan-oui.timer
 A failed update leaves the old register and the service untouched:
 `ExecStartPost` runs only after a successful `ExecStart`.
 
+## Device names from DNS (v0.8.19)
+
+A device's name on the map, when nobody has written one in its card,
+comes from **reverse DNS — the resolver of the server MoonLan runs on**,
+asked for the device's IP address (a PTR record, as `host 10.1.6.5` or
+`nslookup 10.1.6.5` on that server would ask). A device without a name
+is asked about once an hour.
+
+A name found is **asked about again once a day** (v0.8.19): the oldest
+checks first, thirty names a pass every ten minutes, the first pass
+five minutes after the start; the times are kept in memory, so a
+restart checks every name again, thirty at a time. What the answer
+does:
+
+| Answer | What happens |
+|---|---|
+| the same name | nothing, the time of the check is noted |
+| another name | it is written; "DNS name changed" in the journal, old → new |
+| surely no record (`HOST_NOT_FOUND`, `NO_DATA`) | the name is taken off; "DNS name removed" in the journal with the old name; the hourly search looks for a new one |
+| nothing either way (a timeout, `TRY_AGAIN`, any other error) | the name stays, asked again in an hour |
+
+The log has one line a pass when something changed: `Reverse DNS
+recheck: N checked, X changed, Y removed`. A name written in a card or
+imported from a file is a note's and is never touched. The demo does
+not run the recheck: no DNS knows its `*.demo.lan` names.
+
+**A provider's DNS.** When the server's resolver forwards everything it
+cannot answer itself to the provider's DNS, a reverse query for a
+private address (10.x, 172.16–31.x, 192.168.x) may go there too, and
+some providers answer it with a placeholder name of their own, such as
+`unused.example.test`. MoonLan cannot tell such a name from a real one:
+if the provider keeps answering, the name stays. The cure is on the
+network's own DNS — usually the router: have it **answer reverse
+queries for its own private ranges locally** — from its DHCP leases or
+static entries, or with "no such name" — and never forward them
+upstream. Most routers and DNS servers have this as one setting (for
+example "do not forward private reverse lookups", or a local zone for
+`in-addr.arpa` of each range). Within a day of that, the recheck takes
+the placeholder names off.
+
 ## Names and notes from a file
 
 A node's name and note (v0.8.0) are written in its card. For many at

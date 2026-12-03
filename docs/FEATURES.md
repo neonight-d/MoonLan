@@ -84,7 +84,15 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
 - Host IP addresses from routers' ARP tables (`routers` section),
   host names via reverse DNS. An IP belongs to exactly one MAC, so a
   device replaced or re-addressed by DHCP does not linger as a second
-  host record.
+  host record. A name from DNS is asked about again a day after its
+  last check (v0.8.19), thirty names a pass, the oldest first: another
+  name replaces it ("DNS name changed" in the journal, old → new), a
+  record surely gone takes it off ("DNS name removed") and the hourly
+  search for a name takes the device back, and an answer that says
+  nothing either way — a timeout, a server that failed — keeps it and
+  asks again in an hour. A note's name is not touched. Not in the demo.
+  Where the names come from, and a provider's DNS answering for
+  private addresses, is in [OPERATIONS.md](OPERATIONS.md).
 - Honest placement: a device visible only through trunks is drawn on
   the trunk it was seen through, marked approximate, and the card says
   which trunk and why. Where a trunk carries more than a handful of
@@ -586,7 +594,11 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   v0.8.18 four of the filters are buttons — All, Alarms, Devices, Ping —
   and the other four are in the menu of "More ▾", whose button takes
   the name of a filter picked from it; the row wraps rather than
-  scrolling sideways, on a phone too. The
+  scrolling sideways. On a phone (720 px and narrower, v0.8.19) the row
+  has all eight again, scrolled sideways by a finger with no bar seen,
+  a soft fade at an edge with more filters beyond it and the chosen one
+  brought into sight; turning the phone or resizing the window across
+  720 px draws the row again, the choice kept. The
   journal is kept for `journal_keep_days` (365) and pings, nine events
   in ten, for `journal_ping_keep_days` (30): the daily cleanup deletes
   the rest in batches.
@@ -622,16 +634,30 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
     exported sheet (absolute) do not.
   - The fonts, served by MoonLan with no internet: Inter + DejaVu Sans
     Mono (the default), Inter + JetBrains Mono, Noto Sans + Noto Sans
-    Mono, or the system's, with a sample line under the list. The map's
-    labels take them too: an IP address on the map is no longer written
-    with serifs in Chrome and Firefox. Where each font comes from is
-    `web/vendor/fonts/SOURCES.md`; About lists them.
+    Mono, GNOME's Adwaita Sans + Adwaita Mono (GNOME 48+) and Cantarell
+    + DejaVu Sans Mono (GNOME before 48, v0.8.19), the system's, or
+    "Custom…" — a text font and a monospaced one of one's own, from
+    two more lists under the set, each name written in its own font —
+    with a sample line under them. The map's labels take them too: an
+    IP address on the map is no longer written with serifs in Chrome and
+    Firefox. Where each font comes from is `web/vendor/fonts/SOURCES.md`;
+    About lists them.
+  - The drop-down lists (v0.8.19), here and everywhere on the page —
+    both roles of Users, the export window's paper and orientation —
+    are the page's own, dark like its menus, the chosen item ticked:
+    the mouse, a finger (an item is 44 px high on a phone) and the
+    keyboard (Enter, Space or Alt+↓ open one; the arrows, Home, End and
+    letters typed move; Enter picks, Esc closes, Tab picks and goes on).
+    A list opens upwards where there is no room below. The time
+    format's button has the name, each item an example, and "Now: …"
+    under it the time in the chosen format.
 - Scrollbars (v0.8.18): in Chrome, Edge, Opera and Safari thin and
   without arrows on every panel, list and menu; Firefox keeps its own
   thin floating ones. The browser's own controls — drop-down lists,
   check boxes, Firefox's scrollbars — are drawn dark (`color-scheme:
   dark`). The chosen fonts are on the page from its first paint: a set
-  other than the default is never drawn in Inter first.
+  or a custom pair other than the default is never drawn in Inter
+  first.
 - A phone (720 px and narrower, v0.8.6): the header is one row, the
   name and a status button — the time of the scan, with a mark and how
   many switches ran out of time when some did; a tap shows the whole
