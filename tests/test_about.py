@@ -49,7 +49,9 @@ class ApiTest(unittest.TestCase):
                                  "fido2", "cryptography", "vis-network",
                                  # the page's fonts (v0.8.18, tests/test_fonts.py)
                                  "Inter", "DejaVu Sans Mono", "JetBrains Mono", "Noto Sans",
-                                 "Noto Sans Mono"])
+                                 "Noto Sans Mono",
+                                 # GNOME's (v0.8.19)
+                                 "Cantarell", "Adwaita Sans", "Adwaita Mono"])
         fastapi = body["components"][0]
         self.assertTrue(fastapi["version"])  # installed: the tests run on it
 

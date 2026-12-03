@@ -61,6 +61,37 @@
   font-style: normal;
   font-display: swap;
 }
+/* GNOME's (v0.8.19): Cantarell, its text font before GNOME 48, and
+   Adwaita Sans and Adwaita Mono of GNOME 48+ — Inter's and Iosevka's
+   variants. Cantarell and Adwaita Sans are variable, 400 to 700. */
+@font-face {
+  font-family: "Cantarell";
+  src: url("vendor/fonts/cantarell/Cantarell-Variable-400-700.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Adwaita Sans";
+  src: url("vendor/fonts/adwaita-sans/AdwaitaSans-Variable-400-700.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Adwaita Mono";
+  src: url("vendor/fonts/adwaita-mono/AdwaitaMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Adwaita Mono";
+  src: url("vendor/fonts/adwaita-mono/AdwaitaMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   --bg: #0e1420;          /* night sky */

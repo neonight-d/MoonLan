@@ -49,6 +49,10 @@ FONTS = (
     ("JetBrains Mono", "2.304", "OFL-1.1", "jetbrains-mono"),
     ("Noto Sans", "2.015", "OFL-1.1", "noto-sans"),
     ("Noto Sans Mono", "2.014", "OFL-1.1", "noto-sans-mono"),
+    # GNOME's (v0.8.19)
+    ("Cantarell", "0.303.1", "OFL-1.1", "cantarell"),
+    ("Adwaita Sans", "51.0", "OFL-1.1", "adwaita-sans"),
+    ("Adwaita Mono", "51.0", "OFL-1.1", "adwaita-mono"),
 )
 
 # what "HTTPS" is, by https.transport_mode

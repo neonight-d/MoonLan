@@ -1,26 +1,50 @@
-# The fonts of the page (v0.8.18)
+# The fonts of the page (v0.8.18, GNOME's since v0.8.19)
 
-Five families, served by MoonLan itself — no font is fetched from the
-internet. The browser downloads only the set chosen under "On this
-device" (Inter + DejaVu Sans Mono by default); the other sets are
-declared in `web/style.css` and cost nothing until chosen.
+Eight families, served by MoonLan itself — no font is fetched from the
+internet. The browser downloads only the two chosen under "On this
+device" (Inter + DejaVu Sans Mono by default); the others are declared
+in `web/style.css` and cost nothing until chosen.
 
 | Set | Text | Code, addresses |
 |---|---|---|
 | `inter-dejavu` (default) | Inter | DejaVu Sans Mono |
 | `inter-jetbrains` | Inter | JetBrains Mono |
 | `noto` | Noto Sans | Noto Sans Mono |
+| `adwaita` (GNOME 48+) | Adwaita Sans | Adwaita Mono |
+| `cantarell` (GNOME before 48) | Cantarell | DejaVu Sans Mono |
 | `system` | the system's | the system's |
+| `custom` | any of the five text fonts | any of the five monospaced |
 
 ## Licences, and why subsets are allowed
 
 Each folder holds its family's licence exactly as the release ships it.
+
+A subset in WOFF2 is a Modified Version under the OFL. The OFL-FAQ
+(1.1-update8, 2.2) says so of the format alone: "A change in font
+format normally is considered modification, and Reserved Font Names
+(RFNs) cannot be used" — and a subset changes the font data too. A
+Modified Version is allowed (condition 3 of the OFL forbids only a
+Reserved Font Name on one), so the rule is: a family whose licence
+names a Reserved Font Name is not subset or converted, and would be
+served as its release's file, as it is; a family without one may be.
+None of the eight names one.
 
 - **Inter, JetBrains Mono, Noto Sans, Noto Sans Mono** — SIL Open Font
   License 1.1. None of the four names a Reserved Font Name: the
   copyright line of each `OFL.txt` / `LICENSE.txt` has no "with
   Reserved Font Name …" clause. A modified version may keep the name,
   so subsets are allowed.
+- **Cantarell 0.303.1** — OFL 1.1. `COPYING` begins "Copyright (c)
+  2009--2019, The Cantarell Authors" and goes straight on to "This
+  Font Software is licensed under the SIL Open Font License, Version
+  1.1." — no Reserved Font Name. The rest of `COPYING` is the
+  Apache 2.0 notice of the release's build scripts, not of the font.
+- **Adwaita Sans and Adwaita Mono 51.0** — OFL 1.1, one `LICENSE` for
+  both: the copyright lines of the Inter Project Authors (Adwaita Sans
+  is Inter's variant), of Renzhi Li (Adwaita Mono is Iosevka's) and of
+  the two GNOME authors, then "This Font Software is licensed under the
+  SIL Open Font License, Version 1.1." — no Reserved Font Name. Each
+  folder has its own copy.
 - **DejaVu Sans Mono** — the Bitstream Vera licence (with the Arev
   licence for glyphs taken from Arev), the DejaVu changes in the public
   domain. A modified font may not be named with "Bitstream" or "Vera"
@@ -39,13 +63,19 @@ whatever is missing from it the browser takes from a system font:
   ✓ U+2713, ✕ U+2715, ★ U+2605, ☆ U+2606, ⓘ U+24D8 (· « » are
   Latin-1, — and … General Punctuation).
 
-The layout features are pyftsubset's defaults. Inter and Noto Sans are
-variable fonts cut to the weights the page uses, 400 to 700 (600 for
-its semibold labels, 700 for headings and bold): one such file is
-smaller than a static regular and semibold together (Inter 50 KB
-against 82 KB, Noto Sans 52 KB against 55 KB). Inter's optical size is
-fixed at 14, its text size. The monospaced families are a static 400
-and 700.
+The layout features are pyftsubset's defaults. Inter, Noto Sans,
+Adwaita Sans and Cantarell are variable fonts cut to the weights the
+page uses, 400 to 700 (600 for its semibold labels, 700 for headings
+and bold): one such file is smaller than a static regular and semibold
+together (Inter 50 KB against 82 KB, Noto Sans 52 KB against 55 KB);
+Cantarell's release has no static files at all. The optical size of
+Inter and Adwaita Sans is fixed at 14, their text size. The monospaced
+families are a static 400 and 700. Cantarell is a CFF2 font and stays
+one; the others are TrueType.
+
+GNOME's fonts were cut with `SOURCE_DATE_EPOCH=1764720000`: the
+instancer writes the time into `head.modified`, and a fixed one makes
+the same file of the same release every time.
 
 Made with fontTools 4.69.1 and brotli 1.2.1 — a developer's tool, not
 a dependency of MoonLan:
@@ -60,6 +90,13 @@ sub noto.ttf noto-sans/NotoSans-Variable-400-700.woff2
 sub DejaVuSansMono.ttf dejavu-sans-mono/DejaVuSansMono.woff2   # and -Bold
 sub JetBrainsMono-Regular.ttf jetbrains-mono/JetBrainsMono-Regular.woff2   # and -Bold
 sub NotoSansMono-Regular.ttf noto-sans-mono/NotoSansMono-Regular.woff2   # and -Bold
+# GNOME's (v0.8.19)
+export SOURCE_DATE_EPOCH=1764720000
+fonttools varLib.instancer prebuilt/Cantarell-VF.otf wght=400:700 -o cantarell.otf
+sub cantarell.otf cantarell/Cantarell-Variable-400-700.woff2
+fonttools varLib.instancer sans/AdwaitaSans-Regular.ttf wght=400:700 opsz=14 -o adwaita-sans.ttf
+sub adwaita-sans.ttf adwaita-sans/AdwaitaSans-Variable-400-700.woff2
+sub mono/AdwaitaMono-Regular.ttf adwaita-mono/AdwaitaMono-Regular.woff2   # and -Bold
 ```
 
 ## Where each file comes from
@@ -124,3 +161,28 @@ archive `NotoSansMono-v2.014.zip`
 | `noto-sans-mono/NotoSansMono-Regular.woff2` | `NotoSansMono/hinted/ttf/NotoSansMono-Regular.ttf` | `65b5e2b2c4a1fba9ae8be1f026cb35b03dcb8886d9b2a4147054fde12f7e767d` | `a41422a086929cf7b56944964b1ea689cc642e97b0914969db1e2d01fb544198` |
 | `noto-sans-mono/NotoSansMono-Bold.woff2` | `NotoSansMono/hinted/ttf/NotoSansMono-Bold.ttf` | `a21ea0ba6ea49fda7b34ca39a504b487f1130885d36e1a4f9f4255b3ba6994bc` | `ffc3b336f74622ec9b47546c9002762b6cec3dbb002cad48ef6d476b76774010` |
 | `noto-sans-mono/OFL.txt` | `OFL.txt` | unchanged | `cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a` |
+
+### Cantarell 0.303.1
+
+Release: <https://download.gnome.org/sources/cantarell-fonts/0.303/cantarell-fonts-0.303.1.tar.xz>
+(GNOME's own release of `gitlab.gnome.org/GNOME/cantarell-fonts`)
+`f9463a0659c63e57e381fdd753cf1929225395c5b49135989424761830530411`.
+
+| File here | Source in the archive | Source SHA-256 | File SHA-256 |
+|---|---|---|---|
+| `cantarell/Cantarell-Variable-400-700.woff2` | `prebuilt/Cantarell-VF.otf` | `257cafd9c63c0c29f77b357eb4143f574149ac45e26596c3db9997451a64fbb0` | `dfad0ae7ac102f089faed80952823a402468f24c9d24552c06aa0f56cfc2fd62` |
+| `cantarell/COPYING` | `COPYING` | unchanged | `60a338a665cb02a815a3727518eb8f176980d2979b717f2143cc2f011bbeafea` |
+
+### Adwaita Sans 51.0 and Adwaita Mono 51.0
+
+Release: <https://download.gnome.org/sources/adwaita-fonts/51/adwaita-fonts-51.0.tar.xz>
+(GNOME's own release of `gitlab.gnome.org/GNOME/adwaita-fonts`)
+`fa104ae2c1b96580d322f563ffe8b2dfca5296b0eca4971efd2d8011405123d2`.
+
+| File here | Source in the archive | Source SHA-256 | File SHA-256 |
+|---|---|---|---|
+| `adwaita-sans/AdwaitaSans-Variable-400-700.woff2` | `sans/AdwaitaSans-Regular.ttf` | `8381c33b9a44f066f2b99dba3d416a2342891e28c956a35dfd8d16ee2987e6d4` | `d627528d79e4bb8d0df3ae8795e4de731b95cbb08d492e27da4249afecc71f1b` |
+| `adwaita-sans/LICENSE` | `LICENSE` | unchanged | `459687971d21c53923c1d1c9c062ec273a7ea03226b36195b79ec6af7d98dc81` |
+| `adwaita-mono/AdwaitaMono-Regular.woff2` | `mono/AdwaitaMono-Regular.ttf` | `ffc549b7fc28057d624086111f1ba0b1f752d2d7ff7c5363dfa064e4dca17d47` | `af9fd137aed4157b98a717bfd340e276bccfe15c9d2a7b446d1bea9b1f3b5851` |
+| `adwaita-mono/AdwaitaMono-Bold.woff2` | `mono/AdwaitaMono-Bold.ttf` | `9963c9a54805dd29cd803aa5f816c9f7c74c7bdae015467a485ae729868d2325` | `cfd3fd48c61e6fa876927b292520e6d2a2542d64190c60edefcf118a6bb935ad` |
+| `adwaita-mono/LICENSE` | `LICENSE` | unchanged | `459687971d21c53923c1d1c9c062ec273a7ea03226b36195b79ec6af7d98dc81` |

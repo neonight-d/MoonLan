@@ -1,10 +1,10 @@
-"""The page's own fonts (v0.8.18).
+"""The page's own fonts (v0.8.18; GNOME's three since v0.8.19).
 
-Five families in web/vendor/fonts, each with its licence, every file's
+Eight families in web/vendor/fonts, each with its licence, every file's
 origin and SHA-256 in SOURCES.md, all declared in style.css with
 relative addresses and font-display: swap — served by MoonLan, no
 internet. The default set (Inter + DejaVu Sans Mono) is at most 400 KB,
-all of them together at most 1.5 MB. About lists them.
+all of them together at most 2 MB. About lists them.
 
 Run with:  python -m unittest discover -s tests
 """
@@ -25,7 +25,7 @@ from moonlan import about, server  # noqa: E402
 FONTS = WEB / "vendor" / "fonts"
 SOURCES = (FONTS / "SOURCES.md").read_text(encoding="utf-8")
 FACES = re.findall(r"@font-face \{(.*?)\}", STYLE, re.S)
-LICENCES = ("OFL.txt", "LICENSE.txt", "LICENSE")
+LICENCES = ("OFL.txt", "LICENSE.txt", "LICENSE", "COPYING")
 
 
 def urls():
@@ -34,7 +34,7 @@ def urls():
 
 class FilesTest(unittest.TestCase):
     def test_every_url_is_a_file_here(self):
-        self.assertEqual(len(urls()), 8)
+        self.assertEqual(len(urls()), 12)
         for url in urls():
             with self.subTest(url):
                 self.assertTrue(url.startswith("vendor/fonts/"), "relative, from MoonLan")
@@ -58,10 +58,24 @@ class FilesTest(unittest.TestCase):
             with self.subTest(folder.name):
                 self.assertTrue(any((folder / name).is_file() for name in LICENCES))
 
+    def test_no_reserved_font_name(self):
+        # what is before the licence's own text: the copyright lines,
+        # where an OFL font names its Reserved Font Names (v0.8.19)
+        for folder in [p for p in FONTS.iterdir() if p.is_dir()]:
+            for name in LICENCES:
+                path = folder / name
+                if not path.is_file():
+                    continue
+                text = path.read_text(encoding="utf-8")
+                head = text.split("SIL OPEN FONT LICENSE")[0] if "SIL OPEN FONT LICENSE" in text else text
+                with self.subTest(str(path.relative_to(FONTS))):
+                    self.assertNotRegex(head, r"(?i)reserved\s+font\s+names?\s+[\"“']")
+                    self.assertNotIn("with Reserved Font Name", head)
+
     def test_the_sizes(self):
         size = lambda folder: sum(p.stat().st_size for p in (FONTS / folder).glob("*.woff2"))
         self.assertLessEqual(size("inter") + size("dejavu-sans-mono"), 400 * 1024)
-        self.assertLessEqual(sum(p.stat().st_size for p in FONTS.rglob("*.woff2")), 1536 * 1024)
+        self.assertLessEqual(sum(p.stat().st_size for p in FONTS.rglob("*.woff2")), 2048 * 1024)
 
     def test_the_hashes_in_sources(self):
         rows = re.findall(r"^\| `([^`]+)` \|.*\| `([0-9a-f]{64})` \|$", SOURCES, re.M)
@@ -77,7 +91,9 @@ class FilesTest(unittest.TestCase):
                      "github.com/dejavu-fonts/dejavu-fonts/releases",
                      "github.com/JetBrains/JetBrainsMono/releases",
                      "github.com/notofonts/latin-greek-cyrillic/releases",
-                     "Reserved Font Name"):
+                     "download.gnome.org/sources/cantarell-fonts/0.303/cantarell-fonts-0.303.1.tar.xz",
+                     "download.gnome.org/sources/adwaita-fonts/51/adwaita-fonts-51.0.tar.xz",
+                     "SOURCE_DATE_EPOCH", "OFL-FAQ", "Reserved Font Name"):
             self.assertIn(word, SOURCES)
 
 

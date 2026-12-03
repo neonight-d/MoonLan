@@ -159,7 +159,13 @@ class ImageContentsTest(unittest.TestCase):
                      "web/vendor/fonts/SOURCES.md",
                      "web/vendor/fonts/inter/Inter-Variable-400-700.woff2",
                      "web/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.woff2",
-                     "web/vendor/fonts/noto-sans-mono/OFL.txt"):
+                     "web/vendor/fonts/noto-sans-mono/OFL.txt",
+                     # GNOME's (v0.8.19)
+                     "web/vendor/fonts/cantarell/Cantarell-Variable-400-700.woff2",
+                     "web/vendor/fonts/cantarell/COPYING",
+                     "web/vendor/fonts/adwaita-sans/AdwaitaSans-Variable-400-700.woff2",
+                     "web/vendor/fonts/adwaita-mono/AdwaitaMono-Bold.woff2",
+                     "web/vendor/fonts/adwaita-mono/LICENSE"):
             with self.subTest(path):
                 self.assertFalse(ignored(path, self.patterns))
 
