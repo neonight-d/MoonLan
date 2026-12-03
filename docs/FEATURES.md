@@ -626,8 +626,12 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
     labels take them too: an IP address on the map is no longer written
     with serifs in Chrome and Firefox. Where each font comes from is
     `web/vendor/fonts/SOURCES.md`; About lists them.
-- Thin scrollbars without arrows on every panel, list and menu
-  (v0.8.18), in Chrome, Edge, Safari and Firefox.
+- Scrollbars (v0.8.18): in Chrome, Edge, Opera and Safari thin and
+  without arrows on every panel, list and menu; Firefox keeps its own
+  thin floating ones. The browser's own controls — drop-down lists,
+  check boxes, Firefox's scrollbars — are drawn dark (`color-scheme:
+  dark`). The chosen fonts are on the page from its first paint: a set
+  other than the default is never drawn in Inter first.
 - A phone (720 px and narrower, v0.8.6): the header is one row, the
   name and a status button — the time of the scan, with a mark and how
   many switches ran out of time when some did; a tap shows the whole

@@ -38,7 +38,11 @@ sign-in off, as well as in the account card. New there:
 Safari knows, so Chrome and Firefox wrote them in Times New Roman or
 DejaVu Serif. Every label of the map now takes the chosen fonts.
 
-**Thin scrollbars** without arrows on every panel, list and menu.
+**Scrollbars.** Thin and without arrows on every panel, list and menu
+in Chrome, Edge, Opera and Safari; Firefox keeps its own thin floating
+ones. The browser's own controls — drop-down lists, check boxes — are
+dark, and a chosen set of fonts is there from the first paint, with no
+flash of Inter.
 
 **Small things.** "My notifications" names the reason a channel does
 not send once, not twice; `switch_stale` after the start reads "на

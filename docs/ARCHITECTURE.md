@@ -199,6 +199,16 @@ every `font-family` reads those two. The map's canvas takes a font by
 name, so `FONT_SETS` in `app.js` has the same lists, loaded with
 `document.fonts.load()` before the canvas uses them.
 
+`web/early.js`, the first script of `<head>` and versioned like
+`app.js`, puts on `<html>` what has to be there before the first paint
+(v0.8.18): `data-fonts` from the browser's choice, and the class
+`webkit-scrollbars` for an AppleWebKit user agent. The thin
+`::-webkit-scrollbar` rules of `style.css` hang on that class, not on
+`@supports`: Firefox 153 understands the selector, and a width set by
+it, like the standard `scrollbar-color`, turns Firefox's floating
+scrollbars into classic ones. A file, not an inline script: the
+Content-Security-Policy runs none.
+
 ## How it works, step by step
 
 1. MoonLan polls every switch from `config.yaml` via SNMP: `sysName`,
