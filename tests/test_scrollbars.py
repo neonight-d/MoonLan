@@ -34,6 +34,12 @@ def selectors():
     return out
 
 
+class ColorSchemeTest(unittest.TestCase):
+    def test_the_browser_s_own_controls_are_dark(self):
+        root = STYLE[STYLE.index(":root {"):]
+        self.assertIn("color-scheme: dark;", root[:root.index("}")])
+
+
 class ScrollbarTest(unittest.TestCase):
     def test_no_standard_scrollbar_property(self):
         self.assertEqual(re.findall(r"scrollbar-color", RULES), [])

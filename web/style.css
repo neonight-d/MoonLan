@@ -80,6 +80,9 @@
      the pointer */
   --scroll-thumb: #3a4963;
   --scroll-thumb-hover: #566a8c;
+  /* the browser's own controls dark too (v0.8.18): drop-down lists,
+     check boxes, Firefox's scrollbars — the page is a night sky */
+  color-scheme: dark;
   font-size: 15px;
 }
 
