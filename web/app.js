@@ -3667,6 +3667,8 @@ function setTimeFormat(format) {
    their canvas default, Times New Roman or DejaVu Serif. A canvas
    draws only a font already loaded, so both weights of both families
    are loaded first, then every node and link takes them again. */
+// web/early.js reads the same key before the first paint and knows the
+// same four names (tests/test_early.py holds the two lists together)
 const FONTS_KEY = "moonlan-fonts";
 const UI_TAIL = 'system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif';
 const MONO_TAIL = 'Consolas, "Liberation Mono", Menlo, monospace';

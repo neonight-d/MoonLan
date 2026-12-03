@@ -155,6 +155,7 @@ class ImageContentsTest(unittest.TestCase):
         for path in ("LICENSE", "requirements.txt", "web/vendor/vis-network-9.1.9/vis-network.min.js",
                      "web/app.js", "moonlan/server.py", "config.example.yaml", "run.py",
                      # the page's fonts (v0.8.18): the image needs no internet either
+                     "web/early.js",
                      "web/vendor/fonts/SOURCES.md",
                      "web/vendor/fonts/inter/Inter-Variable-400-700.woff2",
                      "web/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.woff2",

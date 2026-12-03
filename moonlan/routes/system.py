@@ -77,7 +77,7 @@ async def api_about_license() -> Response:
 
 
 # The page's own files, addressed in index.html by what is in them
-VERSIONED_ASSETS = ("app.js", "i18n.js", "style.css")
+VERSIONED_ASSETS = ("early.js", "app.js", "i18n.js", "style.css")
 
 
 def _index_html() -> str:

@@ -113,28 +113,27 @@ button, input, select, textarea { font-family: inherit; }
 * { box-sizing: border-box; }
 
 /* Thin scrollbars without arrows (v0.8.18), on every panel, list and
-   menu that scrolls — the canvas of the map does not. Two blocks, and
-   neither rule leaves its own: in Chrome 121+ scrollbar-width or
-   scrollbar-color set on an element switches its ::-webkit-scrollbar
-   rules off, and only those take the arrows away. */
-/* Firefox: the standard properties */
-@supports not selector(::-webkit-scrollbar) {
-  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+   menu that scrolls in Chrome, Edge, Opera and Safari — the canvas of
+   the map does not scroll. Firefox keeps its own thin floating ones:
+   nothing here may reach it. Not the standard scrollbar-width or
+   scrollbar-color — a colour set there makes Firefox draw classic,
+   non-floating bars, and in Chrome 121+ either one switches the
+   ::-webkit-scrollbar rules off. Nor @supports selector(::-webkit-
+   scrollbar): Firefox 153 understands that selector, and a width it
+   sets turns the floating bar of the container into a classic one.
+   So the rules hang on a class, which web/early.js puts on <html> for
+   a browser whose user agent says AppleWebKit — Firefox's never does. */
+html.webkit-scrollbars ::-webkit-scrollbar { width: 8px; height: 8px; }
+html.webkit-scrollbars ::-webkit-scrollbar-track,
+html.webkit-scrollbars ::-webkit-scrollbar-corner { background: transparent; }
+html.webkit-scrollbars ::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
-/* Chrome, Edge, Safari: their own scrollbar, no arrows */
-@supports selector(::-webkit-scrollbar) {
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track,
-  ::-webkit-scrollbar-corner { background: transparent; }
-  ::-webkit-scrollbar-thumb {
-    background: var(--scroll-thumb);
-    border-radius: 4px;
-    border: 2px solid transparent;
-    background-clip: padding-box;
-  }
-  ::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-thumb-hover); }
-  ::-webkit-scrollbar-button { display: none; }
-}
+html.webkit-scrollbars ::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-thumb-hover); }
+html.webkit-scrollbars ::-webkit-scrollbar-button { display: none; }
 
 /* The page itself never scrolls (v0.8.2). On a phone 100vh is the
    window without the address bar, taller than what is seen while the
