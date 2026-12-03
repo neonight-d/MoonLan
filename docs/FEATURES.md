@@ -133,7 +133,8 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   out of the menus (v0.8.15) — the node menu, Actions, More on a phone
   and the header's Arrange; a menu with nothing left says "No actions
   for the role …". "Hide menu items my role cannot use" in the account
-  card, under "On this device", turns that off for one browser, and
+  card, under "On this device" (in Settings too since v0.8.18), turns
+  that off for one browser, and
   the items come back greyed with the role they need, as before. An
   item that cannot run for another reason stays, greyed with the
   reason. The buttons of the cards and panels follow the same setting
@@ -451,8 +452,13 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   several devices of one port went silent at once — one alarm instead
   of a burst), lag_degraded (a LAG member went down), new_mac. The
   "Alarms" panel lists active and recently cleared alarms; the header
-  badge shows the active count. Every raise/clear is also written to
-  the journal. "Show on map" in an alarm's card (v0.8.15) brings the
+  badge shows the active count. Three buttons at the top of the panel
+  (v0.8.18) — All, Warning and up, Critical — set how serious an alarm
+  must be to be shown, on both lists, the bell and the phone's tab,
+  kept in the browser; what they hide is counted under each list,
+  "Hidden by the filter: N · Show all", and a list they empty says so.
+  The map's frames and the notifications do not change. Every
+  raise/clear is also written to the journal. "Show on map" in an alarm's card (v0.8.15) brings the
   map to what it is about and selects it, with a short pulse: a device
   (or the node it is drawn as), a switch, everything drawn on a port
   and the switch, an aggregate's link and both its ends, a bridge. A
@@ -576,7 +582,11 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   Alarms, Devices, Ping, Addresses, Map, Users, Settings, one at a time,
   kept in the browser — and "Show more" at the bottom, page after page,
   back past any number of events (v0.8.6). Addresses released when ARP
-  stopped confirming them have a filter of their own (v0.8.7). The
+  stopped confirming them have a filter of their own (v0.8.7). Since
+  v0.8.18 four of the filters are buttons — All, Alarms, Devices, Ping —
+  and the other four are in the menu of "More ▾", whose button takes
+  the name of a filter picked from it; the row wraps rather than
+  scrolling sideways, on a phone too. The
   journal is kept for `journal_keep_days` (365) and pings, nine events
   in ten, for `journal_ping_keep_days` (30): the daily cleanup deletes
   the rest in batches.
@@ -597,6 +607,27 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   scrolls inside itself. Signed in on a computer, RU / EN is in the
   account card, under "On this device", not in the header (v0.8.15);
   without sign-in it stays in the header, and a phone keeps it in More.
+- On this device (v0.8.18): the settings of one browser, in the account
+  card and as a section of Settings after "My notifications" — every
+  role, sign-in on or off. The language (on a computer), the format of
+  dates and times, the fonts and, while sign-in is on, "Hide menu items
+  my role cannot use"; a change in one place shows in the other at once.
+  - The format of dates and times: as the page's language has it (the
+    default), 24-hour "03.12.2026 11:50:49", ISO 8601 "2026-12-03
+    11:50:49", 12-hour "12/3/2026 11:50:49 AM", or relative, "5 min ago"
+    for a moment of the journal, an alarm, a card and the header — with
+    the exact time in its tooltip, said again every 30 seconds in place,
+    and as the language has it from a week back. Every date and time of
+    the page follows it at once; a duration, the notifications and the
+    exported sheet (absolute) do not.
+  - The fonts, served by MoonLan with no internet: Inter + DejaVu Sans
+    Mono (the default), Inter + JetBrains Mono, Noto Sans + Noto Sans
+    Mono, or the system's, with a sample line under the list. The map's
+    labels take them too: an IP address on the map is no longer written
+    with serifs in Chrome and Firefox. Where each font comes from is
+    `web/vendor/fonts/SOURCES.md`; About lists them.
+- Thin scrollbars without arrows on every panel, list and menu
+  (v0.8.18), in Chrome, Edge, Safari and Firefox.
 - A phone (720 px and narrower, v0.8.6): the header is one row, the
   name and a status button — the time of the scan, with a mark and how
   many switches ran out of time when some did; a tap shows the whole

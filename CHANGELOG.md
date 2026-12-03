@@ -6,6 +6,44 @@ for before the next one started.
 
 Русская версия — [CHANGELOG_RU.md](CHANGELOG_RU.md).
 
+## v0.8.18 — 2026-12-03
+
+Journal filters with More, an alarm level filter, the format of times
+and the fonts per browser, thin scrollbars.
+
+**The journal's filters.** Four are buttons — All, Alarms, Devices,
+Ping — and Addresses, Map, Users and Settings are in the menu of "More
+▾"; a filter picked from it names the button. The row no longer
+scrolls sideways where nobody found the scroll.
+
+**How serious an alarm must be.** Three buttons at the top of the
+alarms panel — All, Warning and up, Critical — for both lists, the
+bell and the phone's tab, kept in the browser. Informational port
+discards no longer bury the rest; what the filter hides is counted
+under each list with "Show all".
+
+**On this device, in Settings too.** The settings of one browser are a
+section of Settings after "My notifications", for every role and with
+sign-in off, as well as in the account card. New there:
+
+- the format of dates and times — as the page language, 24-hour, ISO
+  8601, 12-hour, or relative ("5 min ago", the exact time in the
+  tooltip, kept true every 30 seconds); every date and time of the
+  page follows it at once;
+- the fonts — Inter + DejaVu Sans Mono (the default), Inter + JetBrains
+  Mono, Noto Sans + Noto Sans Mono, or the system's. MoonLan serves
+  them itself, no internet; About lists them.
+
+**No serifs on the map.** The map's IP addresses were given a font only
+Safari knows, so Chrome and Firefox wrote them in Times New Roman or
+DejaVu Serif. Every label of the map now takes the chosen fonts.
+
+**Thin scrollbars** without arrows on every panel, list and menu.
+
+**Small things.** "My notifications" names the reason a channel does
+not send once, not twice; `switch_stale` after the start reads "на
+карте — пустой узел" in Russian, with a dash.
+
 ## v0.8.17 — 2026-12-02
 
 Public names across modules, days and no seconds in notifications,

@@ -181,6 +181,24 @@ The tests hold it:
 
 The web layer is static HTML/CSS/JavaScript. The browser refreshes API data and renders the topology with vis-network. Server-side content hashing gives UI assets versioned URLs while static responses remain revalidated.
 
+Every date and time the page writes goes through a handful of helpers
+in `web/app.js` — `fmtTime` (a moment), `fmtDayTime`, `fmtDate`,
+`fmtDay`, `fmtClock` and `clock` (v0.8.18). They read the format this
+browser chose (`moonlan-time-format`) and are the only place that calls
+`toLocaleString` and its kin, which `tests/test_time_format.py` holds.
+A relative moment is drawn with `stampTime` / `timeEl` / `timeHtml`: the
+element keeps it in `data-ts`, and `tickTimes` writes it again every
+30 seconds without drawing a panel again or asking the server.
+
+The page's fonts are files of its own, `web/vendor/fonts/<family>/`,
+with their licences and `SOURCES.md` (where each file comes from, its
+SHA-256, the subset command), served by MoonLan like vis-network — no
+font comes from the internet (v0.8.18). `style.css` declares them and
+gives each set `--font-ui` and `--font-mono` under `html[data-fonts]`;
+every `font-family` reads those two. The map's canvas takes a font by
+name, so `FONT_SETS` in `app.js` has the same lists, loaded with
+`document.fonts.load()` before the canvas uses them.
+
 ## How it works, step by step
 
 1. MoonLan polls every switch from `config.yaml` via SNMP: `sysName`,

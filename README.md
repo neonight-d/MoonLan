@@ -315,6 +315,7 @@ See **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 | v0.8.15 ✓ | LAG members folded and numbered, menus by role, alarms on the map, notifications in Russian |
 | v0.8.16 ✓ | Telegram with a bold title and a mark, clearer notifications, card buttons by role, v0.8.15 fixes |
 | v0.8.17 ✓ | Inside: public names across modules; days and no seconds in notifications, addresses as code in Telegram, settings by role |
+| v0.8.18 ✓ | Journal filters with More, an alarm level filter, the format of times and the fonts per browser, thin scrollbars |
 | v0.9 | Traffic graphs of switches and routers |
 | v0.10 | AI advisor: diagnosis and answers from the telemetry, read-only |
 | v0.11 | Windows computer inventory (WMI/WinRM) |

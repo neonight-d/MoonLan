@@ -49,11 +49,13 @@ request, so a viewer has none of it. Reset layout wipes the shared
 picture for everybody at once. What a role may not do is left out of
 the menus (v0.8.15): a viewer who opened Actions found nearly
 everything grey. "Hide menu items my role cannot use" in the account
-card, under "On this device", is on until a browser turns it off; off,
+card, under "On this device" (a section of Settings too since v0.8.18),
+is on until a browser turns it off; off,
 the items are greyed out with the role they need, as before v0.8.15.
 The buttons of the cards and panels follow the same setting (v0.8.16),
 and so do the sections of Settings only an administrator changes
-(v0.8.17): hidden, with a line saying so under "My notifications".
+(v0.8.17): hidden, with a line saying so under "My notifications"
+and "On this device", which every role sees.
 Greyed, a click, `P` or a drag of a pinned node says why. A ping result is seen by whoever started it and
 by administrators.
 
