@@ -76,6 +76,10 @@
   --link-text: #9fd0f0;   /* links inside panels: the browser default
                              #0000EE is unreadable on this background */
   --link-hover: #cfe8fb;
+  /* the scrollbars' thumb (v0.8.18): seen on --bg-panel, lighter under
+     the pointer */
+  --scroll-thumb: #3a4963;
+  --scroll-thumb-hover: #566a8c;
   font-size: 15px;
 }
 
@@ -107,6 +111,30 @@
 button, input, select, textarea { font-family: inherit; }
 
 * { box-sizing: border-box; }
+
+/* Thin scrollbars without arrows (v0.8.18), on every panel, list and
+   menu that scrolls — the canvas of the map does not. Two blocks, and
+   neither rule leaves its own: in Chrome 121+ scrollbar-width or
+   scrollbar-color set on an element switches its ::-webkit-scrollbar
+   rules off, and only those take the arrows away. */
+/* Firefox: the standard properties */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+}
+/* Chrome, Edge, Safari: their own scrollbar, no arrows */
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-thumb-hover); }
+  ::-webkit-scrollbar-button { display: none; }
+}
 
 /* The page itself never scrolls (v0.8.2). On a phone 100vh is the
    window without the address bar, taller than what is seen while the
