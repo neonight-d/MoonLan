@@ -1557,7 +1557,7 @@ function renderAccount() {
 
 /* The settings of this browser (v0.8.15): the language — on a
    computer; a phone has it in More, right above the card — the format
-   of dates and times (v0.8.18) and, while sign-in is on, whether the
+   of dates and times and the fonts (v0.8.18) and, while sign-in is on, whether the
    menus show what the role cannot use. The account card has them under
    "On this device", and so has Settings (v0.8.18), for every role and
    with sign-in off, where there is no card: `inSettings` gives the
@@ -1580,9 +1580,21 @@ function deviceSettings(inSettings = false) {
       value, selected: value === timeFormat(), text: timeFormatOption(value),
     })));
   format.addEventListener("change", () => setTimeFormat(format.value));
+  // the fonts (v0.8.18), and a line written in them
+  const fonts = h("select", { class: "font-set" },
+    ...FONT_SET_NAMES.map((value) => h("option", {
+      value, selected: value === fontSet(), text: t("fontSet_" + value.replace("-", "_")),
+    })));
+  fonts.addEventListener("change", () => setFonts(fonts.value));
+  const sample = h("p", { class: "font-sample" },
+    t("fontSamplePort") + " · ",
+    h("span", { class: "font-sample-mono", text: "10.1.6.5" }), " · ",
+    h("span", { class: "font-sample-mono", text: "02:ee:00:00:00:05" }), " · Room 2");
   const parts = [
     language,
     h("label", { class: "device-setting device-select" }, h("span", { text: t("timeFormatLabel") }), format),
+    h("label", { class: "device-setting device-select" }, h("span", { text: t("fontsLabel") }), fonts),
+    sample,
   ];
   // without sign-in everybody is an administrator: nothing to hide
   if (me && me.sign_in) {
@@ -3642,6 +3654,97 @@ function setTimeFormat(format) {
   redrawOpenPanels();
 }
 
+/* ---------- fonts (v0.8.18) ----------
+
+   Three sets of the page's own fonts, in web/vendor/fonts and served
+   by MoonLan — Inter + DejaVu Sans Mono by default, Inter + JetBrains
+   Mono, Noto Sans + Noto Sans Mono — and the system's. A setting of
+   this browser, put on <html data-fonts>; style.css has the lists for
+   the page. The map is a canvas, which takes a font by name from its
+   own list: here, the same names without the generic family of the
+   system's monospace that only Safari knows; Chrome and Firefox,
+   given that one alone, drew the map's IP addresses in
+   their canvas default, Times New Roman or DejaVu Serif. A canvas
+   draws only a font already loaded, so both weights of both families
+   are loaded first, then every node and link takes them again. */
+const FONTS_KEY = "moonlan-fonts";
+const UI_TAIL = 'system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif';
+const MONO_TAIL = 'Consolas, "Liberation Mono", Menlo, monospace';
+const FONT_SETS = {
+  "inter-dejavu": { ui: '"Inter", ' + UI_TAIL, mono: '"DejaVu Sans Mono", ' + MONO_TAIL,
+                    families: ["Inter", "DejaVu Sans Mono"] },
+  "inter-jetbrains": { ui: '"Inter", ' + UI_TAIL, mono: '"JetBrains Mono", ' + MONO_TAIL,
+                       families: ["Inter", "JetBrains Mono"] },
+  noto: { ui: '"Noto Sans", ' + UI_TAIL, mono: '"Noto Sans Mono", ' + MONO_TAIL,
+          families: ["Noto Sans", "Noto Sans Mono"] },
+  system: { ui: 'system-ui, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", sans-serif',
+            mono: '"Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace',
+            families: [] },
+};
+const FONT_SET_NAMES = Object.keys(FONT_SETS);
+let fontSetChoice = (() => {
+  let kept = null;
+  try {
+    kept = localStorage.getItem(FONTS_KEY);
+  } catch (e) {
+    kept = null;
+  }
+  return FONT_SET_NAMES.includes(kept) ? kept : "inter-dejavu";
+})();
+// settled once the chosen set is loaded and the map has taken it
+let canvasFontsReady = Promise.resolve();
+
+function fontSet() {
+  return fontSetChoice;
+}
+
+/* The faces the map's canvas is given */
+function canvasFonts() {
+  const set = FONT_SETS[fontSet()];
+  return { ui: set.ui, mono: set.mono };
+}
+
+/* Both weights of both families of the set, for the canvas */
+function loadCanvasFonts() {
+  const fonts = document.fonts;
+  if (!fonts || typeof fonts.load !== "function") return Promise.resolve();
+  const loads = FONT_SETS[fontSet()].families.flatMap((family) =>
+    ["400", "700"].map((weight) => fonts.load(weight + ' 14px "' + family + '"')));
+  return Promise.all(loads).then(() => undefined, () => undefined);
+}
+
+/* Every node, link and default of the map in the set's faces, drawn again */
+function refreshCanvasFonts() {
+  portTagWidths.clear();
+  if (!network || !nodesDs || !edgesDs) return;
+  const faces = canvasFonts();
+  network.setOptions({ nodes: { font: { face: faces.ui } }, edges: { font: { face: faces.ui } } });
+  nodesDs.update(nodesDs.getIds().map((id) => ({ id, font: nodeFont(id) })));
+  edgesDs.update(edgesDs.get().map((edge) => ({ id: edge.id, font: { ...(edge.font || {}), face: faces.ui } })));
+  network.redraw();
+}
+
+/* The set on the page, and on the map once its fonts are in */
+function applyFonts() {
+  document.documentElement.setAttribute("data-fonts", fontSet());
+  canvasFontsReady = loadCanvasFonts().then(refreshCanvasFonts);
+  return canvasFontsReady;
+}
+
+function setFonts(name) {
+  fontSetChoice = FONT_SET_NAMES.includes(name) ? name : "inter-dejavu";
+  try {
+    localStorage.setItem(FONTS_KEY, fontSetChoice);
+  } catch (e) {
+    /* kept for this page only */
+  }
+  applyFonts();
+  // the list and its sample, wherever "On this device" is open
+  if (!els.settings.classList.contains("hidden")) renderSettings();
+  if (!els.account.classList.contains("hidden")) renderAccount();
+  fitHeader();
+}
+
 /* ---------- where a switch's data comes from (v0.8.7) ----------
 
    Every switch of switches: is on the map. "fresh" is this scan;
@@ -4069,6 +4172,12 @@ async function loadTopologyOnce() {
     return;
   }
   serviceBack();
+  // the map's first drawing in the fonts it will keep (v0.8.18), not
+  // in a fallback it then has to be drawn again from — a few seconds
+  // at most: a font that does not come must not hold the map up
+  if (!network) {
+    await Promise.race([canvasFontsReady, new Promise((done) => setTimeout(done, 3000))]);
+  }
   topology = topo;
   activeAlarms = alarms;
   allNotes = noteList.notes || [];
@@ -4423,31 +4532,34 @@ function nodeFont(id) {
   return {
     ...base,
     multi: "html",
-    bold: { color: colors.text, size: size + 1 },
-    ital: { color: colors.dim, size: Math.max(size - 2, 9), mod: "" },
+    bold: { color: colors.text, size: size + 1, face: base.face },
+    ital: { color: colors.dim, size: Math.max(size - 2, 9), mod: "", face: base.face },
+    mono: { face: canvasFonts().mono },
   };
 }
 
 function plainNodeFont(id) {
   const selected = id === selectedNodeId;
+  // a face for every kind (v0.8.18): one left out was vis's default
+  const faces = canvasFonts();
   if (id.startsWith("sw:")) {
-    return { color: colors.text, face: "system-ui" };
+    return { color: colors.text, face: faces.ui };
   }
   // its own size here, not in the node: a font set on the node itself
   // missed the markup of a name (v0.8.1), and a selection changes the
   // brightness, not the size
   if (id.startsWith("bridge:")) {
-    return { color: selected ? colors.text : colors.dim, size: 12 };
+    return { color: selected ? colors.text : colors.dim, size: 12, face: faces.ui };
   }
   if (id.startsWith("host:")) {
     return {
       color: selected ? colors.text : colors.dim,
       size: 11,
-      face: "ui-monospace",
+      face: faces.mono,
       strokeWidth: 0,
     };
   }
-  return { color: selected ? colors.text : colors.dim, size: 11 };
+  return { color: selected ? colors.text : colors.dim, size: 11, face: faces.ui };
 }
 
 // node id -> the name a person gave it (v0.8.0), as of the last
@@ -4621,7 +4733,7 @@ function buildGraphData() {
       paperLabel: linkLabel(link, false),
       color: { color: colors.moon, opacity: confirmed ? 1 : 0.8 },
       width: isLacp ? 5 : isTrunk ? 4 : 3,
-      font: { color: colors.dim, size: 11, strokeWidth: 0 },
+      font: { color: colors.dim, size: 11, strokeWidth: 0, face: canvasFonts().ui },
       dashes: false,
       // what the line means, not its colour: the export draws it on paper
       semantic: [
@@ -5479,7 +5591,7 @@ function portTagsInPlace(ctx) {
 const portTagWidths = new Map();
 
 function portTagFont(size) {
-  return `600 ${size}px system-ui, sans-serif`;
+  return `600 ${size}px ${canvasFonts().ui}`;
 }
 
 function portTagWidth(ctx, text) {
@@ -5672,7 +5784,7 @@ function labelBox(ctx, nodeId) {
   if (!item || !pos) return null;
   const box = network.getBoundingBox(nodeId);
   const font = (item.font || {}).size || 14;
-  ctx.font = font + "px " + ((item.font || {}).face || "system-ui");
+  ctx.font = font + "px " + ((item.font || {}).face || canvasFonts().ui);
   const lines = String(item.label || "").split("\n");
   const w = Math.max(...lines.map((line) => ctx.measureText(line).width));
   const h = lines.length * font * 1.25;
@@ -5788,10 +5900,12 @@ function renderGraph() {
       // several selected nodes moves the whole selection — both of
       // them vis's own behaviour, which is better than a reimplementation
       interaction: { hover: true, multiselect: true },
-      nodes: { borderWidthSelected: 4 },
+      // the set's faces for whatever a node or a link does not name
+      // (v0.8.18), not vis's own default
+      nodes: { borderWidthSelected: 4, font: { face: canvasFonts().ui } },
       // curves on support nodes of the physics, as vis has them by
       // default; parallel links are curved one by one (curveParallelEdges)
-      edges: { smooth: { type: "dynamic" } },
+      edges: { smooth: { type: "dynamic" }, font: { face: canvasFonts().ui } },
       // Every node arrives with a position, but whatever vis still
       // decides on its own should come out the same in every tab
       layout: { randomSeed: 7 },
@@ -11284,6 +11398,7 @@ redrawOnLanguage(els.gate, () => {
   renderSignIn(undefined, typed && typed.value);
 });
 
+applyFonts();
 applyStatic();
 applyArrangeMode();
 loadMe();

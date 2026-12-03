@@ -79,6 +79,33 @@
   font-size: 15px;
 }
 
+/* The fonts (v0.8.18): a set chosen under "On this device", kept in
+   the browser and put on <html data-fonts> by app.js; the page reads
+   only these two variables. Each set ends in the system's own, which
+   also writes whatever a font lacks. The map's canvas has the same
+   lists in app.js (FONT_SETS), without ui-monospace: only Safari knows
+   it, and Chrome and Firefox wrote the map's addresses with serifs. */
+:root,
+:root[data-fonts="inter-dejavu"] {
+  --font-ui: "Inter", system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif;
+  --font-mono: "DejaVu Sans Mono", Consolas, "Liberation Mono", Menlo, monospace;
+}
+:root[data-fonts="inter-jetbrains"] {
+  --font-ui: "Inter", system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Liberation Mono", Menlo, monospace;
+}
+:root[data-fonts="noto"] {
+  --font-ui: "Noto Sans", system-ui, "Segoe UI", Roboto, "Liberation Sans", sans-serif;
+  --font-mono: "Noto Sans Mono", Consolas, "Liberation Mono", Menlo, monospace;
+}
+/* as before v0.8.18, with the fall-backs a Windows or a Linux has */
+:root[data-fonts="system"] {
+  --font-ui: system-ui, "Segoe UI", Roboto, "Noto Sans", "Liberation Sans", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", Menlo, monospace;
+}
+/* the controls take the page's font, not the browser's own */
+button, input, select, textarea { font-family: inherit; }
+
 * { box-sizing: border-box; }
 
 /* The page itself never scrolls (v0.8.2). On a phone 100vh is the
@@ -105,7 +132,7 @@ body {
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, "Segoe UI", sans-serif;
+  font-family: var(--font-ui);
 }
 
 /* ---------- header ---------- */
@@ -146,7 +173,7 @@ header {
   border-bottom: 1px solid var(--line);
 }
 .notice code {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   color: var(--text);
   user-select: all;
 }
@@ -349,7 +376,7 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 .device-list .li-btn:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
 .device-list .li-text { display: flex; flex-direction: column; min-width: 0; }
 .device-list .li-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.device-list .sub { color: var(--text-dim); font-family: ui-monospace, monospace; font-size: 0.8rem; }
+.device-list .sub { color: var(--text-dim); font-family: var(--font-mono); font-size: 0.8rem; }
 .device-list li.hidden-by-search { display: none; }
 /* seen in an older MAC table, not in the current one */
 .device-list li.stale { opacity: 0.5; }
@@ -505,14 +532,14 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 #details .note-editor .panel-btn.danger { color: #e39a9a; }
 #details dl { margin: 0; font-size: 0.85rem; }
 #details dt { color: var(--text-dim); margin-top: 8px; }
-#details dd { margin: 2px 0 0; font-family: ui-monospace, monospace; word-break: break-all; }
+#details dd { margin: 2px 0 0; font-family: var(--font-mono); word-break: break-all; }
 #details dd .vendor { word-break: normal; overflow-wrap: anywhere; }
 #details dd .muted { color: var(--text-dim); font-family: inherit; }
 /* "bond1 · 02:ee:… (on the map)": the mark stays whole, and the line of
    the MACs never met wraps between words, not letters (v0.8.11) */
 #details .router-ifaces .on-map { white-space: nowrap; }
 #details .router-ifaces li.muted { word-break: normal; overflow-wrap: anywhere; }
-#details dd .hint-line code { font-family: ui-monospace, monospace; }
+#details dd .hint-line code { font-family: var(--font-mono); }
 /* ---------- event journal ---------- */
 
 #journal-list { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
@@ -525,7 +552,7 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 }
 #journal-list li:first-child { border-top: none; }
 #journal-list .ev-time { color: var(--text-dim); font-size: 0.78rem; }
-#journal-list .ev-host { font-family: ui-monospace, monospace; color: var(--text-dim); }
+#journal-list .ev-host { font-family: var(--font-mono); color: var(--text-dim); }
 #journal-list .ev-user { color: var(--text-dim); font-size: 0.78rem; }
 #journal-list .ev-new  { color: var(--link); }
 #journal-list .ev-down { color: var(--warn); }
@@ -591,7 +618,7 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
    operator nothing about which device the alarm is on */
 .alarm-subject { word-break: break-word; }
 .alarm-port {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.8rem;
   color: var(--text);
 }
@@ -652,7 +679,7 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 .ports-table td {
   padding: 4px 8px 4px 0;
   border-top: 1px solid var(--line);
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   white-space: nowrap;
 }
 .ports-table th.num, .ports-table td.num { text-align: right; }
@@ -858,7 +885,7 @@ body.gated .toolbar > button { display: none; }
   line-height: 1.4;
 }
 .http-note code, .gate-card code, #account code, #users code {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   color: var(--text);
   user-select: all;
   /* a command wraps between its words, not in the middle of one */
@@ -873,7 +900,7 @@ body.gated .toolbar > button { display: none; }
   margin: 10px 0;
 }
 .totp-secret canvas { background: #fff; padding: 8px; border-radius: 6px; }
-.totp-secret .secret { font-family: ui-monospace, monospace; font-size: 1rem; letter-spacing: 0.05em; }
+.totp-secret .secret { font-family: var(--font-mono); font-size: 1rem; letter-spacing: 0.05em; }
 .totp-secret .uri { font-size: 0.72rem; word-break: break-all; color: var(--text-dim); }
 .recovery-codes {
   columns: 2;
@@ -881,7 +908,7 @@ body.gated .toolbar > button { display: none; }
   padding: 10px 14px;
   border: 1px dashed var(--line);
   border-radius: 6px;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.95rem;
   list-style: none;
 }
@@ -1002,7 +1029,7 @@ body.gated .toolbar > button { display: none; }
   font-size: 0.82rem;
   color: var(--text-dim);
 }
-.stp-roots li { padding: 2px 0; font-family: ui-monospace, monospace; }
+.stp-roots li { padding: 2px 0; font-family: var(--font-mono); }
 .stp-table { margin-top: 10px; }
 .stp-table td { white-space: nowrap; }
 .stp-table td.stp-off { color: var(--text-dim); cursor: help; }
@@ -1016,14 +1043,14 @@ body.gated .toolbar > button { display: none; }
 .port-members {
   color: var(--text-dim);
   font-style: italic;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-ui);
 }
 
 /* lldpLocPortDesc — the operator's own name for the port */
 .port-label {
   color: var(--text-dim);
   font-style: italic;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-ui);
   display: inline-block;
   max-width: 12ch;
   overflow: hidden;
@@ -1140,7 +1167,7 @@ body.gated .toolbar > button { display: none; }
   list-style: none;
   margin: 0;
   padding: 0;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 .addr-list li { padding: 1px 0; }
 .addr-more {
@@ -1198,7 +1225,7 @@ body.gated .toolbar > button { display: none; }
 #actions .action-status.refused { color: #d96b6b; }
 #actions dl { margin: 0; font-size: 0.85rem; }
 #actions dt { color: var(--text-dim); margin-top: 8px; }
-#actions dd { margin: 2px 0 0; font-family: ui-monospace, monospace; }
+#actions dd { margin: 2px 0 0; font-family: var(--font-mono); }
 #actions pre {
   margin: 10px 0 0;
   padding: 8px;
@@ -1207,7 +1234,7 @@ body.gated .toolbar > button { display: none; }
   background: var(--bg);
   border-radius: 4px;
   color: var(--text-dim);
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.76rem;
   white-space: pre-wrap;
   word-break: break-all;
@@ -1221,8 +1248,8 @@ body.gated .toolbar > button { display: none; }
   padding: 3px 6px;
 }
 #actions td { padding: 3px 6px; border-bottom: 1px solid var(--line); }
-#actions td.num { text-align: right; font-family: ui-monospace, monospace; }
-#actions td.mono { font-family: ui-monospace, monospace; }
+#actions td.num { text-align: right; font-family: var(--font-mono); }
+#actions td.mono { font-family: var(--font-mono); }
 .verdict-ok { color: var(--ok); }
 .verdict-partial { color: var(--warn); }
 .verdict-none { color: #d96b6b; }
@@ -1261,7 +1288,7 @@ body.gated .toolbar > button { display: none; }
     color: #111111;
   }
   body > :not(#print-sheet) { display: none !important; }
-  #print-sheet { display: block; font-family: system-ui, "Segoe UI", sans-serif; }
+  #print-sheet { display: block; font-family: var(--font-ui); }
   .sheet-first {
     display: flex;
     flex-direction: column;
@@ -1367,11 +1394,11 @@ body.gated .toolbar > button { display: none; }
 .about-thanks { color: var(--text-dim); font-size: 0.8rem; }
 .about-components { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
 .about-components td { padding: 3px 6px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-.about-components td:nth-child(2) { font-family: ui-monospace, monospace; }
+.about-components td:nth-child(2) { font-family: var(--font-mono); }
 .about-rows { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 0.8rem; }
 .about-rows dt { color: var(--text-dim); }
 .about-rows dd { margin: 0; overflow-wrap: anywhere; }
-.about-rows code { font-family: ui-monospace, monospace; user-select: all; }
+.about-rows code { font-family: var(--font-mono); user-select: all; }
 #about-body .muted { color: var(--text-dim); }
 
 /* ---------- Settings (v0.8.4) ---------- */
@@ -1423,7 +1450,7 @@ body.gated .toolbar > button { display: none; }
 .set-table th .why { font-size: 0.7rem; max-width: 7em; margin: 0 auto; }
 .set-list { list-style: none; margin: 6px 0; padding: 0; }
 .set-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
-.set-address { overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+.set-address { overflow-wrap: anywhere; font-family: var(--font-mono); }
 .set-remove { font-size: 0.78rem; padding: 2px 8px; }
 .set-footer { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .set-footer .panel-btn { margin-top: 4px; }
@@ -1777,5 +1804,8 @@ body.gated .toolbar > button { display: none; }
 /* a choice of several (v0.8.18): the name, then the list */
 .device-select { flex-wrap: wrap; margin: 0.3rem 0; cursor: default; }
 .device-select select { max-width: 100%; }
+/* the chosen fonts at work: a port, two addresses, a room */
+.font-sample { margin: 0 0 0.4rem; padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; }
+.font-sample-mono { font-family: var(--font-mono); }
 .context-menu-none { padding: 0.45rem 0.8rem; color: var(--text-dim); cursor: default; }
 .device-lang { justify-content: space-between; margin-bottom: 0.5rem; cursor: default; }

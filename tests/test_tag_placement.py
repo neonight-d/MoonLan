@@ -143,7 +143,8 @@ class PureFunctionsTest(unittest.TestCase):
 
 class CurvesTest(unittest.TestCase):
     def test_the_curves_of_v0_7_8(self):
-        self.assertIn('edges: { smooth: { type: "dynamic" } },', APP)
+        # the set's face beside it since v0.8.18
+        self.assertIn('edges: { smooth: { type: "dynamic" }, font: { face: canvasFonts().ui } },', APP)
         self.assertNotIn("smooth: false", APP)
         curves = function("curveParallelEdges")
         # a single line says it outright, a parallel pair is fixed curves
