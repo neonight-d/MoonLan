@@ -71,6 +71,7 @@ out.missing = withTimeFormat("iso", () => [fmtTime(0), fmtDate(null), fmtDayTime
 out.exported = withTimeFormat("relative", () => fmtTime(__DATA.now - 300, true));
 out.exportedIso = withTimeFormat("iso", () => fmtTime(__DATA.now - 300, true));
 out.options = TIME_FORMATS.map(timeFormatOption);
+out.now = withTimeFormat("iso", timeFormatNow);
 
 // the elements of relative moments, and the tick every 30 seconds
 setTimeFormat("relative");
@@ -216,12 +217,16 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(self.out["exportedIso"], "2027-01-02 11:45:49")
 
     def test_the_options_show_an_example(self):
-        options = self.out["options"]
+        # the name, and the example on a line of its own (v0.8.19)
+        options = [o["label"] + " — " + o["hint"] for o in self.out["options"]]
+        self.assertEqual([o["value"] for o in self.out["options"]],
+                         ["auto", "dmy24", "iso", "mdy12", "relative"])
         self.assertRegex(options[0], r"^As the page language — 1/2/2027, 11:50:49\sAM$")
         self.assertEqual(options[1], "24-hour — 02.01.2027 11:50:49")
         self.assertEqual(options[2], "ISO 8601 — 2027-01-02 11:50:49")
         self.assertEqual(options[3], "12-hour — 1/2/2027 11:50:49 AM")
         self.assertEqual(options[4], "Relative — 5 min ago")
+        self.assertEqual(self.out["now"], "Now: 2027-01-02 11:50:49")
 
 
 @unittest.skipUnless(NODE, "node is not installed")

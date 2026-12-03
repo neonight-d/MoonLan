@@ -1575,25 +1575,29 @@ function deviceSettings(inSettings = false) {
     language = h("div", { class: "device-setting device-lang" },
       h("span", { text: t("langLabel") }), langs);
   }
-  const format = h("select", { class: "time-format" },
-    ...TIME_FORMATS.map((value) => h("option", {
-      value, selected: value === timeFormat(), text: timeFormatOption(value),
-    })));
-  format.addEventListener("change", () => setTimeFormat(format.value));
+  // the format: its name on the button, an example of each in the list
+  // and the time now in the chosen one under it (v0.8.19)
+  const formatName = h("span", { text: t("timeFormatLabel") });
+  const format = selectBox({
+    options: TIME_FORMATS.map(timeFormatOption), value: timeFormat(), label: formatName,
+    className: "time-format", onChange: setTimeFormat,
+  });
+  const now = h("p", { class: "hint-line time-format-now", text: timeFormatNow() });
   // the fonts (v0.8.18), and a line written in them
-  const fonts = h("select", { class: "font-set" },
-    ...FONT_SET_NAMES.map((value) => h("option", {
-      value, selected: value === fontSet(), text: t("fontSet_" + value.replace("-", "_")),
-    })));
-  fonts.addEventListener("change", () => setFonts(fonts.value));
+  const fontsName = h("span", { text: t("fontsLabel") });
+  const fonts = selectBox({
+    options: FONT_SET_NAMES.map((value) => ({ value, label: t("fontSet_" + value.replace("-", "_")) })),
+    value: fontSet(), label: fontsName, className: "font-set", onChange: setFonts,
+  });
   const sample = h("p", { class: "font-sample" },
     t("fontSamplePort") + " · ",
     h("span", { class: "font-sample-mono", text: "10.1.6.5" }), " · ",
     h("span", { class: "font-sample-mono", text: "02:ee:00:00:00:05" }), " · Room 2");
   const parts = [
     language,
-    h("label", { class: "device-setting device-select" }, h("span", { text: t("timeFormatLabel") }), format),
-    h("label", { class: "device-setting device-select" }, h("span", { text: t("fontsLabel") }), fonts),
+    h("label", { class: "device-setting device-select" }, formatName, format),
+    now,
+    h("label", { class: "device-setting device-select" }, fontsName, fonts),
     sample,
   ];
   // without sign-in everybody is an administrator: nothing to hide
@@ -1610,12 +1614,19 @@ function deviceSettings(inSettings = false) {
     h("h4", { text: t("onThisDevice") }), ...parts);
 }
 
-/* A format in the list, with what it makes of the time now: "ISO 8601
-   — 2026-12-03 11:50:49"; relative, of five minutes ago */
+/* A format in the list: its name, and what it makes of the time now
+   on a line of its own — "ISO 8601" over "2026-12-03 11:50:49";
+   relative, of five minutes ago */
 function timeFormatOption(format) {
   const now = Date.now() / 1000;
   const example = withTimeFormat(format, () => fmtTime(format === "relative" ? now - 300 : now));
-  return t("timeFormat_" + format) + " — " + example;
+  return { value: format, label: t("timeFormat_" + format), hint: example };
+}
+
+/* Under the list: the time now in the chosen format — "Now: 2026-12-03
+   11:50:49" — the example the button no longer has room for */
+function timeFormatNow() {
+  return fmt("timeFormatNow", { time: fmtTime(Date.now() / 1000) });
 }
 
 /* Keys: the name, what it may do, when added and last used — and a
@@ -1768,11 +1779,15 @@ function renderUsers(users, myName, errorMessage) {
     autocomplete: "off", autocapitalize: "none", spellcheck: "false",
     required: true,
   });
-  const role = h("select", {},
-    ...["viewer", "user", "admin"].map((r) => h("option", { value: r, text: t("role_" + r) })));
+  const roleName = h("span", { text: t("accountRole") });
+  const roleList = selectBox({
+    options: ["viewer", "user", "admin"].map((r) => ({ value: r, label: t("role_" + r) })),
+    value: "viewer", label: roleName,
+  });
+  const role = roleList.select;
   const create = h("form", { class: "form new-user", novalidate: true },
     h("label", {}, t("fieldName"), name),
-    h("label", {}, t("accountRole"), role),
+    h("label", {}, roleName, roleList),
     h("div", { class: "buttons" }, h("button", { type: "submit", text: t("addBtn") })));
   create.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -1781,14 +1796,14 @@ function renderUsers(users, myName, errorMessage) {
   });
   const list = h("ul", { class: "user-list" }, ...users.map((user) => {
     const path = "/api/users/" + encodeURIComponent(user.name);
-    const select = h("select", {},
-      ...["viewer", "user", "admin"].map((r) =>
-        h("option", { value: r, text: t("role_" + r), selected: r === user.role })));
-    select.addEventListener("change", () =>
-      userAction(path, {
+    const roleBox = selectBox({
+      options: ["viewer", "user", "admin"].map((r) => ({ value: r, label: t("role_" + r) })),
+      value: user.role, label: fmt("userRoleFor", { name: user.name }), className: "user-role",
+      onChange: (value) => userAction(path, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: select.value }),
-      }));
+        body: JSON.stringify({ role: value }),
+      }),
+    });
     // everything else done to the account: one ⋯, a menu with reasons
     const more = h("button", {
       type: "button", class: "user-more", title: t("userMenuHint"),
@@ -1808,7 +1823,7 @@ function renderUsers(users, myName, errorMessage) {
       h("div", { class: "who" },
         h("strong", { text: user.name }),
         user.name === myName ? h("span", { class: "hint-line", text: "(" + t("userYou") + ")" }) : null,
-        select, more),
+        roleBox, more),
       userState(user),
       keys.length ? keyList(keys, removeKey) : null);
   }));
@@ -2954,6 +2969,275 @@ function menuKeys(event, menu, close) {
     event.preventDefault();
     items[next].focus();
   }
+}
+
+/* ---------- the page's own drop-down list (v0.8.19) ----------
+
+   Every list of the page — the time format and the fonts of "On this
+   device", the roles of Users, the paper of the export window — was
+   the browser's own <select>: dark since v0.8.18, but open it was
+   drawn by the browser, in its own font and colours, and a long item
+   was cut short on a phone. selectBox() draws it: a button and a list
+   like the page's menus, a ✓ at the chosen item.
+
+   The value stays in a real <select>, hidden: a form reads it by its
+   name, .value and the change event are as they were; the box keeps
+   the button in step with it, a value set from outside included.
+
+   WAI-ARIA's select-only combobox: the button is the combobox, the
+   focus stays on it, and the active item of the listbox is its
+   aria-activedescendant. Enter, Space or Alt+↓ open the list (↓ and ↑
+   too, as the pattern has it); ↑ ↓ Home End move through it, letters
+   typed find an item by the start of its name; Enter or Space pick the
+   active item and close, Esc closes without a change, Tab picks it and
+   goes on. A click or a tap on the button opens and closes it, on an
+   item picks it, anywhere else closes it. The list lives on <body>
+   while it is open — a panel that scrolls would cut it, and a <label>
+   around the box would take its clicks — under the button, or over it
+   when there is not room enough below; it scrolls itself, at most half
+   the window high, at least the button wide.
+
+   options: [{ value, label, hint?, font? }] — a hint is a dimmer
+   second line of an item, a font the family its label is written in.
+   label: the element that names the list (an id is given to it), or a
+   text for aria-label. */
+let selectSerial = 0;
+let selectOpen = null; // the box whose list is open: { close }
+const SELECT_TYPE_PAUSE = 600; // ms between letters of one search
+
+function selectBox({ options, value, onChange, label, disabled, name, className }) {
+  const id = "select-" + ++selectSerial;
+  const items = options.map((option) => ({ ...option, value: String(option.value) }));
+  const button = h("button", {
+    type: "button", id, class: "select-button", role: "combobox",
+    "aria-haspopup": "listbox", "aria-expanded": "false", "aria-controls": id + "-list",
+  });
+  const shown = h("span", { class: "select-value" });
+  button.append(shown, h("span", { class: "select-chevron", "aria-hidden": "true", text: "▾" }));
+  // the real one, after the button: a <label> around the box gives its
+  // clicks to the first control in it — the button
+  const native = h("select", {
+    name: name || null, hidden: true, "aria-hidden": "true", tabindex: "-1",
+  }, ...items.map((item) => h("option", {
+    value: item.value, selected: item.value === String(value), text: item.label,
+  })));
+  const list = h("div", { id: id + "-list", class: "select-list", role: "listbox", tabindex: "-1" });
+  if (label && typeof label === "object") {
+    if (!label.id) label.id = id + "-label";
+    button.setAttribute("aria-labelledby", label.id + " " + id);
+    list.setAttribute("aria-labelledby", label.id);
+  } else if (label) {
+    button.setAttribute("aria-label", label);
+    list.setAttribute("aria-label", label);
+  }
+  const box = h("span", { class: "select-box" + (className ? " " + className : "") }, button, native);
+  box.select = native;
+  box.button = button;
+
+  let active = -1;
+  let typed = "";
+  let typedAt = 0;
+  const chosenIndex = () => items.findIndex((item) => item.value === native.value);
+  const sync = () => {
+    const item = items[chosenIndex()];
+    shown.textContent = item ? item.label : "";
+    shown.style.fontFamily = item && item.font ? item.font : "";
+    button.disabled = !!native.disabled;
+    box.classList.toggle("disabled", !!native.disabled);
+  };
+  watchProperty(native, "value", sync);
+  watchProperty(native, "selectedIndex", sync);
+  watchProperty(native, "disabled", sync);
+  if (disabled) native.disabled = true;
+  if (onChange) {
+    native.addEventListener("change", () => {
+      // a choice that draws its panel again (the time format, the
+      // fonts) gives the focus to the same list drawn anew
+      const had = document.activeElement === button;
+      let home = box.parentNode;
+      while (home && !home.id) home = home.parentNode;
+      onChange(native.value);
+      if (had && !button.isConnected && home && className) {
+        const again = home.querySelector(".select-box." + className.split(" ")[0] + " .select-button");
+        if (again) again.focus();
+      }
+    });
+  }
+  sync();
+
+  const isOpen = () => button.getAttribute("aria-expanded") === "true";
+  const optionEls = () => [...list.children];
+  const setActive = (index) => {
+    if (!items.length) return;
+    active = Math.max(0, Math.min(items.length - 1, index));
+    optionEls().forEach((el, i) => el.classList.toggle("active", i === active));
+    button.setAttribute("aria-activedescendant", id + "-opt-" + active);
+    const el = optionEls()[active];
+    if (el && list.clientHeight) {
+      if (el.offsetTop < list.scrollTop) list.scrollTop = el.offsetTop;
+      else if (el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight) {
+        list.scrollTop = el.offsetTop + el.offsetHeight - list.clientHeight;
+      }
+    }
+  };
+  const pick = (index) => {
+    const item = items[index];
+    if (!item) return;
+    if (item.value !== native.value) {
+      native.value = item.value;
+      native.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    sync();
+  };
+  const close = (returnFocus) => {
+    if (!isOpen()) return;
+    button.setAttribute("aria-expanded", "false");
+    button.removeAttribute("aria-activedescendant");
+    list.remove();
+    list.classList.remove("select-up");
+    if (selectOpen && selectOpen.button === button) selectOpen = null;
+    if (returnFocus) button.focus();
+  };
+  const open = (at) => {
+    if (isOpen() || native.disabled) return;
+    if (selectOpen) selectOpen.close(false);
+    const chosen = chosenIndex();
+    list.replaceChildren(...items.map((item, i) => {
+      const el = h("div", {
+        id: id + "-opt-" + i, class: "select-option", role: "option",
+        "aria-selected": String(i === chosen),
+      }, h("span", { class: "select-check", "aria-hidden": "true", text: i === chosen ? "✓" : "" }),
+      h("span", { class: "select-text" },
+        h("span", { class: "select-label", text: item.label }),
+        item.hint ? h("span", { class: "select-hint", text: item.hint }) : null));
+      if (item.font) el.children[1].children[0].style.fontFamily = item.font;
+      el.addEventListener("click", () => {
+        pick(i);
+        close(true);
+      });
+      return el;
+    }));
+    document.body.append(list);
+    button.setAttribute("aria-expanded", "true");
+    selectOpen = { button, close };
+    placeSelectList(list, button);
+    setActive(at === "first" ? 0 : at === "last" ? items.length - 1 : chosen >= 0 ? chosen : 0);
+  };
+  box.close = close;
+
+  // the focus never leaves the button: a press on the list keeps it
+  list.addEventListener("mousedown", (event) => event.preventDefault());
+  button.addEventListener("click", () => {
+    if (isOpen()) close(true);
+    else open();
+  });
+  button.addEventListener("blur", () => close(false));
+  const find = (key) => {
+    const now = Date.now();
+    typed = now - typedAt > SELECT_TYPE_PAUSE ? key : typed + key;
+    typedAt = now;
+    const word = typed.toLocaleLowerCase();
+    // the same letter again goes on to the next item with it
+    const same = [...word].every((c) => c === word[0]);
+    const start = isOpen() ? active : chosenIndex();
+    const order = items.map((_, i) => (start + 1 + i) % items.length);
+    const starts = (i, w) => items[i].label.toLocaleLowerCase().startsWith(w);
+    let hit = word.length > 1 ? [start, ...order].find((i) => i >= 0 && starts(i, word)) : undefined;
+    if (hit === undefined && same) hit = order.find((i) => starts(i, word[0]));
+    return hit;
+  };
+  button.addEventListener("keydown", (event) => {
+    const key = event.key;
+    const stop = () => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    if (!isOpen()) {
+      if (key === "Enter" || key === " " || key === "ArrowDown" || key === "ArrowUp") {
+        stop();
+        open();
+      } else if (key === "Home" || key === "End") {
+        stop();
+        open(key === "Home" ? "first" : "last");
+      } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const hit = find(key);
+        stop();
+        open();
+        if (hit !== undefined) setActive(hit);
+      }
+      return;
+    }
+    if (key === "ArrowDown" && !event.altKey) { stop(); setActive(active + 1); }
+    else if (key === "ArrowUp" && event.altKey) { stop(); pick(active); close(true); }
+    else if (key === "ArrowUp") { stop(); setActive(active - 1); }
+    else if (key === "Home") { stop(); setActive(0); }
+    else if (key === "End") { stop(); setActive(items.length - 1); }
+    else if (key === "PageDown") { stop(); setActive(active + 10); }
+    else if (key === "PageUp") { stop(); setActive(active - 10); }
+    else if (key === "Escape") { stop(); close(true); }
+    else if (key === "Enter" || (key === " " && !(typed && Date.now() - typedAt < SELECT_TYPE_PAUSE))) {
+      stop();
+      pick(active);
+      close(true);
+    } else if (key === "Tab") {
+      // picked, and the focus goes on as Tab sends it
+      pick(active);
+      close(false);
+    } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      stop();
+      const hit = find(key);
+      if (hit !== undefined) setActive(hit);
+    }
+  });
+  return box;
+}
+
+/* A property of an element with its own setter around the browser's —
+   the value of a <select> set from outside reaches the box's button */
+function watchProperty(el, key, after) {
+  let proto = Object.getPrototypeOf(el);
+  let own = null;
+  while (proto && !(own = Object.getOwnPropertyDescriptor(proto, key))) proto = Object.getPrototypeOf(proto);
+  if (!own || !own.set) return;
+  Object.defineProperty(el, key, {
+    configurable: true,
+    get: () => own.get.call(el),
+    set: (v) => {
+      own.set.call(el, v);
+      after();
+    },
+  });
+}
+
+/* Under its button, or over it when below there is less room than the
+   list needs and more above; at most half the window high, at least
+   the button wide, inside the window */
+function placeSelectList(list, button) {
+  const at = button.getBoundingClientRect();
+  const half = Math.round(window.innerHeight / 2);
+  const below = window.innerHeight - at.bottom - 8;
+  const above = at.top - 8;
+  list.style.minWidth = Math.round(at.width) + "px";
+  list.style.maxHeight = half + "px";
+  const needed = Math.min(list.scrollHeight || list.offsetHeight || 0, half);
+  const up = needed > below && above > below;
+  const room = Math.max(80, Math.min(half, up ? above : below));
+  list.style.maxHeight = room + "px";
+  list.classList.toggle("select-up", up);
+  const height = Math.min(needed, room);
+  list.style.top = Math.round(up ? at.top - 4 - height : at.bottom + 4) + "px";
+  const width = list.offsetWidth || at.width;
+  list.style.left = Math.round(Math.max(4, Math.min(at.left, window.innerWidth - width - 4))) + "px";
+}
+
+/* An open list is closed by a press outside it and its button, and by
+   the page moving under it */
+function closeOpenSelect(event) {
+  if (!selectOpen) return;
+  const target = event && event.target;
+  if (target && target.closest && (target.closest(".select-list") ||
+      target === selectOpen.button || (selectOpen.button.contains && selectOpen.button.contains(target)))) return;
+  selectOpen.close(false);
 }
 
 function renderNodeMenu(ids, items, at) {
@@ -7075,11 +7359,17 @@ function defaultSheetTitle(text) {
 function redrawExportDialog() {
   const form = els.exportBody.querySelector("form");
   if (!form) return;
-  const focused = document.activeElement && form.contains(document.activeElement)
-    ? document.activeElement.name : "";
+  const had = document.activeElement && form.contains(document.activeElement) ? document.activeElement : null;
+  // a drop-down list has its focus on its button, the name is on the
+  // hidden <select> after it
+  const focused = !had ? ""
+    : had.getAttribute("role") === "combobox" ? "list:" + had.nextElementSibling.name : had.name;
   renderExportDialog(exportPicked(form));
-  const again = focused && els.exportBody.querySelector(
-    `[name="${focused}"]${focused === "export-format" || focused === "export-contents" ? ":checked" : ""}`);
+  const again = !focused ? null
+    : focused.startsWith("list:")
+      ? els.exportBody.querySelector(`[name="${focused.slice(5)}"]`).previousElementSibling
+      : els.exportBody.querySelector(
+        `[name="${focused}"]${focused === "export-format" || focused === "export-contents" ? ":checked" : ""}`);
   if (again) again.focus();
 }
 
@@ -7103,9 +7393,13 @@ function renderExportDialog(choices) {
       " " + (name === "format" ? EXPORT_FORMATS[value].name : t(words + "_" + value)))));
   const check = (name, words) => h("label", { class: "export-check" },
     h("input", { type: "checkbox", name: "export-" + name, checked: choices[name] }), " " + t(words));
-  const select = (name, values, words, text) => h("label", {}, t(words),
-    h("select", { name: "export-" + name },
-      ...values.map((value) => h("option", { value, selected: choices[name] === value, text: text(value) }))));
+  const select = (name, values, words, text) => {
+    const caption = h("span", { text: t(words) });
+    return h("label", {}, caption, selectBox({
+      name: "export-" + name, label: caption, value: choices[name],
+      options: values.map((value) => ({ value, label: text(value) })),
+    }));
+  };
   const title = h("input", {
     type: "text", name: "export-title", maxlength: 120,
     value: choices.title || t("sheetTitleDefault"),
@@ -10902,6 +11196,15 @@ els.alarmsClose.addEventListener("click", () =>
 els.stpBtn.addEventListener("click", toggleStp);
 els.stpClose.addEventListener("click", () => els.stp.classList.add("hidden"));
 window.addEventListener("resize", fitHeader);
+// an open drop-down list: closed by a press elsewhere, and by the page
+// moving under it — not by its own scroll
+document.addEventListener("pointerdown", closeOpenSelect, true);
+document.addEventListener("scroll", (event) => {
+  if (!(event.target && event.target.classList && event.target.classList.contains("select-list"))) {
+    closeOpenSelect(null);
+  }
+}, true);
+window.addEventListener("resize", () => closeOpenSelect(null));
 window.addEventListener("resize", journalRowFade);
 els.langRu.addEventListener("click", () => setLang("ru"));
 els.langEn.addEventListener("click", () => setLang("en"));
@@ -10916,8 +11219,9 @@ document.addEventListener("keydown", (event) => {
     (target.tagName === "INPUT" ||
       target.tagName === "TEXTAREA" ||
       target.isContentEditable);
-  // …nor inside a menu, where the keys move through the items
-  if (typing || (target && target.closest && target.closest('[role="menu"]'))) return;
+  // …nor inside a menu, where the keys move through the items, nor on
+  // a drop-down list, where letters find an item (v0.8.19)
+  if (typing || (target && target.closest && target.closest('[role="menu"], [role="combobox"]'))) return;
   if (event.key === "p" || event.key === "P") {
     togglePinOnSelection();
   } else if (event.key === "Escape") {
@@ -11469,3 +11773,7 @@ setInterval(loadTopology, REFRESH_MS);
 setInterval(watchLayoutMotion, 1000);
 // "5 min ago" kept true on the screen (v0.8.18)
 setInterval(tickTimes, 30 * 1000);
+// "Now: …" under the time format's list, to the second (v0.8.19)
+setInterval(() => {
+  for (const el of document.querySelectorAll(".time-format-now")) el.textContent = timeFormatNow();
+}, 1000);
