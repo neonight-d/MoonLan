@@ -41,6 +41,15 @@ COMPONENTS = (
 BROWSER_COMPONENTS = (
     ("vis-network", "9.1.9", "Apache-2.0 OR MIT"),
 )
+# the page's fonts (v0.8.18), in web/vendor/fonts/<folder>: the version
+# of the release each was taken from (SOURCES.md there says which file)
+FONTS = (
+    ("Inter", "4.1", "OFL-1.1", "inter"),
+    ("DejaVu Sans Mono", "2.37", "Bitstream-Vera + public domain", "dejavu-sans-mono"),
+    ("JetBrains Mono", "2.304", "OFL-1.1", "jetbrains-mono"),
+    ("Noto Sans", "2.015", "OFL-1.1", "noto-sans"),
+    ("Noto Sans Mono", "2.014", "OFL-1.1", "noto-sans-mono"),
+)
 
 # what "HTTPS" is, by https.transport_mode
 HTTPS_MODES = {"tls": "own", "proxy": "proxy", "http": "off"}
@@ -108,6 +117,8 @@ def components() -> list[dict]:
             version = None
         rows.append({"name": name, "version": version, "license": licence, "where": "server"})
     for name, version, licence in BROWSER_COMPONENTS:
+        rows.append({"name": name, "version": version, "license": licence, "where": "browser"})
+    for name, version, licence, _ in FONTS:
         rows.append({"name": name, "version": version, "license": licence, "where": "browser"})
     return rows
 

@@ -46,7 +46,10 @@ class ApiTest(unittest.TestCase):
         self.assertEqual({"loaded", "date", "command"}, set(body["ieee"]))
         names = [c["name"] for c in body["components"]]
         self.assertEqual(names, ["FastAPI", "Starlette", "Uvicorn", "pysnmp", "PyYAML",
-                                 "fido2", "cryptography", "vis-network"])
+                                 "fido2", "cryptography", "vis-network",
+                                 # the page's fonts (v0.8.18, tests/test_fonts.py)
+                                 "Inter", "DejaVu Sans Mono", "JetBrains Mono", "Noto Sans",
+                                 "Noto Sans Mono"])
         fastapi = body["components"][0]
         self.assertTrue(fastapi["version"])  # installed: the tests run on it
 
@@ -55,7 +58,7 @@ class ApiTest(unittest.TestCase):
         with mock.patch.object(about.importlib.metadata, "version", side_effect=missing):
             rows = about.components()
         self.assertTrue(all(r["version"] is None for r in rows if r["where"] == "server"))
-        self.assertEqual(rows[-1]["version"], "9.1.9")
+        self.assertEqual([r["version"] for r in rows if r["name"] == "vis-network"], ["9.1.9"])
 
     def test_the_licence(self):
         answer = call(server.app, "GET", "/api/about/license")

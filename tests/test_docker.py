@@ -153,7 +153,12 @@ class ImageContentsTest(unittest.TestCase):
 
     def test_what_the_image_needs_is_in(self):
         for path in ("LICENSE", "requirements.txt", "web/vendor/vis-network-9.1.9/vis-network.min.js",
-                     "web/app.js", "moonlan/server.py", "config.example.yaml", "run.py"):
+                     "web/app.js", "moonlan/server.py", "config.example.yaml", "run.py",
+                     # the page's fonts (v0.8.18): the image needs no internet either
+                     "web/vendor/fonts/SOURCES.md",
+                     "web/vendor/fonts/inter/Inter-Variable-400-700.woff2",
+                     "web/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.woff2",
+                     "web/vendor/fonts/noto-sans-mono/OFL.txt"):
             with self.subTest(path):
                 self.assertFalse(ignored(path, self.patterns))
 
