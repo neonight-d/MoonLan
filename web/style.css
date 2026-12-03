@@ -514,6 +514,9 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
   color: var(--text-dim);
 }
 #alarms .no-alarms { margin: 0; color: var(--text-dim); font-size: 0.85rem; }
+/* what the level filter took out (v0.8.18), dim, under its list */
+#alarms .alarm-hidden { margin: 6px 0 0; color: var(--text-dim); font-size: 0.8rem; }
+#alarms .alarm-hidden .link-btn { margin: 0; font-size: inherit; }
 .alarm-list { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
 .alarm-list li {
   padding: 7px 0;

@@ -164,6 +164,9 @@
           <h3 data-i18n="alarmsTitle"></h3>
           <button type="button" id="alarms-close" data-close>×</button>
         </div>
+        <!-- How serious an alarm has to be to be shown (v0.8.18): the
+             buttons are built by app.js from ALARM_LEVELS -->
+        <div id="alarm-level" class="journal-filters alarm-level" role="group"></div>
         <div class="panel-scroll"><div id="alarms-body"></div></div>
       </div>
       <div id="stp" class="panel hidden">

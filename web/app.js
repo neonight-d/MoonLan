@@ -53,6 +53,7 @@ const els = {
   alarms: document.getElementById("alarms"),
   alarmsBtn: document.getElementById("alarms-btn"),
   alarmsBadge: document.getElementById("alarms-badge"),
+  alarmLevel: document.getElementById("alarm-level"),
   alarmsBody: document.getElementById("alarms-body"),
   alarmsClose: document.getElementById("alarms-close"),
   stp: document.getElementById("stp"),
@@ -3889,24 +3890,88 @@ async function loadTopologyOnce() {
 }
 
 function renderBadge() {
+  // what the level filter of the alarms panel leaves (v0.8.18): the
+  // bell does not count what the panel does not show
+  const visible = activeAlarms.filter(alarmVisible);
   labelIcon(
     els.alarmsBtn,
-    activeAlarms.length
-      ? t("alarmsBtn") + ": " + activeAlarms.length
+    visible.length
+      ? t("alarmsBtn") + ": " + visible.length
       : t("alarmsBtn")
   );
   // the bell in the header and the tab at the bottom of a phone show
   // one count, critical colour included (v0.8.6)
-  const critical = activeAlarms.some((a) => a.severity === "critical");
+  const critical = visible.some((a) => a.severity === "critical");
   for (const badge of [els.alarmsBadge, els.tabAlarmsBadge]) {
-    badge.textContent = activeAlarms.length;
-    badge.classList.toggle("hidden", activeAlarms.length === 0);
+    badge.textContent = visible.length;
+    badge.classList.toggle("hidden", visible.length === 0);
     badge.classList.toggle("critical", critical);
   }
   els.tabAlarms.setAttribute(
     "aria-label",
-    activeAlarms.length ? t("tabAlarms") + ": " + activeAlarms.length : t("tabAlarms")
+    visible.length ? t("tabAlarms") + ": " + visible.length : t("tabAlarms")
   );
+}
+
+/* ---------- the alarms' level (v0.8.18) ----------
+
+   The panel was snowed under by informational "Discards on a port".
+   Three buttons at its top set a floor — all, warning and up,
+   critical — for both lists, the bell and the phone's tab; kept in
+   this browser. What it hides is counted under each list with a way
+   back, never dropped in silence. The map's frames, the notifications
+   and the API do not change. */
+const ALARM_LEVEL_KEY = "moonlan-alarm-level";
+const ALARM_LEVELS = ["all", "warning", "critical"];
+const SEVERITY_RANK = { info: 0, warning: 1, critical: 2 };
+let alarmLevel = (() => {
+  let kept = null;
+  try {
+    kept = localStorage.getItem(ALARM_LEVEL_KEY);
+  } catch (e) {
+    kept = null;
+  }
+  return ALARM_LEVELS.includes(kept) ? kept : "all";
+})();
+
+/* Shown at the chosen level; a severity this page does not know is
+   never hidden */
+function alarmVisible(alarm) {
+  if (alarmLevel === "all") return true;
+  const rank = SEVERITY_RANK[alarm.severity];
+  return rank === undefined || rank >= SEVERITY_RANK[alarmLevel];
+}
+
+function setAlarmLevel(level) {
+  alarmLevel = ALARM_LEVELS.includes(level) ? level : "all";
+  try {
+    localStorage.setItem(ALARM_LEVEL_KEY, alarmLevel);
+  } catch (e) {
+    /* kept for this page only */
+  }
+  renderBadge();
+  if (lastAlarms) renderAlarms();
+  else renderAlarmLevel();
+}
+
+/* The three buttons, the chosen one pressed */
+function renderAlarmLevel() {
+  const box = els.alarmLevel;
+  box.setAttribute("aria-label", t("alarmLevelLabel"));
+  const had = document.activeElement;
+  const focused = had && box.contains && box.contains(had) ? had.dataset.level : null;
+  const buttons = ALARM_LEVELS.map((level) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.level = level;
+    button.textContent = t("alarmLevel_" + level);
+    button.setAttribute("aria-pressed", String(level === alarmLevel));
+    button.addEventListener("click", () => setAlarmLevel(level));
+    return button;
+  });
+  box.replaceChildren(...buttons);
+  const again = buttons.find((b) => b.dataset.level === focused);
+  if (again) again.focus();
 }
 
 function switchHasAlarm(ip) {
@@ -9530,18 +9595,36 @@ async function clearAlarm(id) {
 }
 
 function renderAlarms() {
+  renderAlarmLevel();
   const body = els.alarmsBody;
   body.replaceChildren();
   const now = Date.now() / 1000;
-  const section = (titleKey, alarms, isActive) => {
+  // what the level filter took out of a list: counted, with the way back
+  const hiddenLine = (n) => {
+    if (!n) return;
+    const line = document.createElement("p");
+    line.className = "alarm-hidden";
+    const all = document.createElement("button");
+    all.type = "button";
+    all.className = "link-btn";
+    all.textContent = t("alarmsShowAll");
+    all.addEventListener("click", () => setAlarmLevel("all"));
+    line.append(fmt("alarmsHiddenByLevel", { n }) + " · ", all);
+    body.append(line);
+  };
+  const section = (titleKey, every, isActive) => {
     const h = document.createElement("h4");
     h.textContent = t(titleKey);
     body.append(h);
+    const alarms = every.filter(alarmVisible);
     if (!alarms.length) {
       const empty = document.createElement("p");
       empty.className = "no-alarms";
-      empty.textContent = t(titleKey === "alarmsActive" ? "noAlarms" : "noEvents");
+      empty.textContent = every.length
+        ? t("alarmsNoneAtLevel")
+        : t(titleKey === "alarmsActive" ? "noAlarms" : "noEvents");
       body.append(empty);
+      hiddenLine(every.length);
       return;
     }
     const ul = document.createElement("ul");
@@ -9624,6 +9707,7 @@ function renderAlarms() {
       ul.append(li);
     }
     body.append(ul);
+    hiddenLine(every.length - alarms.length);
   };
   section("alarmsActive", lastAlarms.active, true);
   section("alarmsCleared", lastAlarms.cleared, false);
