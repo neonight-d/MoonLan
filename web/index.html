@@ -116,8 +116,12 @@
           <button type="button" id="journal-close" data-close>×</button>
         </div>
         <!-- What to show (v0.8.6): all, or one group of events; the
-             buttons are built by app.js from JOURNAL_FILTERS -->
+             buttons are built by app.js from JOURNAL_FILTERS, four of
+             them and "More ▾" with the rest in the menu after it
+             (v0.8.18) — right after it, so Tab goes from one to the other -->
         <div id="journal-filters" class="journal-filters" role="group"></div>
+        <div id="journal-menu" class="context-menu hidden" role="menu"
+             aria-labelledby="journal-more-filters"></div>
         <div class="panel-scroll">
           <ul id="journal-list"></ul>
           <button type="button" id="journal-more" class="panel-btn journal-more hidden"></button>

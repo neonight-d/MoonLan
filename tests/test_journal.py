@@ -368,7 +368,9 @@ class SourceTest(unittest.TestCase):
             '"users", "settings"];',
             APP,
         )
-        self.assertIn("overflow-x: auto;", STYLE[STYLE.index(".journal-filters {"):])
+        # four of them buttons and "More ▾" since v0.8.18
+        # (test_journal_more), the row no longer scrolls sideways
+        self.assertIn('const JOURNAL_MAIN = ["all", "alarms", "devices", "ping"];', APP)
         self.assertIn('button.setAttribute("aria-pressed"', function("renderJournalFilters"))
         self.assertIn("localStorage.setItem(JOURNAL_GROUP_KEY", function("setJournalGroup"))
 

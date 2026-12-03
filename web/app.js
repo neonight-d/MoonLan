@@ -27,6 +27,7 @@ const els = {
   journalBtn: document.getElementById("journal-btn"),
   journalList: document.getElementById("journal-list"),
   journalFilters: document.getElementById("journal-filters"),
+  journalMenu: document.getElementById("journal-menu"),
   journalMore: document.getElementById("journal-more"),
   journalClose: document.getElementById("journal-close"),
   notesPanel: document.getElementById("notes-panel"),
@@ -9866,9 +9867,15 @@ async function toggleStp() {
    each event comes with its own. One choice at a time, kept in this
    browser. A page is 100 events; "Show more" asks for the next one,
    below the last id shown, for as long as the server says there is
-   one. */
+   one.
+
+   Eight buttons did not fit a row, and the row's sideways scroll was
+   found by nobody on a computer (v0.8.18): four are buttons, the other
+   four are in a menu behind "More ▾", whose button carries the name of
+   a filter picked from it. */
 const JOURNAL_GROUP_KEY = "moonlan-journal-group";
 const JOURNAL_FILTERS = ["all", "alarms", "devices", "ping", "addresses", "map", "users", "settings"];
+const JOURNAL_MAIN = ["all", "alarms", "devices", "ping"];
 const JOURNAL_PAGE = 100;
 let journalGroup = (() => {
   let kept = null;
@@ -9880,6 +9887,7 @@ let journalGroup = (() => {
   return JOURNAL_FILTERS.includes(kept) ? kept : "all";
 })();
 let journalNext = null; // next_before of the last page, null at the end
+let journalMoreButton = null; // "More ▾" of the row drawn last
 
 function journalUrl(before) {
   let url = "/api/journal?limit=" + JOURNAL_PAGE;
@@ -9888,11 +9896,19 @@ function journalUrl(before) {
   return url;
 }
 
-/* The row of filters, in the page's language, the chosen one pressed */
+/* The row of filters, in the page's language, the chosen one pressed:
+   the four main ones, then "More ▾" — named after the chosen filter
+   and pressed when that one is in its menu */
 function renderJournalFilters() {
+  closeJournalMenu(false);
   const box = els.journalFilters;
+  // the focus stays on its button through the row drawn again: a pick
+  // from the menu gives it back to "More ▾", which is a new button now
+  const had = document.activeElement;
+  const focusMore = !!had && had === journalMoreButton;
+  const focusGroup = !focusMore && had && box.contains && box.contains(had) ? had.dataset.group : null;
   box.setAttribute("aria-label", t("journalFilters"));
-  box.replaceChildren(...JOURNAL_FILTERS.map((group) => {
+  const main = JOURNAL_MAIN.map((group) => {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.group = group;
@@ -9900,7 +9916,79 @@ function renderJournalFilters() {
     button.setAttribute("aria-pressed", String(group === journalGroup));
     button.addEventListener("click", () => setJournalGroup(group));
     return button;
+  });
+  const inMenu = !JOURNAL_MAIN.includes(journalGroup);
+  const more = document.createElement("button");
+  more.type = "button";
+  more.id = "journal-more-filters";
+  more.className = "journal-more-filters";
+  if (inMenu) more.dataset.group = journalGroup;
+  more.textContent = t(inMenu ? "journalGroup_" + journalGroup : "journalMoreFilters") + " ▾";
+  more.setAttribute("aria-haspopup", "menu");
+  more.setAttribute("aria-expanded", "false");
+  more.setAttribute("aria-pressed", String(inMenu));
+  more.addEventListener("click", () => {
+    if (els.journalMenu.classList.contains("hidden")) openJournalMenu();
+    else closeJournalMenu(true);
+  });
+  journalMoreButton = more;
+  box.replaceChildren(...main, more);
+  if (focusMore) more.focus();
+  else if (focusGroup) (main.find((b) => b.dataset.group === focusGroup) || more).focus();
+}
+
+/* The other four filters: a menu like the page's others, under its
+   button, the chosen one ticked. Esc, a click elsewhere, a pick and
+   the journal closing close it; the arrows and Tab go through it. */
+function journalMenuItems() {
+  return JOURNAL_FILTERS.filter((group) => !JOURNAL_MAIN.includes(group)).map((group) => ({
+    key: group, group: "filters", label: t("journalGroup_" + group),
+    checked: group === journalGroup, run: () => setJournalGroup(group),
   }));
+}
+
+function openJournalMenu() {
+  const button = journalMoreButton;
+  if (!button) return;
+  els.journalMenu.setAttribute("aria-label", t("journalMoreFilters"));
+  els.journalMenu.replaceChildren(...menuButtons(journalMenuItems(), ["filters"], (item) => {
+    closeJournalMenu(true);
+    item.run();
+  }));
+  els.journalMenu.classList.remove("hidden");
+  button.setAttribute("aria-expanded", "true");
+  const at = button.getBoundingClientRect();
+  const width = els.journalMenu.offsetWidth;
+  menuUnder(els.journalMenu, at.bottom + 6);
+  els.journalMenu.style.left =
+    Math.max(4, Math.min(at.left, window.innerWidth - width - 8)) + "px";
+  const first = els.journalMenu.querySelector('[aria-checked="true"]') ||
+    els.journalMenu.querySelector('[role^="menuitem"]');
+  if (first) first.focus();
+}
+
+function closeJournalMenu(returnFocus) {
+  if (els.journalMenu.classList.contains("hidden")) return;
+  els.journalMenu.classList.add("hidden");
+  els.journalMenu.replaceChildren();
+  const button = journalMoreButton;
+  if (!button) return;
+  button.setAttribute("aria-expanded", "false");
+  if (returnFocus && button.isConnected !== false) button.focus();
+}
+
+/* The page's menu keys, but Tab: the menu stands right after its
+   button, so Tab walks its items as it walks any buttons, and the menu
+   closes once the focus has left it */
+function journalMenuKeys(event) {
+  if (event.key === "Tab") return;
+  menuKeys(event, els.journalMenu, closeJournalMenu);
+}
+
+function journalMenuFocusOut(event) {
+  const to = event.relatedTarget;
+  if (to && (els.journalMenu.contains(to) || (journalMoreButton && journalMoreButton.contains(to)))) return;
+  closeJournalMenu(false);
 }
 
 async function setJournalGroup(group) {
@@ -10177,6 +10265,7 @@ function noteEventText(ev) {
 
 async function toggleJournal() {
   if (!els.journal.classList.contains("hidden")) {
+    closeJournalMenu(false);
     els.journal.classList.add("hidden");
     return;
   }
@@ -10276,9 +10365,12 @@ els.detailsBody.addEventListener("click", (event) => {
 els.journalBtn.addEventListener("click", toggleJournal);
 els.journalMore.addEventListener("click", moreJournal);
 els.notesClose.addEventListener("click", () => els.notesPanel.classList.add("hidden"));
-els.journalClose.addEventListener("click", () =>
-  els.journal.classList.add("hidden")
-);
+els.journalClose.addEventListener("click", () => {
+  closeJournalMenu(false);
+  els.journal.classList.add("hidden");
+});
+els.journalMenu.addEventListener("keydown", journalMenuKeys);
+els.journalMenu.addEventListener("focusout", journalMenuFocusOut);
 els.portsClose.addEventListener("click", closePorts);
 for (const th of document.querySelectorAll("#ports th[data-sort]")) {
   th.addEventListener("click", () => setPortsSort(th.dataset.sort));
@@ -10307,6 +10399,10 @@ document.addEventListener("click", (event) => {
   }
   if (!els.moreMenu.contains(event.target) && !els.moreBtn.contains(event.target)) {
     closeMoreMenu(false);
+  }
+  if (!els.journalMenu.contains(event.target) &&
+      !(journalMoreButton && journalMoreButton.contains(event.target))) {
+    closeJournalMenu(false);
   }
 });
 els.moreBtn.addEventListener("click", () => {
