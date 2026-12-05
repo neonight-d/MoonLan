@@ -30,6 +30,8 @@ python -m unittest discover -s tests -v
 
 For topology changes, test both the normal case and the ambiguous or partial-data case.
 
+A test that runs the page in node stands in for the map's `network`, `nodesDs` and `edgesDs` only through `__visNetwork(…)` / `__visDataSet(…)` of `tests/web_source.py` — never a bare object (`tests/test_vis_stubs.py` holds it).
+
 For SNMP changes, remember that successful observation, partial observation, stale saved reading, timeout, unreachable device, and unsupported OID are different states.
 
 ## Documentation

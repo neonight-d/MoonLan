@@ -24,6 +24,14 @@ Without `fido2` MoonLan runs as before: signing in with a key is off,
 the log says why at startup, and so does the sign-in form. Passwords
 and TOTP do not need it.
 
+`dnspython` (v0.8.20, at least 2.9.2 — the versions before it have
+known vulnerabilities) is optional too: the daily recheck of names from
+DNS asks with it for every PTR record of an address. Without it MoonLan
+runs, the recheck compares the one name `gethostbyaddr` gives, as in
+v0.8.19, and the log says so once at startup: `dnspython not installed:
+the daily DNS recheck compares one name only`. About shows its version,
+or none. The Docker image has it.
+
 ## Running
 
 ```bash
@@ -199,7 +207,7 @@ sudo systemctl enable --now moonlan-oui.timer
 A failed update leaves the old register and the service untouched:
 `ExecStartPost` runs only after a successful `ExecStart`.
 
-## Device names from DNS (v0.8.19)
+## Device names from DNS (v0.8.19, v0.8.20)
 
 A device's name on the map, when nobody has written one in its card,
 comes from **reverse DNS — the resolver of the server MoonLan runs on**,
@@ -219,6 +227,26 @@ does:
 | another name | it is written; "DNS name changed" in the journal, old → new |
 | surely no record (`HOST_NOT_FOUND`, `NO_DATA`) | the name is taken off; "DNS name removed" in the journal with the old name; the hourly search looks for a new one |
 | nothing either way (a timeout, `TRY_AGAIN`, any other error) | the name stays, asked again in an hour |
+
+**Several PTR records** (v0.8.20). An address may have more than one
+PTR record, and DNS gives them in any order while `gethostbyaddr` gives
+one: until v0.8.20 the recheck changed such a name back and forth every
+night. Now, when `gethostbyaddr` does not give the same name, the
+recheck asks for every PTR record (dnspython, the same resolver
+settings and timeout); a name that is one of them stays, with no event.
+Otherwise the new name is `gethostbyaddr`'s answer, or the first of the
+records by name when that gave none.
+
+**A removed name stays off for seven days** (v0.8.20). A provider's
+DNS may give its placeholder only now and then: the recheck took it off
+and the hourly search took it back. A name the recheck took off is now
+not taken back by that device for seven days, by the hourly search or
+the recheck; any other name is taken at once. The hold is read from
+the journal's "DNS name removed" events, so a restart keeps it — and a
+journal kept for less than seven days (`journal_keep_days`) holds a
+name for only as long as its event is kept. One log line a pass when a
+name was held back: `Reverse DNS: held back N names removed in the last
+7 days`; no journal event.
 
 The log has one line a pass when something changed: `Reverse DNS
 recheck: N checked, X changed, Y removed`. A name written in a card or

@@ -6,6 +6,45 @@ for before the next one started.
 
 Русская версия — [CHANGELOG_RU.md](CHANGELOG_RU.md).
 
+## v0.8.20 — 2026-12-06
+
+The journal's filters wrap on a computer, a phone's drop-down items are
+centred, names from DNS are steadier, one vis stand-in for the tests.
+
+**The journal on a computer.** With a wider font (Noto) "More ▾" itself
+went to a second line. A computer now shows all eight filters as
+buttons in their order, and the row wraps: a button that does not fit
+goes on to the next line whole, with any font. The "More ▾" menu is
+gone; a filter kept from it comes back as its pressed button. A phone
+keeps its one scrolled row.
+
+**A phone's drop-down lists.** Every role of Users had an empty place
+under its text: the phone's rule that centres an item stood before the
+general one and lost to it. It stands after it now; the items with an
+example under them look as before. A new test reads the style sheet and
+fails when any rule of a phone is undone by a later one like that.
+
+**A removed name stays off for a week.** A provider's DNS gave its
+placeholder for one device only now and then: the daily recheck took it
+off, and the hourly search took it back. A name the recheck took off is
+not taken back by that device for seven days — kept by the journal, so
+a restart does not forget it; any other name is taken at once.
+
+**Several PTR records.** Two servers have two and three PTR records,
+which DNS gives in any order: the recheck wrote "DNS name changed" a →
+b one night and b → a the next. Before a change it now asks for every
+record (dnspython), and a name that is one of them stays. dnspython is
+optional, like fido2, at least 2.9.2; without it the recheck works as in
+v0.8.19. About lists it, the Docker image has it.
+
+**The focus after a role change.** Changing a user's role from the
+keyboard no longer leaves the focus on nothing: it comes back to that
+user's list once the panel is drawn again.
+
+**Inside.** The page's tests stand in for the map through one pair of
+helpers that answer any call they were not given — a hand-made stand-in
+fell over twice in v0.8.19, by timing.
+
 ## v0.8.19 — 2026-12-03
 
 The journal's row on a phone, the page's own drop-down lists, GNOME's

@@ -91,6 +91,14 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   search for a name takes the device back, and an answer that says
   nothing either way — a timeout, a server that failed — keeps it and
   asks again in an hour. A note's name is not touched. Not in the demo.
+  A name taken off is not taken back by that device for seven days
+  (v0.8.20) — a provider's DNS that answers now and then with a
+  placeholder no longer brings it back the next hour — and the hold is
+  read from the journal, so a restart keeps it; any other name is
+  taken at once. An address with several PTR records no longer has
+  its name changed back and forth every night: before a change or a
+  removal every record is asked for (dnspython), and a name that is one
+  of them stays.
   Where the names come from, and a provider's DNS answering for
   private addresses, is in [OPERATIONS.md](OPERATIONS.md).
 - Honest placement: a device visible only through trunks is drawn on
@@ -590,11 +598,12 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   Alarms, Devices, Ping, Addresses, Map, Users, Settings, one at a time,
   kept in the browser — and "Show more" at the bottom, page after page,
   back past any number of events (v0.8.6). Addresses released when ARP
-  stopped confirming them have a filter of their own (v0.8.7). Since
-  v0.8.18 four of the filters are buttons — All, Alarms, Devices, Ping —
-  and the other four are in the menu of "More ▾", whose button takes
-  the name of a filter picked from it; the row wraps rather than
-  scrolling sideways. On a phone (720 px and narrower, v0.8.19) the row
+  stopped confirming them have a filter of their own (v0.8.7). On a
+  computer all eight are buttons in that order and the row wraps
+  (v0.8.20): a button that does not fit goes on to the next line whole,
+  with any font — no sideways scroll, and no "More ▾" menu, which
+  v0.8.18 had and which itself went to a second line with a wider font.
+  On a phone (720 px and narrower, v0.8.19) the row
   has all eight again, scrolled sideways by a finger with no bar seen,
   a soft fade at an edge with more filters beyond it and the chosen one
   brought into sight; turning the phone or resizing the window across

@@ -216,6 +216,24 @@ reads it by its name, `.value` and `change` are as they were, and its
 button or over it (`placeSelectList`). No `h("select"` is left outside
 the helper; `tests/test_select_box.py` holds that.
 
+**The order of `style.css`** (v0.8.20). A rule inside `@media` weighs
+the same as one outside it with the same selector, and the later one
+wins: a phone rule placed before the general one it means to change
+silently loses. So a phone's override stands after the general rules
+it overrides — the drop-down list's has a small `@media` block of its
+own right under them — and `tests/test_css_order.py` fails when a
+declaration inside `@media` is undone by a later rule outside it with
+the same selector and property.
+
+**The page's tests** run `app.js` in node on stubs
+(`tests/web_source.py`: `PAGE_PRELUDE`, `page_script`, `run_page`).
+Everything of vis is a stub that takes any call. A test that needs its
+own `network`, `nodesDs` or `edgesDs` builds it with `__visNetwork(…)`
+or `__visDataSet(…)` (v0.8.20): what the test gives, and any other
+property the same stub — a hand-made object fell over, often by timing,
+the day `app.js` called a method it lacked. `tests/test_vis_stubs.py`
+finds no other assignment in the JavaScript the tests give node.
+
 `web/early.js`, the first script of `<head>` and versioned like
 `app.js`, puts on `<html>` what has to be there before the first paint
 (v0.8.18): `data-font-ui` and `data-font-mono` from the browser's
@@ -260,6 +278,23 @@ Content-Security-Policy runs none.
    with `reverse_dns_outcome()` in `mapping/hosts.py`, which tells a
    name, a record surely gone and an answer of nothing either way
    apart; its times are in `rt.dns_checked` and `rt.dns_unsure`.
+   The order of a check since v0.8.20, for each host:
+   1. `reverse_dns_outcome(ip)` — `gethostbyaddr` through NSS,
+      `/etc/hosts` included. The same name (in any case): nothing more
+      is asked.
+   2. Another name or none: `reverse_dns_names(ip)`, every PTR record
+      through dnspython (optional) with the system's resolver
+      settings. The host's name among them stays, with no event.
+   3. Otherwise as before by step 1's answer — another name is
+      `gethostbyaddr`'s, or the first PTR record by name when that gave
+      none — but a name taken off this host in the last seven days is
+      not written back. Step 2's "unknown" only goes to the DEBUG log.
+
+   The names taken off are the journal's `dns_name_cleared` events of
+   seven days (`db.recently_cleared_names`); `rt.dns_held` is their
+   copy, read at the start and once a recheck pass, because
+   `resolve_names` — which holds them back too — runs inside
+   `_build_map`, whose every `rt.db` call the effects fixture records.
 6. All hosts with an IP and all switches are pinged regularly; status
    and last-reply time are visible in the list, on the map and in the
    device card.
