@@ -65,10 +65,14 @@ for (const [kind, [item, idOf]] of Object.entries(kinds)) {
 // vis, standing in: the nodes on a grid, straight lines, fixed sizes
 const positions = {};
 nodes.forEach((n, i) => { positions[n.id] = { x: (i % 12) * 170, y: Math.floor(i / 12) * 130 }; });
-nodesDs = { get: () => nodes };
-edgesDs = { get: () => edges };
+// the dataset and network calls refreshCanvasFonts makes once the
+// canvas fonts are in, which can be after __done
+nodesDs = { get: () => nodes, getIds: () => nodes.map((n) => n.id), update() {} };
+edgesDs = { get: () => edges, update() {} };
 network = {
   getPositions: () => positions,
+  setOptions() {},
+  redraw() {},
   body: {
     nodes: Object.fromEntries(nodes.map((n) => [n.id, {
       x: positions[n.id].x, y: positions[n.id].y,
