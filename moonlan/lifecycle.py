@@ -34,7 +34,7 @@ from .housekeeping import (
     purge_old_hosts,
     resource_usage,
 )
-from .mapping.hosts import recheck_names
+from .mapping.hosts import load_held_names, recheck_names
 from .mapping.upkeep import purge_layout
 from .poller import restore_readings, run_counters, run_ping, run_scan
 from .runtime import rt
@@ -209,6 +209,8 @@ async def lifespan(app: FastAPI):
     await purge_copies()
     await hide_confirmed_copies()
     await drop_unpinned_positions()
+    # names the recheck took off lately stay off after a restart (v0.8.20)
+    await load_held_names()
     await rt.alarm_engine.load()
     await rt.alarm_engine.clear_missing_hosts(
         set(await asyncio.to_thread(rt.db.hosts_by_mac))

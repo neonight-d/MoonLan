@@ -1370,6 +1370,23 @@ class Database:
             ).fetchall()
         return [(row["mac"], row["ip"], row["name"]) for row in rows]
 
+    def recently_cleared_names(self, since: float) -> dict[str, dict[str, float]]:
+        """mac -> {name: time} of the names the daily recheck took off
+        since `since` (dns_name_cleared events, their details the name),
+        the latest time of each (v0.8.20). Read by the index on
+        (event, ts)."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT mac, details, ts FROM journal "
+                "WHERE event = 'dns_name_cleared' AND ts >= ? ORDER BY ts",
+                (since,),
+            ).fetchall()
+        held: dict[str, dict[str, float]] = {}
+        for row in rows:
+            if row["mac"] and row["details"]:
+                held.setdefault(row["mac"], {})[row["details"].lower()] = row["ts"]
+        return held
+
     def hosts_without_name(self) -> list[tuple[str, str]]:
         """(mac, ip) pairs of hosts with an IP but no name — reverse DNS candidates."""
         with self._lock:

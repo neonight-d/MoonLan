@@ -414,7 +414,10 @@ async def _reverse_dns(ip: str) -> str:
 
 
 async def resolve_names() -> None:
-    """Reverse DNS for hosts with an IP but no name, at most once an hour per host."""
+    """Reverse DNS for hosts with an IP but no name, at most once an hour
+    per host. A name the recheck took off this host in the last seven
+    days is not taken back (v0.8.20): the host stays without a name and
+    is asked again in an hour; any other name is."""
     now = time.time()
     candidates = [
         (mac, ip)
@@ -426,13 +429,16 @@ async def resolve_names() -> None:
     for mac, _ in candidates:
         rt._dns_attempts[mac] = now
     names = await asyncio.gather(*(_reverse_dns(ip) for _, ip in candidates))
-    resolved = 0
+    resolved = held = 0
     for (mac, _), name in zip(candidates, names):
-        if name:
+        if name and held_name(mac, name, now):
+            held += 1
+        elif name:
             await asyncio.to_thread(rt.db.set_name, mac, name)
             resolved += 1
     if resolved:
         log.info("Reverse DNS: got %d names out of %d", resolved, len(candidates))
+    log_held(held)
 
 
 # A name once taken from reverse DNS stayed for good, even when the
@@ -444,6 +450,14 @@ async def resolve_names() -> None:
 DNS_RECHECK_SECONDS = 86400
 DNS_UNSURE_RETRY_SECONDS = 3600
 DNS_RECHECK_BATCH = 30
+# A name the recheck took off comes back now and then: a provider's DNS
+# answers for private ranges rarely, and the hourly search took the
+# placeholder again between two removals. Such a name is not taken back
+# for that host for seven days (v0.8.20). Where they are kept is the
+# journal, its dns_name_cleared events, so that a restart keeps them;
+# rt.dns_held is its copy, read at the start and once a recheck pass.
+# A journal kept for less than seven days holds them for less.
+DNS_CLEARED_HOLD_SECONDS = 7 * 86400
 # h_errno of socket.herror that says there is no record: HOST_NOT_FOUND
 # and NO_DATA; TRY_AGAIN (2) and NO_RECOVERY (3) say nothing either way
 DNS_NO_RECORD = (1, 4)
@@ -466,6 +480,28 @@ async def reverse_dns_outcome(ip: str) -> tuple[str, str]:
     return ("name", name) if name else ("unknown", "")
 
 
+async def load_held_names(now: float | None = None) -> None:
+    """rt.dns_held from the journal: the names taken off in the last
+    seven days. In place — rt's fields are never replaced."""
+    now = time.time() if now is None else now
+    held = await asyncio.to_thread(
+        rt.db.recently_cleared_names, now - DNS_CLEARED_HOLD_SECONDS
+    )
+    rt.dns_held.clear()
+    rt.dns_held.update(held)
+
+
+def held_name(mac: str, name: str, now: float) -> bool:
+    """`name` was taken off this host less than seven days ago"""
+    ts = rt.dns_held.get(mac, {}).get(name.lower())
+    return ts is not None and now - ts <= DNS_CLEARED_HOLD_SECONDS
+
+
+def log_held(count: int) -> None:
+    if count:
+        log.info("Reverse DNS: held back %d names removed in the last 7 days", count)
+
+
 def recheck_due(mac: str, now: float) -> bool:
     """A name not checked since the start, or a day after its check —
     an hour after one that said nothing either way"""
@@ -477,9 +513,12 @@ async def recheck_names() -> dict[str, int]:
     """One pass of the recheck: the same name is kept, another one is
     written, a record surely gone takes the name off — the hourly
     resolve_names looks for one again — and an answer that says
-    nothing keeps it for an hour. Names of notes are not these: they
-    live with the notes and are not touched."""
+    nothing keeps it for an hour. A name taken off in the last seven
+    days is not written back (v0.8.20). Names of notes are not these:
+    they live with the notes and are not touched."""
     now = time.time()
+    # the journal's names taken off, once a pass
+    await load_held_names(now)
     due = [
         (mac, ip, name)
         for mac, ip, name in await asyncio.to_thread(rt.db.hosts_with_name)
@@ -490,6 +529,7 @@ async def recheck_names() -> dict[str, int]:
     counts = {"checked": len(due), "changed": 0, "removed": 0}
     if not due:
         return counts
+    held = 0
     outcomes = await asyncio.gather(*(reverse_dns_outcome(ip) for _, ip, _ in due))
     for (mac, _, old), (outcome, name) in zip(due, outcomes):
         rt.dns_checked[mac] = now
@@ -497,7 +537,9 @@ async def recheck_names() -> dict[str, int]:
             rt.dns_unsure.add(mac)
             continue
         rt.dns_unsure.discard(mac)
-        if outcome == "name" and name != old:
+        if outcome == "name" and name != old and held_name(mac, name, now):
+            held += 1
+        elif outcome == "name" and name != old:
             await asyncio.to_thread(rt.db.set_name, mac, name)
             await asyncio.to_thread(
                 rt.db.add_event, now, "dns_name_changed", mac, f"{old} → {name}"
@@ -506,12 +548,14 @@ async def recheck_names() -> dict[str, int]:
         elif outcome == "missing":
             await asyncio.to_thread(rt.db.set_name, mac, "")
             await asyncio.to_thread(rt.db.add_event, now, "dns_name_cleared", mac, old)
+            rt.dns_held.setdefault(mac, {})[old.lower()] = now
             counts["removed"] += 1
     if counts["changed"] or counts["removed"]:
         log.info(
             "Reverse DNS recheck: %d checked, %d changed, %d removed",
             counts["checked"], counts["changed"], counts["removed"],
         )
+    log_held(held)
     return counts
 
 

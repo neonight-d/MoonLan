@@ -266,6 +266,14 @@ rt.dns_checked: dict[str, float] = {}
 rt.dns_unsure: set[str] = set()
 
 
+# Names the recheck took off in the last seven days, mac -> {name: time}
+# (v0.8.20): not taken back for that host meanwhile. The journal is
+# where they are kept — its dns_name_cleared events — and this is its
+# copy, read at the start and once a recheck pass: resolve_names runs
+# in the map's build, which reads no journal.
+rt.dns_held: dict[str, dict[str, float]] = {}
+
+
 # A loop's sleep, cut short when its interval is changed in Settings
 # (v0.8.4): without it a new interval held only after the sleep in
 # progress — up to ten minutes for the scan.

@@ -82,7 +82,9 @@ class OutcomeTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await hosts._reverse_dns("10.1.6.5"), "")
 
 
-class RecheckTest(unittest.IsolatedAsyncioTestCase):
+class DbCase(unittest.IsolatedAsyncioTestCase):
+    """A database of its own, rt's DNS memory saved and given back"""
+
     def setUp(self):
         self._db = server.rt.db
         self._tmp = tempfile.TemporaryDirectory()
@@ -124,6 +126,8 @@ class RecheckTest(unittest.IsolatedAsyncioTestCase):
     def events(self):
         return [(e["event"], e["mac"], e["details"]) for e in server.rt.db.journal(100)]
 
+
+class RecheckTest(DbCase):
     async def test_three_outcomes(self):
         self.host(1, "same")
         self.host(2, "old.example.test")
@@ -213,6 +217,114 @@ class RecheckTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.names(), {})
         note = server.rt.db.note("host:" + mac(3))
         self.assertEqual((note["label"], note["note"]), ("Room 2 phone", "on the desk"))
+
+
+class HoldTest(DbCase):
+    """A name the recheck took off is not taken back by that host for
+    seven days (v0.8.20), by the journal — a restart keeps it"""
+
+    def setUp(self):
+        super().setUp()
+        self._held = {m: dict(n) for m, n in server.rt.dns_held.items()}
+        server.rt.dns_held.clear()
+        server.rt._dns_attempts.clear()
+        self.lookups = {}
+
+    def tearDown(self):
+        server.rt.dns_held.clear()
+        server.rt.dns_held.update(self._held)
+        server.rt._dns_attempts.clear()
+        super().tearDown()
+
+    async def lookup(self, ip):
+        return self.lookups.get(ip, "")
+
+    async def resolve(self, now):
+        server.rt._dns_attempts.clear()
+        with mock.patch.object(hosts, "_reverse_dns", self.lookup), \
+                mock.patch.object(hosts.time, "time", return_value=now):
+            await hosts.resolve_names()
+
+    async def clear_by_recheck(self, now):
+        self.host(3, "unused.example.test")
+        self.answers = {"10.1.6.3": ("missing", "")}
+        await self.recheck(now)
+        self.assertEqual(self.names(), {})
+
+    async def test_the_same_name_is_held_another_one_taken(self):
+        now = 1_000_000.0
+        await self.clear_by_recheck(now)
+        self.lookups = {"10.1.6.3": "unused.example.test"}
+        with self.assertLogs("moonlan", level="INFO") as logged:
+            await self.resolve(now + 3600)
+        self.assertEqual(self.names(), {})
+        self.assertEqual([r.getMessage() for r in logged.records],
+                         ["Reverse DNS: held back 1 names removed in the last 7 days"])
+        # in another case too: DNS names are not case-sensitive
+        self.lookups = {"10.1.6.3": "UNUSED.example.test"}
+        await self.resolve(now + 7200)
+        self.assertEqual(self.names(), {})
+        self.lookups = {"10.1.6.3": "phone-3.example.test"}
+        await self.resolve(now + 10800)
+        self.assertEqual(self.names(), {mac(3): "phone-3.example.test"})
+        self.assertEqual(self.events(), [("dns_name_cleared", mac(3), "unused.example.test")])
+
+    async def test_seven_days_and_a_second(self):
+        now = 1_000_000.0
+        await self.clear_by_recheck(now)
+        self.lookups = {"10.1.6.3": "unused.example.test"}
+        await self.resolve(now + 7 * DAY)
+        self.assertEqual(self.names(), {})
+        await self.resolve(now + 7 * DAY + 1)
+        self.assertEqual(self.names(), {mac(3): "unused.example.test"})
+
+    async def test_a_restart_keeps_it(self):
+        now = 1_000_000.0
+        await self.clear_by_recheck(now)
+        # a new process: nothing in memory, the same journal
+        server.rt.dns_held.clear()
+        server.rt.dns_checked.clear()
+        with mock.patch.object(hosts.time, "time", return_value=now + DAY):
+            await hosts.load_held_names()
+        self.assertEqual(server.rt.dns_held, {mac(3): {"unused.example.test": now}})
+        self.lookups = {"10.1.6.3": "unused.example.test"}
+        await self.resolve(now + DAY + 60)
+        self.assertEqual(self.names(), {})
+        # and a journal older than seven days holds nothing
+        with mock.patch.object(hosts.time, "time", return_value=now + 8 * DAY):
+            await hosts.load_held_names()
+        self.assertEqual(server.rt.dns_held, {})
+
+    async def test_only_its_own_host(self):
+        now = 1_000_000.0
+        await self.clear_by_recheck(now)
+        self.host(4, "")
+        self.lookups = {"10.1.6.3": "unused.example.test", "10.1.6.4": "unused.example.test"}
+        await self.resolve(now + 3600)
+        self.assertEqual(self.names(), {mac(4): "unused.example.test"})
+
+    async def test_the_recheck_does_not_write_a_held_name(self):
+        now = 1_000_000.0
+        await self.clear_by_recheck(now)
+        self.lookups = {"10.1.6.3": "phone-3.example.test"}
+        await self.resolve(now + 3600)
+        self.answers = {"10.1.6.3": ("name", "unused.example.test")}
+        with self.assertLogs("moonlan", level="INFO") as logged:
+            counts = await self.recheck(now + 2 * DAY)
+        self.assertEqual((counts["changed"], counts["removed"]), (0, 0))
+        self.assertEqual(self.names(), {mac(3): "phone-3.example.test"})
+        self.assertIn("Reverse DNS: held back 1 names removed in the last 7 days",
+                      [r.getMessage() for r in logged.records])
+        self.assertEqual(len(self.events()), 1)
+
+    async def test_the_journal_s_query(self):
+        db = server.rt.db
+        db.add_event(100.0, "dns_name_cleared", mac(1), "A.example.test")
+        db.add_event(200.0, "dns_name_cleared", mac(1), "b.example.test")
+        db.add_event(50.0, "dns_name_cleared", mac(2), "old.example.test")
+        db.add_event(300.0, "dns_name_changed", mac(2), "x → y")
+        self.assertEqual(db.recently_cleared_names(90.0),
+                         {mac(1): {"a.example.test": 100.0, "b.example.test": 200.0}})
 
 
 class JournalTest(unittest.TestCase):

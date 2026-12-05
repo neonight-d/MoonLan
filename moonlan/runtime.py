@@ -89,6 +89,7 @@ class Runtime:
     _dns_attempts: dict[str, float] = field(default_factory=dict)
     dns_checked: dict[str, float] = field(default_factory=dict)
     dns_unsure: set[str] = field(default_factory=set)
+    dns_held: dict[str, dict[str, float]] = field(default_factory=dict)
     interval_changed: dict[str, asyncio.Event] = field(default_factory=dict)
     _loop_logged: dict[str, str] = field(default_factory=dict)
 
