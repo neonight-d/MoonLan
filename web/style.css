@@ -636,11 +636,12 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 #journal-list .ev-new  { color: var(--link); }
 #journal-list .ev-down { color: var(--warn); }
 #journal-list .ev-up   { color: var(--ok); }
-/* What the journal shows (v0.8.6): one row of buttons, one pressed —
-   on a computer four of them and "More ▾" since v0.8.18, the rest in
-   its menu. There the row does not scroll sideways (nobody found that
-   scroll on a computer); a long translation wraps it instead. On a
-   phone all eight scroll again (v0.8.19, below). */
+/* What the journal shows (v0.8.6): eight buttons, one pressed. On a
+   computer the row wraps (v0.8.20): a filter that does not fit goes on
+   to the next line whole — no sideways scroll, which nobody found
+   there, and no "More ▾" menu, which itself went to a second line with
+   a wider font. On a phone the eight are one row scrolled sideways
+   (v0.8.19, below). */
 .journal-filters {
   display: flex;
   flex-wrap: wrap;
@@ -651,7 +652,7 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 .journal-filters button {
   flex: 0 0 auto;
   font-size: 0.8rem;
-  /* five in a row of a 360 px panel, "More ▾" included (v0.8.18) */
+  /* compact: they wrap on a computer, scroll on a phone */
   padding: 4px 8px;
   border-radius: 999px;
   white-space: nowrap;

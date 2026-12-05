@@ -5,8 +5,8 @@ and a finger is used to scrolling sideways. Up to 720 px — the phone's
 own media query, the one of the tab bar — the row has all eight filters
 again, without the menu; it does not wrap, it scrolls under the finger
 with no bar seen, and a soft fade marks an edge with more filters
-beyond it. On a computer the row is v0.8.18's. Crossing 720 px draws it
-again, the choice kept and the menu closed.
+beyond it. On a computer the eight wrap (v0.8.20). Crossing 720 px
+draws the row again, the choice and the focus kept.
 
 Run with:  python -m unittest discover -s tests
 """
@@ -43,14 +43,7 @@ __define("document", new Proxy({
   createElement: made,
   get activeElement() { return focused; },
 }, { get: (target, key) => (key in target ? target[key] : docStub[key]) }));
-const items = () => deep(els.journalMenu).filter((el) => (el.getAttribute("role") || "").startsWith("menuitem"));
 els.journalFilters = made("div");
-els.journalMenu = made("div");
-els.journalMenu.classList.add("hidden");
-els.journalMenu.querySelectorAll = () => items();
-els.journalMenu.querySelector = (sel) =>
-  sel.includes("aria-checked") ? items().find((el) => el.getAttribute("aria-checked") === "true") || null
-  : items()[0] || null;
 const box = els.journalFilters;
 """
 
@@ -63,7 +56,6 @@ function row() {
     groups: buttons.map((b) => b.dataset.group || null),
     pressed: buttons.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.group),
     popups: buttons.filter((b) => b.getAttribute("aria-haspopup")).length,
-    menuOpen: !els.journalMenu.classList.contains("hidden"),
     fade: ["fade-left", "fade-right"].filter((c) => box.classList.contains(c)),
   };
 }
@@ -120,14 +112,15 @@ const row = () => ({
   groups: box.children.map((b) => b.dataset.group || "more"),
   labels: box.children.map((b) => b.textContent),
   pressed: box.children.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.group),
-  menuOpen: !els.journalMenu.classList.contains("hidden"),
+  focus: focused && focused.dataset.group,
   fade: ["fade-left", "fade-right"].filter((c) => box.classList.contains(c)),
 });
 const out = {};
-// a filter from the menu on a computer, the menu open
+// "Map" — a filter of v0.8.18's menu — chosen on a computer, its
+// button with the focus
 journalGroup = "map";
 renderJournalFilters();
-box.children[box.children.length - 1].click();
+box.children.find((b) => b.dataset.group === "map").focus();
 out.computer = row();
 // the window narrowed past 720 px: the page's own handler
 phone = true;
@@ -173,7 +166,6 @@ class PhoneRowTest(unittest.TestCase):
         self.assertEqual(first["labels"][:4], ["All", "Alarms", "Devices", "Ping"])
         self.assertEqual(first["popups"], 0)
         self.assertEqual(first["pressed"], ["all"])
-        self.assertFalse(first["menuOpen"])
 
     def test_the_fade_follows_the_scroll(self):
         self.assertEqual(self.out["first"]["fade"], ["fade-right"])
@@ -190,17 +182,17 @@ class PhoneRowTest(unittest.TestCase):
     def test_a_press_is_kept(self):
         self.assertEqual(self.out["pressedUsers"], {"pressed": ["users"], "stored": "users"})
 
-    def test_kept_from_the_computer_s_menu(self):
+    def test_kept_from_v0_8_18_s_menu(self):
         out = run(PAGE, phone=True, kept="addresses")
         self.assertEqual(out["first"]["pressed"], ["addresses"])
         self.assertEqual(out["first"]["groups"], ALL)
 
-    def test_a_computer_has_v0_8_18_s_row(self):
+    def test_a_computer_has_all_eight_without_a_menu(self):
+        # v0.8.20: no "More ▾" there either; the row wraps
         out = run(PAGE, phone=False)
         first = out["first"]
-        self.assertEqual(first["groups"], ["all", "alarms", "devices", "ping", None])
-        self.assertEqual(first["labels"][-1], "More ▾")
-        self.assertEqual(first["popups"], 1)
+        self.assertEqual(first["groups"], ALL)
+        self.assertEqual(first["popups"], 0)
         self.assertEqual(first["fade"], [])
 
 
@@ -210,20 +202,21 @@ class CrossingTest(unittest.TestCase):
     def setUpClass(cls):
         cls.out = run(CROSS)
 
-    def test_narrowed_with_a_filter_from_the_menu(self):
+    def test_narrowed_with_map_chosen(self):
         computer, phone = self.out["computer"], self.out["phone"]
-        self.assertTrue(computer["menuOpen"])
-        self.assertEqual(computer["labels"][-1], "Map ▾")
+        self.assertEqual(computer["groups"], ALL)
+        self.assertEqual(computer["pressed"], ["map"])
         self.assertEqual(phone["groups"], ALL)
         self.assertEqual(phone["pressed"], ["map"])
-        self.assertFalse(phone["menuOpen"])
+        # the focus stays on its filter through the row drawn again
+        self.assertEqual(phone["focus"], "map")
         self.assertEqual(phone["fade"], ["fade-right"])
 
     def test_widened_again(self):
         back = self.out["back"]
-        self.assertEqual(back["groups"], ["all", "alarms", "devices", "ping", "map"])
-        self.assertEqual(back["labels"][-1], "Map ▾")
+        self.assertEqual(back["groups"], ALL)
         self.assertEqual(back["pressed"], ["map"])
+        self.assertEqual(back["focus"], "map")
         self.assertEqual(back["fade"], [])
 
 
