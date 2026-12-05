@@ -1079,9 +1079,6 @@ body.gated .toolbar > button { display: none; }
      16 px, and the page does not scroll back (v0.8.2): a phone's fields
      are 16 px — or larger, with the text size of More (v0.8.8) */
   input, select, textarea { font-size: max(16px, 1rem); }
-  /* a drop-down list's items: a finger's height (v0.8.19) */
-  .select-option { min-height: 44px; align-items: center; }
-  .select-button { min-height: 36px; }
   /* a hint longer than its field ends in "…", not mid-word */
   input { text-overflow: ellipsis; }
   /* a larger tap area, unseen (v0.8.2): tapAreas() in app.js sets how
@@ -1328,6 +1325,16 @@ body.gated .toolbar > button { display: none; }
 .select-hint { color: var(--text-dim); font-size: 0.8em; margin-top: 1px; white-space: nowrap; }
 .form .select-box { display: flex; margin-top: 4px; }
 .form .select-button { display: flex; width: 100%; margin-top: 0; }
+/* A phone's drop-down list (v0.8.19): items a finger high, the text in
+   their middle. Here, after the rules above and not in the big phone
+   block earlier in the file: an @media rule weighs the same as the
+   general one with its selector, and the later wins — placed before
+   it, align-items lost to flex-start and a one-line item had an empty
+   place under its text (v0.8.20, tests/test_css_order.py). */
+@media (max-width: 720px) {
+  .select-option { min-height: 44px; align-items: center; }
+  .select-button { min-height: 36px; }
+}
 
 .context-menu-sep {
   height: 1px;
