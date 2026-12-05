@@ -142,7 +142,10 @@ def run_page(test_code, data=None):
         path = Path(tmp) / "page.js"
         path.write_text(page_script(test_code, data), encoding="utf-8")
         done = subprocess.run([NODE, str(path)], capture_output=True, text=True,
-                              timeout=60, check=True)
+                              timeout=60)
+    if done.returncode:
+        # node's own message says why; a bare exit code does not
+        raise RuntimeError(f"node exited with {done.returncode}:\n{done.stderr.strip()}")
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
