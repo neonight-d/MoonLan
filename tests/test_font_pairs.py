@@ -34,10 +34,10 @@ __define("document", new Proxy({
   fonts: { load: (font) => { loads.push(font); return Promise.resolve([]); } },
 }, { get: (target, key) => (key in target ? target[key] : docStub2[key]) }));
 const nodes = new Map([["sw:10.1.0.1", { id: "sw:10.1.0.1" }], ["host:02:ee:00:00:00:05", { id: "host:02:ee:00:00:00:05" }]]);
-nodesDs = { getIds: () => [...nodes.keys()],
-            update: (rows) => rows.forEach((r) => nodes.set(r.id, { ...nodes.get(r.id), ...r })) };
-edgesDs = { get: () => [], update: () => {} };
-network = { setOptions: () => {}, redraw: () => {} };
+nodesDs = __visDataSet({ getIds: () => [...nodes.keys()],
+            update: (rows) => rows.forEach((r) => nodes.set(r.id, { ...nodes.get(r.id), ...r })) });
+edgesDs = __visDataSet({ get: () => [], update: () => {} });
+network = __visNetwork({ setOptions: () => {}, redraw: () => {} });
 els.settings = fake("div"); els.settings.classList.add("hidden");
 els.account = fake("div"); els.account.classList.add("hidden");
 const deep = (el) => (el.children || []).flatMap((c) => (typeof c === "object" ? [c, ...deep(c)] : []));

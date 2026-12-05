@@ -219,10 +219,10 @@ out.back.push(snap());
 
 // a row of the search: the map, the node selected, its card open
 let focused = null;
-network = {
+network = __visNetwork({
   focus: (id) => { focused = id; }, selectNodes: () => {}, getSelectedNodes: () => [focused],
   unselectAll() {}, setOptions() {},
-};
+});
 showDetails = (id) => { shownDetails = { type: "node", id }; els.details.classList.remove("hidden"); };
 setSelectedNode = () => {};
 await phoneGoTab("search");

@@ -44,7 +44,7 @@ let nodeAt = "sw:10.0.0.10";
 let selected = [];
 const handlers = {};
 const reset = () => { calls = { menu: [], tap: 0, close: 0, moves: [] }; };
-network = {
+network = __visNetwork({
   // Hammer calls every listener of an event, in the order they came
   canvas: { hammer: { on(type, fn) {
     const before = handlers[type];
@@ -62,7 +62,7 @@ network = {
     view.tx = W / 2 - options.position.x * options.scale;
     view.ty = H / 2 - options.position.y * options.scale;
   },
-};
+});
 // vis-network 9.1.9's own zoom about a point, which its onPinch calls
 // with pinch.scale * event.scale and the centre between the fingers
 const visZoom = (scale, at) => {

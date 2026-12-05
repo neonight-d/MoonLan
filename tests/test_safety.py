@@ -61,7 +61,7 @@ const evilize = (o) => {
 evilize(topology);
 for (const host of topology.hosts) host.vendor_status = "found";
 const { nodes } = buildGraphData();
-nodesDs = { get: (id) => (id === undefined ? nodes : nodes.find((n) => n.id === id) || null) };
+nodesDs = __visDataSet({ get: (id) => (id === undefined ? nodes : nodes.find((n) => n.id === id) || null) });
 let html = "";
 els.detailsBody = {
   set innerHTML(value) { html = value; }, get innerHTML() { return html; },

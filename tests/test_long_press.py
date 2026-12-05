@@ -35,13 +35,13 @@ let selected = [];
 const pinned = new Set();
 const handlers = {};
 const reset = () => { calls = { menu: [], tap: 0, unpin: [], close: 0 }; };
-network = {
+network = __visNetwork({
   canvas: { hammer: { on(type, fn) { handlers[type] = fn; } } },
   body: { eventListeners: { onTap: () => { calls.tap += 1; }, onHold: null } },
   getNodeAt: () => nodeAt,
   getSelectedNodes: () => selected,
   selectNodes: (ids) => { selected = ids; },
-};
+});
 els.network = { getBoundingClientRect: () => ({ left: 0, top: 0 }) };
 openNodeMenu = (ids, at) => { calls.menu.push([ids, at.x, at.y]); };
 closeNodeMenu = () => { calls.close += 1; };

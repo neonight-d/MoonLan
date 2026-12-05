@@ -65,14 +65,13 @@ for (const [kind, [item, idOf]] of Object.entries(kinds)) {
 // vis, standing in: the nodes on a grid, straight lines, fixed sizes
 const positions = {};
 nodes.forEach((n, i) => { positions[n.id] = { x: (i % 12) * 170, y: Math.floor(i / 12) * 130 }; });
-// the dataset and network calls refreshCanvasFonts makes once the
-// canvas fonts are in, which can be after __done
-nodesDs = { get: () => nodes, getIds: () => nodes.map((n) => n.id), update() {} };
-edgesDs = { get: () => edges, update() {} };
-network = {
+// what the export reads; anything else — the calls refreshCanvasFonts
+// makes once the canvas fonts are in, which can be after __done — is
+// the helpers' stub (v0.8.20)
+nodesDs = __visDataSet({ get: () => nodes });
+edgesDs = __visDataSet({ get: () => edges });
+network = __visNetwork({
   getPositions: () => positions,
-  setOptions() {},
-  redraw() {},
   body: {
     nodes: Object.fromEntries(nodes.map((n) => [n.id, {
       x: positions[n.id].x, y: positions[n.id].y,
@@ -83,7 +82,7 @@ network = {
     edges: {},
   },
   canvas: { frame: { canvas: { getContext: () => ({}) } } },
-};
+});
 // what the page does once the network is made (v0.8.3)
 checkVisInternals(network);
 

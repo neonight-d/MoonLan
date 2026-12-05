@@ -112,7 +112,7 @@ topology = __DATA.topology;
 const calls = [];
 // a view that moves as vis's does: at once, unless animated
 const view = { position: { x: 0, y: 0 }, scale: 1 };
-network = {
+network = __visNetwork({
   setSelection: (s) => calls.push(["select", s.nodes, s.edges]),
   getViewPosition: () => ({ ...view.position }), getScale: () => view.scale,
   getPositions: (ids) => Object.fromEntries(ids.map((id) => [id, { x: 10, y: 20 }])),
@@ -122,7 +122,7 @@ network = {
     if (!o.animation) { view.position = { ...o.position }; view.scale = o.scale; }
   },
   redraw() {}, canvas: { frame: { canvas: { clientWidth: 1200 } } },
-};
+});
 els.alarms = fake("div");
 els.alarms.getBoundingClientRect = () => ({ width: 400 });
 showToast = (text) => calls.push(["toast", text]);

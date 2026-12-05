@@ -41,11 +41,11 @@ const nodes = new Map([
 const edges = new Map([["e1", { id: "e1", font: { color: "#888", size: 11, strokeWidth: 0, face: "old" } }]]);
 const options = [];
 let redraws = 0;
-nodesDs = { getIds: () => [...nodes.keys()],
-            update: (rows) => rows.forEach((r) => nodes.set(r.id, { ...nodes.get(r.id), ...r })) };
-edgesDs = { get: () => [...edges.values()],
-            update: (rows) => rows.forEach((r) => edges.set(r.id, { ...edges.get(r.id), ...r })) };
-network = { setOptions: (o) => options.push(o), redraw: () => redraws++ };
+nodesDs = __visDataSet({ getIds: () => [...nodes.keys()],
+            update: (rows) => rows.forEach((r) => nodes.set(r.id, { ...nodes.get(r.id), ...r })) });
+edgesDs = __visDataSet({ get: () => [...edges.values()],
+            update: (rows) => rows.forEach((r) => edges.set(r.id, { ...edges.get(r.id), ...r })) });
+network = __visNetwork({ setOptions: (o) => options.push(o), redraw: () => redraws++ });
 const faces = () => Object.fromEntries([...nodes].map(([id, n]) => [id.split(":")[0], n.font.face]));
 (async () => {
   const out = { start: fontSet() };

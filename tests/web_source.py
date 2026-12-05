@@ -79,6 +79,20 @@ const __stub = () => new Proxy(function () {}, {
   construct: () => __stub(),
   set: () => true,
 });
+// The map's own stand-ins (v0.8.20): what the test gives, and any
+// other property the same stub as the rest of vis — a hand-made object
+// falls over the day app.js calls a method it does not have, and that
+// call is often in asynchronous code, so it falls by timing. A test
+// that cares about a call still gives it and counts it.
+const __visStubbed = (given) => new Proxy(given || {}, {
+  get(target, key) {
+    if (key in target || typeof key === "symbol") return target[key];
+    if (key === "then") return undefined;
+    return __stub();
+  },
+});
+const __visNetwork = (given) => __visStubbed(given);
+const __visDataSet = (given) => __visStubbed(given);
 const __define = (name, value) => {
   try {
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
