@@ -36,6 +36,8 @@ COMPONENTS = (
     # BSD-2-Clause, with a few files under the other two
     ("fido2", "fido2", "BSD-2-Clause, Apache-2.0, MPL-2.0"),
     ("cryptography", "cryptography", "Apache-2.0 OR BSD-3-Clause"),
+    # optional too (v0.8.20): every PTR record for the daily DNS recheck
+    ("dnspython", "dnspython", "ISC"),
 )
 # in the browser, the version web/index.html pins
 BROWSER_COMPONENTS = (
@@ -112,7 +114,7 @@ def _git_hash(root: Path) -> str | None:
 
 def components() -> list[dict]:
     """What MoonLan runs on, with the versions installed; `version` is
-    None for a package that is not (fido2 is optional)."""
+    None for a package that is not (fido2 and dnspython are optional)."""
     rows = []
     for name, dist, licence in COMPONENTS:
         try:

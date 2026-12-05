@@ -18,6 +18,16 @@ import socket
 import time
 from collections import Counter
 
+try:
+    # optional, like fido2 (v0.8.20): every PTR record of an address;
+    # without it the recheck compares the one name gethostbyaddr gives
+    import dns.exception
+    import dns.resolver
+    import dns.reversename
+    DNSPYTHON = True
+except ImportError:  # pragma: no cover - the image and CI have it
+    DNSPYTHON = False
+
 from ..alarm_texts import Switch, Text
 from ..derived import effective_monitored
 from ..runtime import rt
@@ -502,6 +512,51 @@ def log_held(count: int) -> None:
         log.info("Reverse DNS: held back %d names removed in the last 7 days", count)
 
 
+# An address with several PTR records: DNS gives them in any order, and
+# gethostbyaddr gives one, so the recheck wrote "DNS name changed" a →
+# b one night and b → a the next (v0.8.20). Before a change or a
+# removal it asks for every PTR record through dnspython, and the name
+# the host has is kept while it is one of them.
+DNSPYTHON_MISSING = "dnspython not installed: the daily DNS recheck compares one name only"
+
+
+def ptr_lookup(ip: str) -> list[str]:
+    """Every PTR record of `ip`, as DNS gives them, through the system's
+    resolver settings (/etc/resolv.conf); dnspython's exceptions raised
+    as they are"""
+    resolver = dns.resolver.Resolver()
+    resolver.timeout = DNS_TIMEOUT
+    resolver.lifetime = DNS_TIMEOUT
+    answer = resolver.resolve(dns.reversename.from_address(ip), "PTR")
+    return [record.target.to_text() for record in answer]
+
+
+def ptr_names(raw: list[str]) -> list[str]:
+    """Without the final dot, in lower case, each once, in their order"""
+    out: list[str] = []
+    for name in raw:
+        name = name.rstrip(".").lower()
+        if name and name not in out:
+            out.append(name)
+    return out
+
+
+async def reverse_dns_names(ip: str) -> tuple[str, list[str]]:
+    """Every PTR record of `ip`: ("name", names); ("missing", []) for
+    NXDOMAIN or no answer; ("unknown", []) for a timeout, no name server
+    that answered, any other error — or no dnspython."""
+    if not DNSPYTHON:
+        return "unknown", []
+    try:
+        raw = await asyncio.wait_for(asyncio.to_thread(ptr_lookup, ip), timeout=DNS_TIMEOUT * 2)
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+        return "missing", []
+    except Exception:
+        return "unknown", []
+    names = ptr_names(raw)
+    return ("name", names) if names else ("missing", [])
+
+
 def recheck_due(mac: str, now: float) -> bool:
     """A name not checked since the start, or a day after its check —
     an hour after one that said nothing either way"""
@@ -513,7 +568,10 @@ async def recheck_names() -> dict[str, int]:
     """One pass of the recheck: the same name is kept, another one is
     written, a record surely gone takes the name off — the hourly
     resolve_names looks for one again — and an answer that says
-    nothing keeps it for an hour. A name taken off in the last seven
+    nothing keeps it for an hour. Before a change or a removal, every
+    PTR record of the address (v0.8.20): the name the host has is kept
+    while it is one of them; another one is gethostbyaddr's answer, or
+    the first of the records by name when that gave none. A name taken off in the last seven
     days is not written back (v0.8.20). Names of notes are not these:
     they live with the notes and are not touched."""
     now = time.time()
@@ -531,12 +589,23 @@ async def recheck_names() -> dict[str, int]:
         return counts
     held = 0
     outcomes = await asyncio.gather(*(reverse_dns_outcome(ip) for _, ip, _ in due))
-    for (mac, _, old), (outcome, name) in zip(due, outcomes):
+    for (mac, ip, old), (outcome, name) in zip(due, outcomes):
         rt.dns_checked[mac] = now
         if outcome == "unknown":
             rt.dns_unsure.add(mac)
             continue
         rt.dns_unsure.discard(mac)
+        if outcome == "name" and name.lower() == old.lower():
+            continue
+        # another name or none: is the host's one among every PTR record?
+        if DNSPYTHON:
+            every, names = await reverse_dns_names(ip)
+            if every == "name" and old.lower() in names:
+                continue
+            if every == "unknown":
+                log.debug("Reverse DNS recheck: every PTR record of %s not read", ip)
+            if outcome == "missing" and names:
+                outcome, name = "name", min(names)
         if outcome == "name" and name != old and held_name(mac, name, now):
             held += 1
         elif outcome == "name" and name != old:

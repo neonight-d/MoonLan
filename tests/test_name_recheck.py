@@ -16,7 +16,9 @@ Run with:  python -m unittest discover -s tests
 import asyncio
 import contextlib
 import io
+import os
 import socket
+import subprocess
 import sys
 import tempfile
 import time
@@ -95,6 +97,10 @@ class DbCase(unittest.IsolatedAsyncioTestCase):
         server.rt.dns_unsure.clear()
         self.answers = {}
         self.asked = []
+        # every PTR record (v0.8.20): nothing either way unless a test
+        # gives the records — no test asks a real DNS
+        self.ptr = {}
+        self.ptr_asked = []
 
     def tearDown(self):
         server.rt.db.close()
@@ -115,8 +121,14 @@ class DbCase(unittest.IsolatedAsyncioTestCase):
         self.asked.append(ip)
         return self.answers.get(ip, ("name", "same"))
 
+    async def fake_ptr(self, ip):
+        self.ptr_asked.append(ip)
+        answer = self.ptr.get(ip, ("unknown", []))
+        return answer() if callable(answer) else answer
+
     async def recheck(self, now=None):
         with mock.patch.object(hosts, "reverse_dns_outcome", self.fake), \
+                mock.patch.object(hosts, "reverse_dns_names", self.fake_ptr), \
                 mock.patch.object(hosts.time, "time", return_value=now or 1_000_000.0):
             return await hosts.recheck_names()
 
@@ -325,6 +337,149 @@ class HoldTest(DbCase):
         db.add_event(300.0, "dns_name_changed", mac(2), "x → y")
         self.assertEqual(db.recently_cleared_names(90.0),
                          {mac(1): {"a.example.test": 100.0, "b.example.test": 200.0}})
+
+
+class EveryPtrTest(DbCase):
+    """Several PTR records of an address do not change the name (v0.8.20)"""
+
+    async def test_three_records_in_any_order_ten_passes(self):
+        self.host(5, "b.example.test")
+        records = ["a.example.test", "b.example.test", "c.example.test"]
+        now = 1_000_000.0
+        for n in range(10):
+            order = records[n % 3:] + records[:n % 3]
+            # gethostbyaddr gives the first of them, DNS the lot
+            self.answers = {"10.1.6.5": ("name", order[0])}
+            self.ptr = {"10.1.6.5": ("name", order)}
+            await self.recheck(now + n * DAY)
+            self.assertEqual(self.names(), {mac(5): "b.example.test"})
+        self.assertEqual(self.events(), [])
+
+    async def test_not_among_them_gethostbyaddr_s_answer(self):
+        self.host(5, "old.example.test")
+        self.answers = {"10.1.6.5": ("name", "b.example.test")}
+        self.ptr = {"10.1.6.5": ("name", ["c.example.test", "b.example.test"])}
+        await self.recheck()
+        self.assertEqual(self.names(), {mac(5): "b.example.test"})
+        self.assertEqual(self.events(), [("dns_name_changed", mac(5), "old.example.test → b.example.test")])
+
+    async def test_none_from_gethostbyaddr_the_first_by_name(self):
+        self.host(5, "old.example.test")
+        self.answers = {"10.1.6.5": ("missing", "")}
+        self.ptr = {"10.1.6.5": ("name", ["c.example.test", "a.example.test", "b.example.test"])}
+        await self.recheck()
+        self.assertEqual(self.names(), {mac(5): "a.example.test"})
+        self.assertEqual(self.events(), [("dns_name_changed", mac(5), "old.example.test → a.example.test")])
+
+    async def test_the_same_name_asks_no_further(self):
+        # gethostbyaddr through NSS, /etc/hosts included: the same name
+        self.host(5, "files.example.test")
+        self.answers = {"10.1.6.5": ("name", "files.example.test")}
+        await self.recheck()
+        self.assertEqual(self.ptr_asked, [])
+        # in another case it is the same name too
+        self.answers = {"10.1.6.5": ("name", "FILES.example.test")}
+        await self.recheck(1_000_000.0 + DAY)
+        self.assertEqual(self.ptr_asked, [])
+        self.assertEqual(self.events(), [])
+
+    async def test_missing_records_and_no_answer(self):
+        self.host(5, "gone.example.test")
+        self.host(6, "kept.example.test")
+        self.answers = {"10.1.6.5": ("missing", ""), "10.1.6.6": ("missing", "")}
+        self.ptr = {"10.1.6.5": ("missing", []), "10.1.6.6": ("name", ["kept.example.test"])}
+        await self.recheck()
+        self.assertEqual(self.names(), {mac(6): "kept.example.test"})
+        self.assertEqual(self.events(), [("dns_name_cleared", mac(5), "gone.example.test")])
+
+    async def test_every_record_unknown_keeps_step_one(self):
+        self.host(5, "old.example.test")
+        self.answers = {"10.1.6.5": ("name", "new.example.test")}
+        self.ptr = {"10.1.6.5": ("unknown", [])}
+        with self.assertLogs("moonlan", level="DEBUG") as logged:
+            await self.recheck()
+        self.assertEqual(self.names(), {mac(5): "new.example.test"})
+        self.assertIn("Reverse DNS recheck: every PTR record of 10.1.6.5 not read",
+                      [r.getMessage() for r in logged.records])
+
+    async def test_without_dnspython_as_in_v0_8_19(self):
+        self.host(5, "b.example.test")
+        self.answers = {"10.1.6.5": ("name", "a.example.test")}
+        self.ptr = {"10.1.6.5": ("name", ["a.example.test", "b.example.test"])}
+        with mock.patch.object(hosts, "DNSPYTHON", False):
+            await self.recheck()
+        self.assertEqual(self.ptr_asked, [])
+        self.assertEqual(self.names(), {mac(5): "a.example.test"})
+        with mock.patch.object(lifecycle, "DNSPYTHON", False), \
+                self.assertLogs("moonlan", level="INFO") as logged:
+            lifecycle.log_dns_tools()
+        self.assertEqual([r.getMessage() for r in logged.records],
+                         ["dnspython not installed: the daily DNS recheck compares one name only"])
+        with mock.patch.object(lifecycle, "DNSPYTHON", True), self.assertNoLogs("moonlan", level="INFO"):
+            lifecycle.log_dns_tools()
+
+
+class PtrNamesTest(unittest.IsolatedAsyncioTestCase):
+    """reverse_dns_names: dnspython's answer, normalised (v0.8.20)"""
+
+    async def names(self, effect):
+        def lookup(ip):
+            if isinstance(effect, BaseException):
+                raise effect
+            return effect
+        with mock.patch.object(hosts, "ptr_lookup", lookup):
+            return await hosts.reverse_dns_names("10.1.6.5")
+
+    async def test_normalised(self):
+        self.assertEqual(await self.names(["B.Example.Test.", "a.example.test.", "b.example.test"]),
+                         ("name", ["b.example.test", "a.example.test"]))
+
+    async def test_missing(self):
+        import dns.resolver
+        self.assertEqual(await self.names(dns.resolver.NXDOMAIN()), ("missing", []))
+        self.assertEqual(await self.names(dns.resolver.NoAnswer()), ("missing", []))
+        self.assertEqual(await self.names([]), ("missing", []))
+
+    async def test_unknown(self):
+        import dns.exception
+        import dns.resolver
+        for exc in (dns.exception.Timeout(), dns.resolver.NoNameservers(), OSError("down"), ValueError("x")):
+            with self.subTest(exc):
+                self.assertEqual(await self.names(exc), ("unknown", []))
+
+    async def test_without_dnspython(self):
+        with mock.patch.object(hosts, "DNSPYTHON", False):
+            self.assertEqual(await self.names(["a.example.test"]), ("unknown", []))
+
+    def test_the_import_failing(self):
+        # a process where dnspython cannot be imported: MoonLan's module
+        # still loads, and says so
+        root = Path(__file__).resolve().parent.parent
+        code = ("import sys; sys.modules['dns'] = None\n"
+                "from moonlan.mapping import hosts\n"
+                "import asyncio\n"
+                "print(hosts.DNSPYTHON, asyncio.run(hosts.reverse_dns_names('10.1.6.5')))")
+        done = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True,
+                              timeout=60, env={**os.environ, "PYTHONPATH": str(root)})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), "False ('unknown', [])")
+
+    def test_the_system_resolver_and_the_timeout(self):
+        import dns.resolver
+        made = []
+
+        class Resolver:
+            def __init__(self):
+                made.append(self)
+
+            def resolve(self, name, kind):
+                self.asked = (name.to_text(), kind)
+                return [mock.Mock(target=mock.Mock(to_text=lambda: "a.example.test."))]
+        with mock.patch.object(dns.resolver, "Resolver", Resolver):
+            self.assertEqual(hosts.ptr_lookup("10.1.6.5"), ["a.example.test."])
+        resolver = made[0]
+        self.assertEqual(resolver.asked, ("5.6.1.10.in-addr.arpa.", "PTR"))
+        self.assertEqual((resolver.timeout, resolver.lifetime), (hosts.DNS_TIMEOUT, hosts.DNS_TIMEOUT))
 
 
 class JournalTest(unittest.TestCase):

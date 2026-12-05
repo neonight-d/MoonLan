@@ -46,7 +46,9 @@ class ApiTest(unittest.TestCase):
         self.assertEqual({"loaded", "date", "command"}, set(body["ieee"]))
         names = [c["name"] for c in body["components"]]
         self.assertEqual(names, ["FastAPI", "Starlette", "Uvicorn", "pysnmp", "PyYAML",
-                                 "fido2", "cryptography", "vis-network",
+                                 "fido2", "cryptography",
+                                 # optional, the daily DNS recheck (v0.8.20)
+                                 "dnspython", "vis-network",
                                  # the page's fonts (v0.8.18, tests/test_fonts.py)
                                  "Inter", "DejaVu Sans Mono", "JetBrains Mono", "Noto Sans",
                                  "Noto Sans Mono",
@@ -127,6 +129,30 @@ class BuildTest(unittest.TestCase):
         self.assertIsNone(about.build_hash(root))
 
 
+class DnspythonTest(unittest.TestCase):
+    """dnspython in About (v0.8.20): optional like fido2, not below 2.9.2"""
+
+    def test_installed_and_recent_enough(self):
+        row = next(r for r in about.components() if r["name"] == "dnspython")
+        self.assertEqual((row["license"], row["where"]), ("ISC", "server"))
+        self.assertGreaterEqual(tuple(int(p) for p in row["version"].split(".")[:3]), (2, 9, 2))
+
+    def test_not_installed_says_none(self):
+        real = about.importlib.metadata.version
+
+        def version(dist):
+            if dist == "dnspython":
+                raise about.importlib.metadata.PackageNotFoundError(dist)
+            return real(dist)
+        with mock.patch.object(about.importlib.metadata, "version", version):
+            row = next(r for r in about.components() if r["name"] == "dnspython")
+        self.assertIsNone(row["version"])
+
+    def test_the_requirement(self):
+        lines = [line.strip() for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()]
+        self.assertIn("dnspython>=2.9.2,<3", lines)
+
+
 class LicenceTableTest(unittest.TestCase):
     def test_every_requirement_has_its_licence(self):
         def key(name):
@@ -140,7 +166,8 @@ class LicenceTableTest(unittest.TestCase):
         table = {key(dist): licence for _, dist, licence in about.COMPONENTS}
         self.assertEqual(sorted(required - set(table)), [])
         for licence in table.values():
-            self.assertRegex(licence, r"^(MIT|BSD-[23]-Clause|Apache-2\.0|MPL-2\.0)( (OR|AND) |, |$)")
+            # ISC: dnspython (v0.8.20)
+            self.assertRegex(licence, r"^(MIT|ISC|BSD-[23]-Clause|Apache-2\.0|MPL-2\.0)( (OR|AND) |, |$)")
 
     def test_the_browser_component_is_the_one_the_page_loads(self):
         index = (ROOT / "web" / "index.html").read_text(encoding="utf-8")

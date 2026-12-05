@@ -34,7 +34,7 @@ from .housekeeping import (
     purge_old_hosts,
     resource_usage,
 )
-from .mapping.hosts import load_held_names, recheck_names
+from .mapping.hosts import DNSPYTHON, DNSPYTHON_MISSING, load_held_names, recheck_names
 from .mapping.upkeep import purge_layout
 from .poller import restore_readings, run_counters, run_ping, run_scan
 from .runtime import rt
@@ -169,6 +169,12 @@ async def periodic_name_recheck() -> None:
         await asyncio.sleep(NAME_RECHECK_SECONDS)
 
 
+def log_dns_tools() -> None:
+    """One line at the start when dnspython is missing (v0.8.20)"""
+    if not DNSPYTHON:
+        log.info(DNSPYTHON_MISSING)
+
+
 def loops() -> list:
     """The loops the start begins, in their order: the six, and the
     recheck of names but in the demo"""
@@ -211,6 +217,7 @@ async def lifespan(app: FastAPI):
     await drop_unpinned_positions()
     # names the recheck took off lately stay off after a restart (v0.8.20)
     await load_held_names()
+    log_dns_tools()
     await rt.alarm_engine.load()
     await rt.alarm_engine.clear_missing_hosts(
         set(await asyncio.to_thread(rt.db.hosts_by_mac))

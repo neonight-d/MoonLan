@@ -189,6 +189,12 @@ class ImageContentsTest(unittest.TestCase):
         self.assertNotIn("curl", commands)
         # the dependencies before the code, for the cache
         self.assertLess(docker.index("COPY requirements.txt ."), docker.index("COPY . ."))
+        # the optional ones are installed in the image too: fido2 and,
+        # for the daily DNS recheck, dnspython (v0.8.20)
+        self.assertIn("RUN pip install --no-cache-dir -r requirements.txt", docker)
+        required = (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        self.assertIn("dnspython>=2.9.2,<3", required)
+        self.assertTrue(any(line.startswith("fido2") for line in required))
 
     def test_the_compose_example(self):
         compose = (ROOT / "docs" / "deploy" / "docker-compose.yml").read_text(encoding="utf-8")
