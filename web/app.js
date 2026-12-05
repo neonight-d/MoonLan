@@ -1830,11 +1830,17 @@ function renderUsers(users, myName, errorMessage) {
     const roleBox = selectBox({
       options: ["viewer", "user", "admin"].map((r) => ({ value: r, label: t("role_" + r) })),
       value: user.role, label: fmt("userRoleFor", { name: user.name }), className: "user-role",
-      onChange: (value) => userAction(path, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: value }),
-      }),
+      onChange: (value) => {
+        // the list is drawn again after the server's answer: the focus
+        // goes back to this user's list then (v0.8.20)
+        if (document.activeElement === roleBox.button) usersRefocus = user.name;
+        return userAction(path, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role: value }),
+        });
+      },
     });
+    roleBox.dataset.user = user.name;
     // everything else done to the account: one ⋯, a menu with reasons
     const more = h("button", {
       type: "button", class: "user-more", title: t("userMenuHint"),
@@ -1865,6 +1871,23 @@ function renderUsers(users, myName, errorMessage) {
     usersNotice ? h("p", { class: "secret-once", text: usersNotice }) : null,
     list,
   ].filter(Boolean));
+  refocusUserRole();
+}
+
+/* After a role changed from the keyboard and the list drawn again: the
+   focus on the role list of the same user, found by name, not by place;
+   that user gone meanwhile — on the panel's first field, not lost on
+   <body> */
+let usersRefocus = null;
+function refocusUserRole() {
+  const name = usersRefocus;
+  usersRefocus = null;
+  if (name === null) return;
+  const box = [...els.usersBody.querySelectorAll(".select-box.user-role")]
+    .find((el) => el.dataset.user === name);
+  const target = box ? box.querySelector(".select-button")
+    : els.usersBody.querySelector("input, button, [tabindex]");
+  if (target) target.focus();
 }
 
 /* ---------- one account's actions ----------

@@ -110,9 +110,11 @@ class El {
         (() => { const up = s.split(/\s+/).slice(0, -1).join(" ");
                  for (let at = this.parentNode; at; at = at.parentNode) if (at.matches && at.matches(up)) return true;
                  return false; })()
+      : /^[a-z]+$/.test(s) ? this.tag === s
       : /^(\.[\w-]+)+$/.test(s) ? s.slice(1).split(".").every((c) => this.cls.has(c))
       : /^\[role="(.+)"\]$/.test(s) ? this.attrs.role === s.match(/^\[role="(.+)"\]$/)[1]
-      : /^\[name="(.+)"\]$/.test(s) ? this.attrs.name === s.match(/^\[name="(.+)"\]$/)[1] : false);
+      : /^\[name="(.+)"\]$/.test(s) ? this.attrs.name === s.match(/^\[name="(.+)"\]$/)[1]
+      : s === "[tabindex]" ? "tabindex" in this.attrs : false);
   }
   get all() { return this.kids.filter((c) => c instanceof El).flatMap((c) => [c, ...c.all]); }
   querySelector(sel) { return this.all.find((c) => c.matches(sel)) || null; }
