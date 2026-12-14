@@ -608,15 +608,27 @@ async def report_switches(p: MapPass) -> None:
     # power cut would have printed.
     p.answered = [sw for sw in p.collected if sw.answered]
     if p.collected and not p.answered and not p.over_budget:
-        log.error(
-            "All %d configured switch(es) are unreachable at once. One "
-            "common cause is likelier than %d simultaneous faults: "
-            "snmp.community (SNMPv2c does not answer a wrong one at "
-            "all — silence is what a mismatch looks like), or the "
-            "network of this machine. `python -m moonlan.diag --walk "
-            "<switch> 1.3.6.1.2.1.1.5` says which.",
-            len(p.collected), len(p.collected),
-        )
+        has_v3 = any(rt.config.host_snmp(sw.ip).version == "3" for sw in p.collected)
+        if has_v3:
+            log.error(
+                "All %d configured switch(es) are unreachable at once. One "
+                "common cause is likelier than %d simultaneous faults: "
+                "snmp.community (SNMPv2c) or SNMPv3 USM credentials/algorithms "
+                "(silence or USM errors are what a mismatch looks like), or the "
+                "network of this machine. `python -m moonlan.diag --walk "
+                "<switch> 1.3.6.1.2.1.1.5` says which.",
+                len(p.collected), len(p.collected),
+            )
+        else:
+            log.error(
+                "All %d configured switch(es) are unreachable at once. One "
+                "common cause is likelier than %d simultaneous faults: "
+                "snmp.community (SNMPv2c does not answer a wrong one at "
+                "all — silence is what a mismatch looks like), or the "
+                "network of this machine. `python -m moonlan.diag --walk "
+                "<switch> 1.3.6.1.2.1.1.5` says which.",
+                len(p.collected), len(p.collected),
+            )
     # A switch that keeps answering and keeps not finishing. It is
     # on the map, from a reading that may be hours old, and until
     # now the only way to learn that was to read the journal.

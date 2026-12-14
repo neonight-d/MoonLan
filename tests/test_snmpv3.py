@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import contextlib
+import io
 import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from moonlan import pinger, snmp_collector
+from moonlan import derived, diag, pinger, poller, snmp_collector, startup
 from moonlan.config import (
     SECRET_KEYS,
     Config,
@@ -23,6 +27,8 @@ from moonlan.config import (
     parse_routers,
     parse_switches,
 )
+from moonlan.db import Database
+from moonlan.mapping import build as map_build
 from moonlan.secrets import (
     MAX_SECRET_BYTES,
     SecretConfigError,
@@ -32,9 +38,12 @@ from moonlan.secrets import (
 from moonlan.snmp_collector import (
     OID_SYS_DESCR,
     OID_SYS_NAME,
+    READING_FORMAT,
     SILENCE_CONFIG,
     SILENCE_USM,
+    STATE_RESTORED,
     SnmpCollector,
+    SwitchData,
     diagnose_silence,
 )
 
@@ -574,6 +583,387 @@ class SnmpV3CollectorTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bare.host_error("192.0.2.70"), "")
         self.assertEqual(bare.last_error("192.0.2.70"), "")
         bare.close()
+
+
+class SnmpV3IntegrationTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        saved_snmp = {
+            **diag._SNMP,
+            "per_host": dict(diag._SNMP["per_host"]),
+        }
+        self.addCleanup(self._restore_diag_snmp, saved_snmp)
+
+    @staticmethod
+    def _restore_diag_snmp(saved_snmp):
+        diag._SNMP.clear()
+        diag._SNMP.update(saved_snmp)
+
+    def _write_0600_keys(self, folder: Path, prefix: str = "k") -> tuple[Path, Path]:
+        auth = folder / f"{prefix}_auth"
+        priv = folder / f"{prefix}_priv"
+        auth.write_text("auth-secret-0123\n", encoding="utf-8")
+        priv.write_text("priv-secret-4567\n", encoding="utf-8")
+        os.chmod(auth, 0o600)
+        os.chmod(priv, 0o600)
+        return auth, priv
+
+    def test_poller_get_collector_passes_default_snmp_and_merged_per_host(self):
+        global_v3 = _v3_host("global-auth-111", "global-priv-111", username="globuser")
+        router_v3 = _v3_host("router-auth-222", "router-priv-222", username="rtruser")
+        sw_v2 = HostSnmp(
+            community="sw-comm",
+            timeout=3,
+            retries=1,
+            retries_on_break=1,
+            host_budget_seconds=60,
+            explicit=frozenset({"version", "community"}),
+            version="2c",
+        )
+        cfg = Config()
+        cfg.snmp = SnmpConfig(community="public", version="3", timeout=5)
+        cfg.switches = ["192.0.2.10"]
+        cfg.routers = ["198.51.100.1", "192.0.2.10"]
+        cfg.switch_snmp = {"192.0.2.10": sw_v2}
+        cfg.router_snmp = {"198.51.100.1": router_v3, "192.0.2.10": router_v3}
+        cfg._global_host_snmp_cache = (cfg._snmp_snapshot(), global_v3)
+
+        fake_rt = SimpleNamespace(_collector=None, config=cfg)
+        with mock.patch.object(poller, "rt", fake_rt):
+            collector = poller.get_collector()
+        self.addCleanup(collector.close)
+
+        self.assertIs(collector.default_snmp, global_v3)
+        self.assertIs(collector.host_profile("198.51.100.1"), router_v3)
+        self.assertIs(collector.host_profile("192.0.2.10"), sw_v2)
+        self.assertIs(collector.host_profile("203.0.113.5"), global_v3)
+
+    async def test_restore_readings_keeps_db_history_for_fail_closed_switch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bad_auth = root / "bad_auth"
+            priv = root / "priv"
+            bad_auth.write_text("auth-secret-0123", encoding="utf-8")
+            priv.write_text("priv-secret-4567", encoding="utf-8")
+            os.chmod(bad_auth, 0o644)
+            os.chmod(priv, 0o600)
+
+            cfg_file = root / "config.yaml"
+            cfg_file.write_text(
+                f"db_path: {root / 'moonlan.db'}\n"
+                "switches:\n"
+                "  - ip: 192.0.2.40\n"
+                "    version: '3'\n"
+                "    username: ops\n"
+                f"    auth_key_file: {bad_auth}\n"
+                f"    priv_key_file: {priv}\n",
+                encoding="utf-8",
+            )
+            cfg = load_config(cfg_file)
+            self.assertEqual(cfg.switches, ["192.0.2.40"])
+            self.assertTrue(cfg.host_snmp("192.0.2.40").error)
+
+            db = Database(root / "moonlan.db")
+            self.addCleanup(db.close)
+            saved = SwitchData(ip="192.0.2.40", reachable=True, sys_name="sw-40")
+            saved.polled_at = time.time() - 60
+            db.save_switch_reading(
+                "192.0.2.40",
+                saved.polled_at,
+                READING_FORMAT,
+                "saved",
+                json.dumps(saved.to_dict()),
+            )
+            fake_rt = SimpleNamespace(
+                config=cfg,
+                db=db,
+                switch_data={},
+                readings_from_database=set(),
+            )
+            with (
+                mock.patch.object(poller, "rt", fake_rt),
+                mock.patch.object(derived, "rt", fake_rt),
+                mock.patch.object(poller, "_build_map", return_value=None) as build_mock,
+            ):
+                await poller.restore_readings()
+            build_mock.assert_awaited_once()
+            self.assertIn("192.0.2.40", db.switch_readings())
+            self.assertIn("192.0.2.40", fake_rt.switch_data)
+            self.assertEqual(fake_rt.switch_data["192.0.2.40"].map_state, STATE_RESTORED)
+
+    def test_startup_log_config_v3_warning_and_v2c_unchanged_and_routers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            auth, priv = self._write_0600_keys(root)
+
+            v2c_cfg_file = root / "v2c.yaml"
+            v2c_cfg_file.write_text(
+                f"db_path: {root / 'v2c.db'}\n"
+                "switches:\n"
+                "  - 192.0.2.10\n",
+                encoding="utf-8",
+            )
+            v2c_cfg = load_config(v2c_cfg_file)
+            v2c_db = Database(root / "v2c.db")
+            self.addCleanup(v2c_db.close)
+            fake_v2c_rt = SimpleNamespace(
+                config=v2c_cfg, db=v2c_db, public_url="", vendors=None, tools={},
+            )
+            with (
+                mock.patch.object(startup, "rt", fake_v2c_rt),
+                mock.patch.object(startup.passkeys, "log_state"),
+                mock.patch.object(startup.oui, "log_state"),
+                mock.patch.object(startup, "_log_settings"),
+                mock.patch.object(startup, "_log_public_url"),
+                mock.patch.object(startup.snmp_collector, "has_cryptography", return_value=False),
+                self.assertLogs("moonlan", "INFO") as v2_logs,
+            ):
+                startup.log_config()
+            self.assertNotIn("SNMPv3", "\n".join(v2_logs.output))
+
+            v3_cfg_file = root / "v3.yaml"
+            v3_cfg_file.write_text(
+                f"db_path: {root / 'v3.db'}\n"
+                "routers:\n"
+                "  - ip: 198.51.100.1\n"
+                "    version: 3\n"
+                "    username: secret-router-user\n"
+                f"    auth_key_file: {auth}\n"
+                f"    priv_key_file: {priv}\n",
+                encoding="utf-8",
+            )
+            v3_cfg = load_config(v3_cfg_file)
+            v3_db = Database(root / "v3.db")
+            self.addCleanup(v3_db.close)
+            fake_v3_rt = SimpleNamespace(
+                config=v3_cfg, db=v3_db, public_url="", vendors=None, tools={},
+            )
+            with (
+                mock.patch.object(startup, "rt", fake_v3_rt),
+                mock.patch.object(startup.passkeys, "log_state"),
+                mock.patch.object(startup.oui, "log_state"),
+                mock.patch.object(startup, "_log_settings"),
+                mock.patch.object(startup, "_log_public_url"),
+                mock.patch.object(startup.snmp_collector, "has_cryptography", return_value=False),
+                self.assertLogs("moonlan", "INFO") as v3_logs,
+            ):
+                startup.log_config()
+            joined = "\n".join(v3_logs.output)
+            self.assertIn("ERROR", joined)
+            self.assertIn("cryptography", joined)
+            self.assertIn("198.51.100.1", joined)
+            self.assertIn("router(s)", joined)
+            self.assertNotIn("secret-router-user", joined)
+            self.assertNotIn("auth-secret-0123", joined)
+            self.assertNotIn("priv-secret-4567", joined)
+
+    def test_diag_mask_and_config_audit_v3_no_secret_leak(self):
+        masked = diag._mask(
+            "routers",
+            [
+                {
+                    "ip": "198.51.100.1",
+                    "username": "rtr-user-secret",
+                    "auth_key": "raw-auth-secret",
+                    "priv_key": SecretValue("raw-priv-secret"),
+                    "community": "comm-secret",
+                }
+            ],
+        )
+        self.assertIn("198.51.100.1", masked)
+        for leak in ("rtr-user-secret", "raw-auth-secret", "raw-priv-secret", "comm-secret"):
+            self.assertNotIn(leak, masked)
+        self.assertIn("***", masked)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            auth, priv = self._write_0600_keys(root)
+            bad_auth = root / "bad_auth"
+            bad_auth.write_text("bad-auth-secret-99", encoding="utf-8")
+            os.chmod(bad_auth, 0o644)
+
+            cfg_file = root / "config.yaml"
+            cfg_file.write_text(
+                f"db_path: {root / 'moonlan.db'}\n"
+                "snmp:\n"
+                "  community: v2c-top-secret\n"
+                "switches:\n"
+                "  - ip: 192.0.2.10\n"
+                "    version: 3\n"
+                "    username: sw-usm-user\n"
+                f"    auth_key_file: {auth}\n"
+                f"    priv_key_file: {priv}\n"
+                "  - ip: 192.0.2.11\n"
+                "    version: 3\n"
+                "    username: bad-sw-user\n"
+                f"    auth_key_file: {bad_auth}\n"
+                f"    priv_key_file: {priv}\n"
+                "routers:\n"
+                "  - ip: 198.51.100.1\n"
+                "    version: 3\n"
+                "    username: rtr-usm-user\n"
+                "    priv_protocol: AES-256\n"
+                f"    auth_key_file: {auth}\n"
+                f"    priv_key_file: {priv}\n",
+                encoding="utf-8",
+            )
+            cfg = load_config(cfg_file)
+            buf = io.StringIO()
+            with (
+                mock.patch.object(diag, "has_cryptography", return_value=False),
+                mock.patch.object(diag, "_print_journal"),
+                mock.patch.object(diag, "_print_node_menu"),
+                mock.patch.object(diag, "_print_oui"),
+                mock.patch.object(diag, "_print_https"),
+                mock.patch.object(diag, "_print_sign_in"),
+                mock.patch.object(diag, "_print_poll_times"),
+                contextlib.redirect_stdout(buf),
+            ):
+                diag.run_config_audit(cfg, {})
+            out = buf.getvalue()
+            self.assertIn("WARNING: SNMPv3 is configured", out)
+            self.assertIn("SNMP settings per switch", out)
+            self.assertIn("SNMP settings per router", out)
+            self.assertIn("v3 SHA-256/AES-128", out)
+            self.assertIn("v3 SHA-256/AES-256", out)
+            self.assertIn("fail-closed:", out)
+            for secret in (
+                "v2c-top-secret",
+                "sw-usm-user",
+                "bad-sw-user",
+                "rtr-usm-user",
+                "auth-secret-0123",
+                "priv-secret-4567",
+                "bad-auth-secret-99",
+            ):
+                self.assertNotIn(secret, out)
+
+    def test_diag_configure_snmp_options_and_no_raw_key_cli_flags(self):
+        diag_src = (ROOT / "moonlan" / "diag.py").read_text(encoding="utf-8")
+        self.assertNotIn('"--v3-auth-key"', diag_src)
+        self.assertNotIn('"--v3-priv-key"', diag_src)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            auth, priv = self._write_0600_keys(root)
+            cfg_file = root / "config.yaml"
+            cfg_file.write_text(
+                f"db_path: {root / 'moonlan.db'}\n"
+                "snmp:\n"
+                "  community: cfg-comm\n"
+                "  timeout: 5\n"
+                "switches:\n"
+                "  - ip: 192.0.2.10\n"
+                "    version: 3\n"
+                "    username: sw-user\n"
+                f"    auth_key_file: {auth}\n"
+                f"    priv_key_file: {priv}\n"
+                "routers:\n"
+                "  - ip: 198.51.100.1\n"
+                "    version: 3\n"
+                "    username: rtr-user\n"
+                f"    auth_key_file: {auth}\n"
+                f"    priv_key_file: {priv}\n",
+                encoding="utf-8",
+            )
+            cfg = load_config(cfg_file)
+
+            # --timeout preserves v3 profiles and only overrides timeout
+            comm, tmo = diag.configure_snmp_options(cfg, SimpleNamespace(timeout=12))
+            self.assertEqual((comm, tmo), ("cfg-comm", 12))
+            self.assertEqual(diag._SNMP["default_snmp"].timeout, 12)
+            self.assertEqual(diag._SNMP["per_host"]["192.0.2.10"].version, "3")
+            self.assertEqual(diag._SNMP["per_host"]["192.0.2.10"].timeout, 12)
+            self.assertEqual(diag._SNMP["per_host"]["198.51.100.1"].version, "3")
+            self.assertEqual(diag._SNMP["per_host"]["198.51.100.1"].timeout, 12)
+
+            # --community forces SNMPv2c
+            comm, tmo = diag.configure_snmp_options(cfg, SimpleNamespace(community="diag-ro", timeout=3))
+            self.assertEqual((comm, tmo), ("diag-ro", 3))
+            self.assertEqual(diag._SNMP["default_snmp"].version, "2c")
+            self.assertEqual(diag._SNMP["default_snmp"].community, "diag-ro")
+            self.assertEqual(diag._SNMP["per_host"], {})
+
+            # --snmp-version 3 + --v3-* builds v3 profile from key files
+            comm, tmo = diag.configure_snmp_options(
+                cfg,
+                SimpleNamespace(
+                    snmp_version="3",
+                    v3_user="cli-user",
+                    v3_auth_key_file=str(auth),
+                    v3_priv_key_file=str(priv),
+                    v3_auth_protocol="SHA-256",
+                    v3_priv_protocol="AES-256",
+                    timeout=9,
+                ),
+            )
+            self.assertEqual(tmo, 9)
+            prof = diag._SNMP["default_snmp"]
+            self.assertEqual(prof.version, "3")
+            self.assertEqual(prof.v3.username, "cli-user")
+            self.assertEqual(prof.v3.priv_protocol, "AES-256")
+            self.assertEqual(diag._SNMP["per_host"], {})
+
+            # Fail-closed on weak protocol or conflicting CLI flags
+            with self.assertRaises(ValueError):
+                diag.configure_snmp_options(
+                    cfg,
+                    SimpleNamespace(
+                        snmp_version="3",
+                        v3_user="cli-user",
+                        v3_auth_key_file=str(auth),
+                        v3_priv_key_file=str(priv),
+                        v3_priv_protocol="DES",
+                    ),
+                )
+            with self.assertRaises(ValueError):
+                diag.configure_snmp_options(
+                    cfg, SimpleNamespace(community="diag-ro", snmp_version="3")
+                )
+            with self.assertRaises(ValueError):
+                diag.configure_snmp_options(
+                    cfg, SimpleNamespace(snmp_version="2c", v3_user="cli-user")
+                )
+
+    async def test_build_map_all_silent_v2c_unchanged_and_v3_mentions_usm(self):
+        v2_only = Config()
+        v2_only.switches = ["192.0.2.10"]
+        v3_cfg = Config()
+        v3_cfg.switches = ["192.0.2.10"]
+        v3_cfg.switch_snmp = {"192.0.2.10": _v3_host("auth-12345678", "priv-12345678")}
+
+        for label, cfg, expected_substr, forbidden_substr in (
+            (
+                "v2c",
+                v2_only,
+                "SNMPv2c does not answer a wrong one at all",
+                "SNMPv3",
+            ),
+            (
+                "v3",
+                v3_cfg,
+                "SNMPv3 USM credentials/algorithms",
+                "SNMPv2c does not answer",
+            ),
+        ):
+            with self.subTest(mode=label):
+                fake_rt = SimpleNamespace(
+                    config=cfg,
+                    alarm_engine=SimpleNamespace(
+                        on_scan=mock.AsyncMock(),
+                        on_stale_switches=mock.AsyncMock(),
+                    ),
+                    readings_from_database=set(),
+                )
+                sw = SwitchData(ip="192.0.2.10", reachable=False)
+                sw.answered = False
+                sw.over_budget = False
+                p = map_build.MapPass(collected=[sw], arp={}, observe=False, over_budget=[])
+                with mock.patch.object(map_build, "rt", fake_rt), \
+                        self.assertLogs("moonlan", "ERROR") as logs:
+                    await map_build.report_switches(p)
+                joined = "\n".join(logs.output)
+                self.assertIn(expected_substr, joined)
+                self.assertNotIn(forbidden_substr, joined)
 
 
 if __name__ == "__main__":

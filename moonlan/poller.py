@@ -75,9 +75,10 @@ def get_collector() -> SnmpCollector:
             timeout=rt.config.snmp.timeout,
             retries=rt.config.snmp.retries,
             retries_on_break=rt.config.snmp.retries_on_break,
-            per_host=rt.config.switch_snmp,
+            per_host={**rt.config.router_snmp, **rt.config.switch_snmp},
             dead_oid_strikes=rt.config.snmp.dead_oid_strikes,
             dead_oid_cooldown_scans=rt.config.snmp.dead_oid_cooldown_scans,
+            default_snmp=rt.config.host_snmp(""),
         )
     return rt._collector
 

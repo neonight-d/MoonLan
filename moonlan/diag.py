@@ -55,6 +55,7 @@ import ssl
 import sys
 import time
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 from . import (
@@ -64,10 +65,13 @@ from . import lag_ids as lag_ids_mod
 from .anonymize import Anonymizer, AnonymizingWriter
 from .config import (
     SECRET_KEYS,
+    HostSnmp,
     SnmpConfig,
     load_config,
     parse_uplink_ports,
+    resolve_host_snmp,
 )
+from .secrets import SecretValue
 from .snmpval import as_octets, is_octets
 from .textio import use_utf8
 from .corruption import (
@@ -115,6 +119,7 @@ from .snmp_collector import (
     is_random_mac,
     parse_fdb_entry,
     unknown_bridge_port_reason,
+    has_cryptography,
 )
 
 MAX_IF_ROWS = 40
@@ -123,14 +128,15 @@ MAX_IF_ROWS = 40
 # come from config.yaml once, in main(), and every collector built here
 # uses them. A CLI run must retry exactly the way the service does, or
 # it diagnoses a different machine than the one that is running.
-_SNMP = {"retries": SnmpConfig.retries,
-         "retries_on_break": SnmpConfig.retries_on_break,
-         # Per-switch settings from config.yaml, so a device with its
-         # own timeout is diagnosed on that timeout. Emptied when
-         # --community or --timeout is given: an explicit value on the
-         # command line is an instruction, not a suggestion, and it
-         # applies to every address in the run.
-         "per_host": {}}
+_SNMP = {
+    "retries": SnmpConfig.retries,
+    "retries_on_break": SnmpConfig.retries_on_break,
+    # Per-host settings from config.yaml (switches + routers), so a device
+    # with its own timeout or SNMPv3 profile is diagnosed with it.
+    # Emptied when --community or explicit v3 CLI overrides are given.
+    "per_host": {},
+    "default_snmp": None,
+}
 
 # Set by --anonymize. Every collector built here then registers the
 # names it learns, and stdout rewrites them on the way out.
@@ -170,6 +176,7 @@ def _make_collector(community: str, timeout: int) -> SnmpCollector:
         retries=_SNMP["retries"],
         retries_on_break=_SNMP["retries_on_break"],
         per_host=_SNMP["per_host"],
+        default_snmp=_SNMP["default_snmp"],
     )
 
 
@@ -998,13 +1005,68 @@ def _print_oui(cfg) -> None:
         print(f"  ^ old: the newest makers are missing — {oui.UPDATE_COMMAND}")
 
 
+def _mask_item(value):
+    if isinstance(value, SecretValue):
+        return "***" if value else ""
+    if isinstance(value, dict):
+        return {
+            k: ("***" if str(k) in SECRET_KEYS and v else _mask_item(v))
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_mask_item(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_mask_item(v) for v in value)
+    return value
+
+
 def _mask(key: str, value) -> str:
     """Credentials are not printed, only whether they are set."""
+    if isinstance(value, SecretValue):
+        return "***" if value else ""
     if key.rsplit(".", 1)[-1] in SECRET_KEYS and value:
         return "***"
     if isinstance(value, list):
-        return "[" + ", ".join(str(v) for v in value) + "]"
+        return "[" + ", ".join(str(_mask_item(v)) for v in value) + "]"
+    if isinstance(value, dict):
+        return str(_mask_item(value))
     return str(value)
+
+
+def _host_snmp_status(polled: HostSnmp) -> str:
+    if polled.error:
+        return f"fail-closed: {polled.error}"
+    if polled.version == "3" and polled.v3 is not None:
+        return f"v3 {polled.v3.auth_protocol}/{polled.v3.priv_protocol}"
+    return f"v{polled.version}"
+
+
+def _print_host_snmp_table(label: str, plural: str, ips: list[str], cfg) -> None:
+    print(f"\nSNMP settings per {label} (* = set for this {label}, "
+          "the rest inherited from snmp:):")
+    if not ips:
+        print(f"  no {plural} configured")
+        return
+    columns = ("version", "timeout", "retries", "retries_on_break",
+               "host_budget_seconds", "community")
+    header = f"  {label:<18}" + "".join(
+        f"{name:>21}" for name in columns
+    ) + "  status"
+    print(header)
+    for ip in ips:
+        polled = cfg.host_snmp(ip)
+        cells = []
+        for name in columns:
+            value = getattr(polled, name)
+            is_explicit = name in polled.explicit
+            if name == "community" and polled.version == "3":
+                value = "-"
+                is_explicit = False
+            elif name in SECRET_KEYS:
+                value = _mask(name, value)
+            mark = "*" if is_explicit else " "
+            cells.append(f"{str(value) + mark:>21}")
+        print(f"  {ip:<18}" + "".join(cells) + f"  {_host_snmp_status(polled)}")
 
 
 def run_config_audit(cfg, settings_rows: dict | None = None) -> None:
@@ -1067,9 +1129,15 @@ def run_config_audit(cfg, settings_rows: dict | None = None) -> None:
         )
 
     if report.problems:
-        print("\nentries in switches: that could not be used:")
+        print("\nentries in switches: / routers: / snmp: that could not be used:")
         for problem in report.problems:
             print(f"  {problem}")
+
+    if cfg.uses_snmpv3() and not has_cryptography():
+        print(
+            "\nWARNING: SNMPv3 is configured, but `cryptography` is not "
+            "installed — SNMPv3 hosts stay fail-closed (no PDUs sent)."
+        )
 
     _print_settings(cfg, settings_rows or {})
     _print_journal(cfg)
@@ -1082,27 +1150,9 @@ def run_config_audit(cfg, settings_rows: dict | None = None) -> None:
     # section is only half the answer once a switch may carry keys of
     # its own, and "which timeout is this device on" is the first
     # question asked of a device that polls slowly.
-    print("\nSNMP settings per switch (* = set for this switch, "
-          "the rest inherited from snmp:):")
-    if not cfg.switches:
-        print("  no switches configured")
-        return
-    columns = ("timeout", "retries", "retries_on_break",
-               "host_budget_seconds", "community")
-    header = f"  {'switch':<18}" + "".join(
-        f"{name:>21}" for name in columns
-    )
-    print(header)
-    for ip in cfg.switches:
-        polled = cfg.host_snmp(ip)
-        cells = []
-        for name in columns:
-            value = getattr(polled, name)
-            if name in SECRET_KEYS:
-                value = _mask(name, value)
-            mark = "*" if name in polled.explicit else " "
-            cells.append(f"{str(value) + mark:>21}")
-        print(f"  {ip:<18}" + "".join(cells))
+    _print_host_snmp_table("switch", "switches", cfg.switches, cfg)
+    if cfg.routers:
+        _print_host_snmp_table("router", "routers", cfg.routers, cfg)
 
     _print_poll_times(cfg)
 
@@ -2698,6 +2748,73 @@ async def run_walk(
         print(f"\n{min(count, limit)} row(s)")
 
 
+def configure_snmp_options(cfg, args) -> tuple[str, int]:
+    """Apply CLI SNMP flags to module-level _SNMP state; return (community, timeout)."""
+    arg_community = getattr(args, "community", None)
+    arg_timeout = getattr(args, "timeout", None)
+    arg_version = getattr(args, "snmp_version", None)
+    v3_flags = {
+        "username": getattr(args, "v3_user", None),
+        "auth_key_file": getattr(args, "v3_auth_key_file", None),
+        "priv_key_file": getattr(args, "v3_priv_key_file", None),
+        "auth_protocol": getattr(args, "v3_auth_protocol", None),
+        "priv_protocol": getattr(args, "v3_priv_protocol", None),
+    }
+    has_v3_flag = any(v is not None for v in v3_flags.values())
+
+    if arg_community and (arg_version == "3" or has_v3_flag):
+        raise ValueError(
+            "--community cannot be combined with --snmp-version 3 or --v3-* flags"
+        )
+    if arg_version == "2c" and has_v3_flag:
+        raise ValueError(
+            "--snmp-version 2c cannot be combined with --v3-* flags"
+        )
+
+    community = arg_community or cfg.snmp.community
+    timeout = arg_timeout or cfg.snmp.timeout
+    _SNMP["retries"] = cfg.snmp.retries
+    _SNMP["retries_on_break"] = cfg.snmp.retries_on_break
+
+    if arg_community or arg_version == "2c":
+        _SNMP["default_snmp"] = HostSnmp(
+            community=community,
+            timeout=timeout,
+            retries=cfg.snmp.retries,
+            retries_on_break=cfg.snmp.retries_on_break,
+            host_budget_seconds=cfg.snmp.host_budget_seconds,
+            version="2c",
+        )
+        _SNMP["per_host"] = {}
+        return community, timeout
+
+    if arg_version == "3" or has_v3_flag:
+        overrides: dict[str, object] = {"version": "3"}
+        if arg_timeout is not None:
+            overrides["timeout"] = arg_timeout
+        for key, val in v3_flags.items():
+            if val is not None:
+                overrides[key] = val
+        profile, errs = resolve_host_snmp(cfg.snmp, overrides, label="diag CLI")
+        if errs or profile.error:
+            raise ValueError(profile.error or "; ".join(errs))
+        _SNMP["default_snmp"] = profile
+        _SNMP["per_host"] = {}
+        return community, timeout
+
+    default_snmp = cfg.host_snmp("")
+    merged = {**cfg.router_snmp, **cfg.switch_snmp}
+    if arg_timeout is not None:
+        default_snmp = replace(default_snmp, timeout=timeout)
+        merged = {
+            ip: replace(profile, timeout=timeout)
+            for ip, profile in merged.items()
+        }
+    _SNMP["default_snmp"] = default_snmp
+    _SNMP["per_host"] = merged
+    return community, timeout
+
+
 def main() -> None:
     # what it prints and what it logs in UTF-8, whatever the locale (v0.8.9)
     use_utf8(sys.stdout, sys.stderr)
@@ -2708,13 +2825,37 @@ def main() -> None:
     parser.add_argument("ip", nargs="?", help="switch IP address")
     parser.add_argument(
         "--community",
-        help="SNMP community for every address in this run (by default "
-             "each switch uses the one config.yaml gives it)",
+        help="SNMPv2c community for every address in this run (forces SNMPv2c "
+             "overriding config.yaml)",
     )
     parser.add_argument(
         "--timeout", type=int,
         help="SNMP timeout in seconds for every address in this run (by "
              "default each switch uses the one config.yaml gives it)",
+    )
+    parser.add_argument(
+        "--snmp-version", choices=("2c", "3"),
+        help="override SNMP version for every address in this run (2c or 3)",
+    )
+    parser.add_argument(
+        "--v3-user",
+        help="SNMPv3 USM username (read-only authPriv diagnostics)",
+    )
+    parser.add_argument(
+        "--v3-auth-key-file",
+        help="path to file (mode 0600) containing the SNMPv3 auth key",
+    )
+    parser.add_argument(
+        "--v3-priv-key-file",
+        help="path to file (mode 0600) containing the SNMPv3 priv key",
+    )
+    parser.add_argument(
+        "--v3-auth-protocol",
+        help="SNMPv3 auth protocol (only SHA-256 is accepted)",
+    )
+    parser.add_argument(
+        "--v3-priv-protocol",
+        help="SNMPv3 priv protocol (AES-128 or AES-256)",
     )
     parser.add_argument(
         "--topology", action="store_true",
@@ -2817,12 +2958,10 @@ def main() -> None:
     # the values the service runs with, not the ones config.yaml once had
     settings_rows = {} if cfg.demo else settings.read_rows(cfg.db_path)
     settings.overlay(cfg, settings_rows)
-    community = args.community or cfg.snmp.community
-    timeout = args.timeout or cfg.snmp.timeout
-    _SNMP["retries"] = cfg.snmp.retries
-    _SNMP["retries_on_break"] = cfg.snmp.retries_on_break
-    if not args.community and not args.timeout:
-        _SNMP["per_host"] = cfg.switch_snmp
+    try:
+        community, timeout = configure_snmp_options(cfg, args)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.anonymize:
         global _ANON
         _ANON = Anonymizer()

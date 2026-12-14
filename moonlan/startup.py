@@ -17,7 +17,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import https, oui, passkeys, settings
+from . import https, oui, passkeys, settings, snmp_collector
 from .runtime import rt
 from .textio import use_utf8
 
@@ -87,6 +87,12 @@ def log_config() -> None:
         log.info("%s", summary)
     for problem in report.problems:
         log.warning("config.yaml switches: %s", problem)
+    if rt.config.uses_snmpv3() and not snmp_collector.has_cryptography():
+        log.error(
+            "SNMPv3 is configured, but the optional `cryptography` package is "
+            "not installed — SNMPv3 hosts stay fail-closed (no PDUs sent) "
+            "while SNMPv2c hosts keep polling"
+        )
     for problem in report.menu_problems:
         log.warning("config.yaml context_menu: %s", problem)
     _log_settings()
@@ -135,6 +141,20 @@ def log_config() -> None:
                 + ", ".join(sorted(rt.config.switch_snmp[ip].explicit))
                 + ")"
                 for ip in custom
+            ),
+        )
+    custom_routers = rt.config.custom_routers()
+    if custom_routers:
+        log.info(
+            "SNMP settings of their own on %d of %d router(s): %s. "
+            "Everything else is inherited from the snmp: section; "
+            "python -m moonlan.diag --config prints which is which.",
+            len(custom_routers), len(rt.config.routers),
+            ", ".join(
+                f"{ip} ("
+                + ", ".join(sorted(rt.config.router_snmp[ip].explicit))
+                + ")"
+                for ip in custom_routers
             ),
         )
 
