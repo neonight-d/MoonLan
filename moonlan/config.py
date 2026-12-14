@@ -9,6 +9,7 @@ from pathlib import Path
 import yaml
 
 from moonlan import menu
+from moonlan.secrets import SecretConfigError, SecretValue, load_secret_ref
 
 DEFAULT_CONFIG_PATH = Path("config.yaml")
 # Point a second instance at its own file: the service runs out of the
@@ -53,6 +54,40 @@ class SnmpConfig:
     # costs nothing to keep asking for.
     dead_oid_strikes: int = 3
     dead_oid_cooldown_scans: int = 30
+    version: str = "2c"
+    username: str = ""
+    auth_protocol: str = "SHA-256"
+    priv_protocol: str = "AES-128"
+    auth_key_file: str = ""
+    auth_key_env: str = ""
+    priv_key_file: str = ""
+    priv_key_env: str = ""
+
+
+SNMP_VERSIONS = ("2c", "3")
+SNMP_V3_AUTH_PROTOCOLS = ("SHA-256",)
+SNMP_V3_PRIV_PROTOCOLS = ("AES-128", "AES-256")
+FORBIDDEN_SNMP_SECRET_KEYS = ("auth_key", "priv_key")
+V3_CREDENTIAL_KEYS = (
+    "username",
+    "auth_protocol",
+    "priv_protocol",
+    "auth_key_file",
+    "auth_key_env",
+    "priv_key_file",
+    "priv_key_env",
+)
+
+
+@dataclass(frozen=True)
+class SnmpV3Config:
+    """Validated SNMPv3 USM credentials (authPriv only)."""
+
+    username: str
+    auth_key: SecretValue
+    priv_key: SecretValue
+    auth_protocol: str = "SHA-256"
+    priv_protocol: str = "AES-128"
 
 
 @dataclass
@@ -245,6 +280,7 @@ class Config:
     # global section at the point of use.
     switch_snmp: dict = field(default_factory=dict)
     routers: list[str] = field(default_factory=list)
+    router_snmp: dict = field(default_factory=dict)
     scan_interval_minutes: int = 10
     ping_interval_seconds: int = 60
     counters_interval_seconds: int = 60
@@ -325,24 +361,58 @@ class Config:
     oui_path: str = ""
     demo: bool = False
     # filled in by load_config: which settings came from the file
-    report: "ConfigReport | None" = None
+    report: ConfigReport | None = None
+    _global_host_snmp_cache: tuple | None = field(
+        default=None, repr=False, compare=False
+    )
 
-    def host_snmp(self, ip: str) -> "HostSnmp":
-        """The settings this switch is polled with, inheritance applied.
+    def _snmp_snapshot(self) -> tuple:
+        s = self.snmp
+        return (
+            s.community,
+            s.timeout,
+            s.retries,
+            s.retries_on_break,
+            s.host_budget_seconds,
+            s.version,
+            s.username,
+            s.auth_protocol,
+            s.priv_protocol,
+            s.auth_key_file,
+            s.auth_key_env,
+            s.priv_key_file,
+            s.priv_key_env,
+        )
 
-        A switch that is not in `switches:` — a router from `routers:`,
-        an address typed into diag — gets the global section, which is
-        what every caller assumed before per-switch settings existed.
+    def host_snmp(self, ip: str) -> HostSnmp:
+        """The settings this switch or router is polled with, inheritance applied.
+
+        Lookup order: switch_snmp -> router_snmp -> global SnmpConfig.
         """
         found = self.switch_snmp.get(ip)
         if found is not None:
             return found
-        return HostSnmp(
-            community=self.snmp.community,
-            timeout=self.snmp.timeout,
-            retries=self.snmp.retries,
-            retries_on_break=self.snmp.retries_on_break,
-            host_budget_seconds=self.snmp.host_budget_seconds,
+        found = self.router_snmp.get(ip)
+        if found is not None:
+            return found
+        snap = self._snmp_snapshot()
+        if (
+            self._global_host_snmp_cache is not None
+            and self._global_host_snmp_cache[0] == snap
+        ):
+            return self._global_host_snmp_cache[1]
+        resolved, _ = resolve_host_snmp(self.snmp, {}, label="snmp")
+        self._global_host_snmp_cache = (snap, resolved)
+        return resolved
+
+    def uses_snmpv3(self) -> bool:
+        """True if global snmp: or any configured switch/router uses SNMPv3."""
+        if _normalize_snmp_version(self.snmp.version) == "3":
+            return True
+        return any(
+            h.version == "3"
+            for mapping in (self.switch_snmp, self.router_snmp)
+            for h in mapping.values()
         )
 
     def host_budget(self, ip: str) -> int:
@@ -398,6 +468,14 @@ class Config:
             and self.switch_snmp[ip].explicit
         ]
 
+    def custom_routers(self) -> list[str]:
+        """Router addresses whose settings differ from the global section."""
+        return [
+            ip for ip in self.routers
+            if self.router_snmp.get(ip)
+            and self.router_snmp[ip].explicit
+        ]
+
 
 def parse_uplink_ports(entries: list[str]) -> set[tuple[str, str]]:
     """"10.0.0.10:Gi0/25" -> {("10.0.0.10", "Gi0/25")}.
@@ -434,20 +512,262 @@ class HostSnmp:
     retries_on_break: int
     host_budget_seconds: int
     explicit: frozenset = frozenset()
+    version: str = "2c"
+    v3: SnmpV3Config | None = None
+    error: str = ""
 
 
-# Per-switch keys, and where each one is read from a switches: entry
+# Per-host keys, and where each one is read from a switches:/routers: entry
 HOST_SNMP_KEYS = (
-    "community", "timeout", "retries", "retries_on_break",
+    "community",
+    "timeout",
+    "retries",
+    "retries_on_break",
     "host_budget_seconds",
+    "version",
+    "username",
+    "auth_protocol",
+    "priv_protocol",
+    "auth_key_file",
+    "auth_key_env",
+    "priv_key_file",
+    "priv_key_env",
 )
+_HOST_INT_KEYS = frozenset({
+    "timeout",
+    "retries",
+    "retries_on_break",
+    "host_budget_seconds",
+})
 _HOST_SNMP_CAST = {
     "community": str,
     "timeout": int,
     "retries": int,
     "retries_on_break": int,
     "host_budget_seconds": int,
+    "version": str,
+    "username": str,
+    "auth_protocol": str,
+    "priv_protocol": str,
+    "auth_key_file": str,
+    "auth_key_env": str,
+    "priv_key_file": str,
+    "priv_key_env": str,
 }
+
+
+def _normalize_snmp_version(raw: object) -> str:
+    if isinstance(raw, bool):
+        return str(raw).lower()
+    return str(raw).strip().lower()
+
+
+def _normalize_protocol(raw: object) -> str:
+    return str(raw).strip().upper()
+
+
+def _resolve_key_source(
+    defaults: SnmpConfig,
+    overrides: dict[str, object],
+    prefix: str,
+    label: str,
+) -> tuple[str, str, str]:
+    """Resolve (file_path, env_var, error) with host-level override clearing global."""
+    file_key = f"{prefix}_file"
+    env_key = f"{prefix}_env"
+    host_file = str(overrides.get(file_key, "")).strip() if file_key in overrides else ""
+    host_env = str(overrides.get(env_key, "")).strip() if env_key in overrides else ""
+    if host_file and host_env:
+        return "", "", f"{label}: specify either {file_key} or {env_key}, not both"
+    if host_file:
+        return host_file, "", ""
+    if host_env:
+        return "", host_env, ""
+    global_file = str(getattr(defaults, file_key, "") or "").strip()
+    global_env = str(getattr(defaults, env_key, "") or "").strip()
+    if global_file and global_env:
+        return "", "", f"{label}: specify either {file_key} or {env_key}, not both"
+    return global_file, global_env, ""
+
+
+def resolve_host_snmp(
+    defaults: SnmpConfig,
+    overrides: dict[str, object],
+    *,
+    label: str = "snmp",
+    explicit: frozenset = frozenset(),
+    forbidden: tuple[str, ...] = (),
+    global_forbidden: tuple[str, ...] = (),
+    global_v3_explicit: frozenset = frozenset(),
+) -> tuple[HostSnmp, list[str]]:
+    """Validate and resolve SNMPv2c/SNMPv3 settings fail-closed."""
+    community = str(overrides.get("community", defaults.community))
+    timeout = int(overrides.get("timeout", defaults.timeout))
+    retries = int(overrides.get("retries", defaults.retries))
+    retries_on_break = int(
+        overrides.get("retries_on_break", defaults.retries_on_break)
+    )
+    host_budget_seconds = int(
+        overrides.get("host_budget_seconds", defaults.host_budget_seconds)
+    )
+
+    version_raw = overrides.get("version", defaults.version)
+    version = _normalize_snmp_version(version_raw)
+    errors: list[str] = []
+
+    if forbidden:
+        errors.append(
+            f"{label}: plaintext {', '.join(forbidden)} in YAML is forbidden; "
+            f"use *_file or *_env"
+        )
+    elif "version" not in overrides and global_forbidden:
+        errors.append(
+            f"{label}: inherited plaintext {', '.join(global_forbidden)} in YAML "
+            f"is forbidden; use *_file or *_env"
+        )
+
+    if version not in SNMP_VERSIONS:
+        errors.append(
+            f"{label}: unsupported snmp.version {version!r} "
+            f"(expected one of {', '.join(SNMP_VERSIONS)})"
+        )
+        problems = list(errors)
+        return (
+            HostSnmp(
+                community=community,
+                timeout=timeout,
+                retries=retries,
+                retries_on_break=retries_on_break,
+                host_budget_seconds=host_budget_seconds,
+                explicit=explicit,
+                version=version,
+                v3=None,
+                error="; ".join(errors),
+            ),
+            problems,
+        )
+
+    if version == "2c":
+        host_v3_keys = sorted(k for k in V3_CREDENTIAL_KEYS if k in overrides)
+        if host_v3_keys:
+            errors.append(
+                f"{label}: SNMPv3 key(s) {', '.join(host_v3_keys)} require "
+                "version: \"3\""
+            )
+        elif "version" not in overrides:
+            global_v3_set = sorted(
+                k
+                for k in (
+                    "username",
+                    "auth_key_file",
+                    "auth_key_env",
+                    "priv_key_file",
+                    "priv_key_env",
+                )
+                if getattr(defaults, k, "")
+            )
+            for proto_key in ("auth_protocol", "priv_protocol"):
+                if proto_key in global_v3_explicit and proto_key not in global_v3_set:
+                    global_v3_set.append(proto_key)
+            if global_v3_set:
+                errors.append(
+                    f"{label}: SNMPv3 key(s) {', '.join(sorted(global_v3_set))} "
+                    "require version: \"3\""
+                )
+        problems = list(errors)
+        return (
+            HostSnmp(
+                community=community,
+                timeout=timeout,
+                retries=retries,
+                retries_on_break=retries_on_break,
+                host_budget_seconds=host_budget_seconds,
+                explicit=explicit,
+                version="2c",
+                v3=None,
+                error="; ".join(errors),
+            ),
+            problems,
+        )
+
+    # version == "3" (authPriv only)
+    username = str(overrides.get("username", defaults.username)).strip()
+    if not username:
+        errors.append(f"{label}: SNMPv3 requires username")
+
+    auth_protocol = _normalize_protocol(
+        overrides.get("auth_protocol", defaults.auth_protocol)
+    )
+    if auth_protocol not in SNMP_V3_AUTH_PROTOCOLS:
+        errors.append(
+            f"{label}: unsupported auth_protocol {auth_protocol!r} "
+            f"(allowed: {', '.join(SNMP_V3_AUTH_PROTOCOLS)})"
+        )
+
+    priv_protocol = _normalize_protocol(
+        overrides.get("priv_protocol", defaults.priv_protocol)
+    )
+    if priv_protocol not in SNMP_V3_PRIV_PROTOCOLS:
+        errors.append(
+            f"{label}: unsupported priv_protocol {priv_protocol!r} "
+            f"(allowed: {', '.join(SNMP_V3_PRIV_PROTOCOLS)})"
+        )
+
+    auth_file, auth_env, auth_src_err = _resolve_key_source(
+        defaults, overrides, "auth_key", label
+    )
+    if auth_src_err:
+        errors.append(auth_src_err)
+
+    priv_file, priv_env, priv_src_err = _resolve_key_source(
+        defaults, overrides, "priv_key", label
+    )
+    if priv_src_err:
+        errors.append(priv_src_err)
+
+    auth_secret: SecretValue | None = None
+    if not auth_src_err:
+        try:
+            auth_secret = load_secret_ref(
+                auth_file, auth_env, f"{label} auth_key"
+            )
+        except SecretConfigError as exc:
+            errors.append(str(exc))
+
+    priv_secret: SecretValue | None = None
+    if not priv_src_err:
+        try:
+            priv_secret = load_secret_ref(
+                priv_file, priv_env, f"{label} priv_key"
+            )
+        except SecretConfigError as exc:
+            errors.append(str(exc))
+
+    v3_cfg: SnmpV3Config | None = None
+    if not errors and auth_secret is not None and priv_secret is not None:
+        v3_cfg = SnmpV3Config(
+            username=username,
+            auth_key=auth_secret,
+            priv_key=priv_secret,
+            auth_protocol=auth_protocol,
+            priv_protocol=priv_protocol,
+        )
+
+    problems = list(errors)
+    return (
+        HostSnmp(
+            community=community,
+            timeout=timeout,
+            retries=retries,
+            retries_on_break=retries_on_break,
+            host_budget_seconds=host_budget_seconds,
+            explicit=explicit,
+            version="3",
+            v3=v3_cfg,
+            error="; ".join(errors),
+        ),
+        problems,
+    )
 
 
 # Keys of a switches: entry that are not about polling it; read by
@@ -482,15 +802,21 @@ def parse_switch_web(value) -> tuple[dict[str, str], list[str]]:
     return schemes, problems
 
 
-def parse_switches(
-    value, defaults: SnmpConfig
+def parse_hosts(
+    value,
+    defaults: SnmpConfig,
+    *,
+    section: str = "switches",
+    skip_keys: tuple[str, ...] = (),
+    global_forbidden: tuple[str, ...] = (),
+    global_v3_explicit: frozenset = frozenset(),
 ) -> tuple[list[str], dict[str, HostSnmp], list[str]]:
-    """`switches:` -> (addresses, per-switch settings, complaints).
+    """`switches:` or `routers:` -> (addresses, per-host settings, complaints).
 
-    An entry is either an address, exactly as every config.yaml written
-    so far has it, or a mapping with `ip:` and any of the SNMP keys.
-    The old form must keep working untouched: this is the one file an
-    operator edits by hand.
+    An entry is either an address string or a mapping with `ip:` and SNMP keys.
+    Misconfigured hosts are kept in addresses/settings with `HostSnmp.error`
+    set (fail-closed without deleting DB history), and complaints never print
+    raw mapping contents.
     """
     problems: list[str] = []
     addresses: list[str] = []
@@ -500,50 +826,107 @@ def parse_switches(
     if not isinstance(value, (list, tuple)):
         value = [value]
     for entry in value:
+        forbidden: list[str] = []
         if isinstance(entry, dict):
             ip = str(entry.get("ip") or entry.get("address") or "").strip()
             if not ip:
+                keys = ", ".join(sorted(str(k) for k in entry)) or "(empty)"
                 problems.append(
-                    f"a switches: entry has no ip: {entry!r} — skipped"
+                    f"a {section}: entry has no ip (keys: {keys}) — skipped"
                 )
                 continue
             overrides: dict[str, object] = {}
+            explicit_keys: set[str] = set()
             for key, raw in entry.items():
-                if key in ("ip", "address") or key in SWITCH_MENU_KEYS:
+                if key in ("ip", "address") or key in skip_keys:
+                    continue
+                if key in FORBIDDEN_SNMP_SECRET_KEYS:
+                    forbidden.append(str(key))
                     continue
                 if key not in _HOST_SNMP_CAST:
                     problems.append(
-                        f"{ip}: unknown per-switch key {key!r} — ignored"
+                        f"{ip}: unknown per-host key {key!r} — ignored"
                     )
                     continue
-                try:
-                    overrides[key] = _HOST_SNMP_CAST[key](raw)
-                except (TypeError, ValueError):
-                    problems.append(
-                        f"{ip}: {key} is not a number: {raw!r} — "
-                        f"the global value is used"
-                    )
+                if key in _HOST_INT_KEYS:
+                    try:
+                        overrides[key] = _HOST_SNMP_CAST[key](raw)
+                        explicit_keys.add(key)
+                    except (TypeError, ValueError):
+                        problems.append(
+                            f"{ip}: {key} is not a number: {raw!r} — "
+                            f"the global value is used"
+                        )
+                elif key == "version":
+                    if raw is None or isinstance(raw, (bool, dict, list)):
+                        overrides[key] = raw
+                    else:
+                        overrides[key] = str(raw).strip().lower()
+                    explicit_keys.add(key)
+                else:
+                    if raw is None or isinstance(raw, (dict, list)):
+                        problems.append(
+                            f"{ip}: {key} must be a scalar value — "
+                            f"the global value is used"
+                        )
+                        continue
+                    overrides[key] = str(raw)
+                    explicit_keys.add(key)
         else:
             ip = str(entry).strip()
             overrides = {}
+            explicit_keys = set()
         if not ip:
             continue
         addresses.append(ip)
-        settings[ip] = HostSnmp(
-            community=str(overrides.get("community", defaults.community)),
-            timeout=int(overrides.get("timeout", defaults.timeout)),
-            retries=int(overrides.get("retries", defaults.retries)),
-            retries_on_break=int(
-                overrides.get("retries_on_break", defaults.retries_on_break)
-            ),
-            host_budget_seconds=int(
-                overrides.get(
-                    "host_budget_seconds", defaults.host_budget_seconds
-                )
-            ),
-            explicit=frozenset(overrides),
+        host_cfg, host_problems = resolve_host_snmp(
+            defaults,
+            overrides,
+            label=ip,
+            explicit=frozenset(explicit_keys),
+            forbidden=tuple(sorted(forbidden)),
+            global_forbidden=global_forbidden,
+            global_v3_explicit=global_v3_explicit,
         )
+        settings[ip] = host_cfg
+        problems.extend(host_problems)
     return addresses, settings, problems
+
+
+def parse_switches(
+    value,
+    defaults: SnmpConfig,
+    *,
+    global_forbidden: tuple[str, ...] = (),
+    global_v3_explicit: frozenset = frozenset(),
+) -> tuple[list[str], dict[str, HostSnmp], list[str]]:
+    """`switches:` -> (addresses, per-switch settings, complaints)."""
+    return parse_hosts(
+        value,
+        defaults,
+        section="switches",
+        skip_keys=SWITCH_MENU_KEYS,
+        global_forbidden=global_forbidden,
+        global_v3_explicit=global_v3_explicit,
+    )
+
+
+def parse_routers(
+    value,
+    defaults: SnmpConfig,
+    *,
+    global_forbidden: tuple[str, ...] = (),
+    global_v3_explicit: frozenset = frozenset(),
+) -> tuple[list[str], dict[str, HostSnmp], list[str]]:
+    """`routers:` -> (addresses, per-router settings, complaints)."""
+    return parse_hosts(
+        value,
+        defaults,
+        section="routers",
+        skip_keys=(),
+        global_forbidden=global_forbidden,
+        global_v3_explicit=global_v3_explicit,
+    )
 
 
 def _as_str_list(value) -> list[str]:
@@ -564,8 +947,28 @@ _MISSING = object()
 # `--anonymize` rewrites those instead of hiding them.
 SECRET_KEYS = (
     "password", "bot_token", "community", "chat_ids", "mail_to",
-    "username", "mail_from",
+    "username", "mail_from", "auth_key", "priv_key",
 )
+
+
+def sanitize_report_value(value):
+    """Mask secrets inside nested dicts/lists stored in ConfigReport.values."""
+    if isinstance(value, SecretValue):
+        return "***"
+    if isinstance(value, dict):
+        return {
+            key: (
+                "***"
+                if str(key) in SECRET_KEYS and item
+                else sanitize_report_value(item)
+            )
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [sanitize_report_value(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(sanitize_report_value(item) for item in value)
+    return value
 
 
 @dataclass
@@ -636,7 +1039,7 @@ class _Reader:
             self.values.append((path, default, "default"))
             return default
         value = cast(node) if cast else node
-        self.values.append((path, value, "config.yaml"))
+        self.values.append((path, sanitize_report_value(value), "config.yaml"))
         return value
 
     def unknown_keys(self) -> list[str]:
@@ -695,6 +1098,16 @@ def load_config(path: Path | None = None) -> Config:
         0, r.get("listen.hsts_max_age", d.listen_hsts_max_age, int)
     )
 
+    raw_snmp = raw.get("snmp") if isinstance(raw.get("snmp"), dict) else {}
+    global_forbidden = tuple(
+        sorted(k for k in FORBIDDEN_SNMP_SECRET_KEYS if k in raw_snmp)
+    )
+    global_v3_explicit = frozenset(
+        k
+        for k in V3_CREDENTIAL_KEYS
+        if k in raw_snmp and raw_snmp.get(k) is not None
+    )
+
     cfg.snmp = SnmpConfig(
         community=r.get("snmp.community", d.snmp.community, str),
         timeout=r.get("snmp.timeout", d.snmp.timeout, int),
@@ -712,15 +1125,49 @@ def load_config(path: Path | None = None) -> Config:
             "snmp.dead_oid_cooldown_scans", d.snmp.dead_oid_cooldown_scans,
             int,
         ),
+        version=r.get(
+            "snmp.version", d.snmp.version, _normalize_snmp_version
+        ),
+        username=r.get("snmp.username", d.snmp.username, str),
+        auth_protocol=r.get(
+            "snmp.auth_protocol", d.snmp.auth_protocol, _normalize_protocol
+        ),
+        priv_protocol=r.get(
+            "snmp.priv_protocol", d.snmp.priv_protocol, _normalize_protocol
+        ),
+        auth_key_file=r.get("snmp.auth_key_file", d.snmp.auth_key_file, str),
+        auth_key_env=r.get("snmp.auth_key_env", d.snmp.auth_key_env, str),
+        priv_key_file=r.get("snmp.priv_key_file", d.snmp.priv_key_file, str),
+        priv_key_env=r.get("snmp.priv_key_env", d.snmp.priv_key_env, str),
     )
+
+    global_host_snmp, snmp_problems = resolve_host_snmp(
+        cfg.snmp,
+        {},
+        label="snmp",
+        forbidden=global_forbidden,
+        global_v3_explicit=global_v3_explicit,
+    )
+    cfg._global_host_snmp_cache = (cfg._snmp_snapshot(), global_host_snmp)
 
     raw_switches = r.get("switches", d.switches)
     cfg.switches, cfg.switch_snmp, switch_problems = parse_switches(
-        raw_switches, cfg.snmp
+        raw_switches,
+        cfg.snmp,
+        global_forbidden=global_forbidden,
+        global_v3_explicit=global_v3_explicit,
     )
     cfg.switch_web_scheme, web_problems = parse_switch_web(raw_switches)
-    switch_problems += web_problems
-    cfg.routers = r.get("routers", d.routers, _as_str_list)
+    raw_routers = r.get("routers", d.routers)
+    cfg.routers, cfg.router_snmp, router_problems = parse_routers(
+        raw_routers,
+        cfg.snmp,
+        global_forbidden=global_forbidden,
+        global_v3_explicit=global_v3_explicit,
+    )
+    config_problems = (
+        snmp_problems + switch_problems + web_problems + router_problems
+    )
     cfg.scan_interval_minutes = r.get(
         "scan_interval_minutes", d.scan_interval_minutes, int
     )
@@ -938,7 +1385,7 @@ def load_config(path: Path | None = None) -> Config:
         path=str(path.resolve() if exists else path), exists=exists,
         values=r.values,
         unknown=r.unknown_keys(),
-        problems=switch_problems,
+        problems=config_problems,
         menu_problems=menu_problems,
     )
 

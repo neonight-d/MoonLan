@@ -158,6 +158,14 @@ fails on a key the loader knows and this page does not.
 | `snmp.host_budget_seconds` | `120` | The whole poll of one switch, start to finish. A switch past it is left out of that scan and marked late, not unreachable. |
 | `snmp.dead_oid_strikes` | `3` | Walks in a row with no rows and a timeout, after which that OID is left alone on that host (0 — never). |
 | `snmp.dead_oid_cooldown_scans` | `30` | For how many scans; then it is tried again. |
+| `snmp.version` | `2c` | SNMP protocol version: `2c` or `3` (`authPriv` only). |
+| `snmp.username` | `""` | SNMPv3 USM username. |
+| `snmp.auth_protocol` | `SHA-256` | SNMPv3 authentication protocol (`SHA-256` only; weak algorithms are rejected). |
+| `snmp.priv_protocol` | `AES-128` | SNMPv3 privacy protocol (`AES-128` or `AES-256`; weak `DES` is rejected). |
+| `snmp.auth_key_file` | `""` | Path to a `0600` file containing the SNMPv3 authentication passphrase (`>= 8` UTF-8 bytes). |
+| `snmp.auth_key_env` | `""` | Environment variable name containing the SNMPv3 authentication passphrase. |
+| `snmp.priv_key_file` | `""` | Path to a `0600` file containing the SNMPv3 privacy passphrase (`>= 8` UTF-8 bytes). |
+| `snmp.priv_key_env` | `""` | Environment variable name containing the SNMPv3 privacy passphrase. |
 
 ### Inventory
 
