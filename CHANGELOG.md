@@ -6,6 +6,43 @@ for before the next one started.
 
 Русская версия — [CHANGELOG_RU.md](CHANGELOG_RU.md).
 
+## v0.8.21 — 2026-12-14
+
+SNMPv3 (`authPriv` SHA-256 + AES-128 / AES-256), LAG member labels and
+degradation warnings on device and router links, separate
+`thresholds.lag_alarm_cycles` setting.
+
+**SNMPv3 `authPriv`.** Switches, routers (`routers:`), and global
+`snmp:` defaults now support SNMPv3 (`version: "3"`, `username`,
+`SHA-256`, `AES-128` or `AES-256`). Passphrases are loaded fail-closed
+by the Layer-0 `moonlan/secrets.py` module from `*_file` (symlinks
+followed via `os.stat`, POSIX `0600` required, `<= 4` KiB, `>= 8` UTF-8
+bytes) or `*_env`; plaintext `auth_key`/`priv_key` in YAML or weak
+protocols (`MD5`, `SHA-1`, `DES`) are rejected fail-closed without
+falling back to SNMPv2c and without deleting saved SQLite switch
+readings. Conflicting profiles sharing one username are isolated on
+separate cached `SnmpEngine` + `UdpTransportTarget` instances in
+`pysnmp 7.1`. Optional `cryptography>=44.0.0` (listed in About and
+installed in the Docker image): when absent, SNMPv2c continues working
+as before and SNMPv3 hosts stay fail-closed. `diag` adds `--snmp-version`
+and `--v3-*` file/user/protocol flags (no raw-key CLI flags), preserves
+v3 profiles on `--timeout`, and recursively masks secrets in `--config`.
+
+**Device and router LAG visibility.** `/api/topology` now attaches a
+`lag` summary (`members`, `up`, `total`, `degraded`) at request time
+to hosts, routers, bridges, pseudo-switches, offline/trunk groups, and
+external handovers connected via an aggregate port (omitted on plain
+ports). Map port tags show member numbers (e.g. `15,16`) instead of
+`LAG`, strike through any down member, paint degraded edges amber
+dashed with `"1 of 2"` / `"1 из 2"`, and highlight the router/device
+LAG line and both ends when clicking "Show on map" in a `lag_degraded`
+alarm card.
+
+**Separate `lag_alarm_cycles` threshold.** `thresholds.lag_alarm_cycles`
+(Settings, range `1..100`, default `1`) governs raising and clearing
+`lag_degraded` independently of `thresholds.port_alarm_cycles` (still `3`
+for error, discard, and utilization alarms).
+
 ## v0.8.20 — 2026-12-06
 
 The journal's filters wrap on a computer, a phone's drop-down items are

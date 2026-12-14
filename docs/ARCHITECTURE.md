@@ -26,7 +26,7 @@ SNMP / ARP / system probes
 
 ### Collection
 
-moonlan/snmp_collector.py owns SNMP interaction and converts vendor-specific responses into structured switch data. The collector uses one SNMP engine per process and per-switch locks. Different switches can be polled concurrently while overlapping operations against the same switch are serialized.
+moonlan/snmp_collector.py owns SNMP interaction and converts vendor-specific responses into structured switch data. For SNMPv2c it uses a shared engine; for SNMPv3 `authPriv` profiles (`moonlan/secrets.py` at Layer 0 loads `*_file`/`*_env` passphrases as masked `SecretValue` objects), pysnmp 7.1's LCD table indexes USM users by `(userName, securityEngineId)` and would overwrite keys across hosts sharing a username, so conflicting SNMPv3 profiles are isolated into cached `SnmpEngine` + `UdpTransportTarget` instances keyed by a collision-resistant SHA-256 profile fingerprint. Different switches can be polled concurrently while overlapping operations against the same switch are serialized via per-switch locks.
 
 #### The rules of a walk
 
@@ -94,7 +94,7 @@ What is where:
   - `layout.py` — `/api/layout…`;
   - `actions.py` — `/api/node-menu`, `/api/actions…`, `PATCH /api/host/{mac}`;
   - `alarms.py` — `/api/alarms…`, `/api/journal`;
-  - `topology.py` — `/api/topology` with the load and LAG of its links, `/api/switch/{ip}/ports`, `/api/stp`, `/api/search`, `/api/skipped-oids`, `/api/status`;
+  - `topology.py` — `/api/topology` with link load, per-node `lag_id` and per-node `lag` member state (computed at request time without mutating `rt.state`), `/api/switch/{ip}/ports`, `/api/stp`, `/api/search`, `/api/skipped-oids`, `/api/status`;
   - `polling.py` — `POST /api/scan` and `GET /api/polling`, the only routes that need the poller; included last;
   - `common.py` — what more than one of them uses: `refuse`, `copy_samples`;
   - `__init__.py` — `include(app, router)` and nothing else: the package imports none of its modules, server.py imports the ones it includes. `include` puts each route of a router into `app.routes` as its own entry, in order. Not `app.include_router`: an included router is one opaque entry in `app.routes`, and the guard finds the rights of a request by the path of the route that will serve it (`signin.route_key`), as the test that every route is in the rights table does — the reason `signin.add_routes` adds its routes to the app itself.
@@ -112,7 +112,7 @@ The layers. A module imports only from its own layer or below; inside a layer th
 | 3 | `poller` |
 | 2 | `mapping.*` |
 | 1 | `derived`, `startup`, `housekeeping`, `alarm_names` (v0.8.15: what a notification calls a switch, a port, a device — it reads `rt`; `notify` gets it from `server` as a callable) |
-| 0 | `runtime`, `journal`, `about` and every other module of MoonLan (`config`, `db`, `topology`, `alarms`, `alarm_texts`, `notify`, …) |
+| 0 | `runtime`, `journal`, `about`, `secrets` and every other module of MoonLan (`config`, `db`, `topology`, `alarms`, `alarm_texts`, `notify`, …) |
 
 The steps of the map (mapping/build.py), in the order `poller._build_map` calls them. What one step hands another is a field of `MapPass`: the four inputs (`collected`, `arp`, `observe`, `identities`) and what the steps find. Each step is a run of the old body word for word, its comments with it; the one change is `x` → `p.x` for a variable that goes from one step to another.
 

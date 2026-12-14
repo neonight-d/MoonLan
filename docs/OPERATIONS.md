@@ -24,6 +24,14 @@ Without `fido2` MoonLan runs as before: signing in with a key is off,
 the log says why at startup, and so does the sign-in form. Passwords
 and TOTP do not need it.
 
+Without `cryptography` (or with `cryptography` below `44.0.0` missing
+features), MoonLan keeps polling SNMPv2c devices as before; if any
+SNMPv3 hosts are configured, startup logs a single clear error and those
+SNMPv3 hosts remain fail-closed (no PDUs sent). When using SNMPv3, keep
+key files mode `0600` (readable only by the service user, or uid `1000`
+under `/config` in Docker) and use `*_file` or `*_env` references rather
+than putting passphrases in `config.yaml`.
+
 `dnspython` (v0.8.20, at least 2.9.2 — the versions before it have
 known vulnerabilities) is optional too: the daily recheck of names from
 DNS asks with it for every PTR record of an address. Without it MoonLan
@@ -387,7 +395,10 @@ WARNING moonlan: In Settings now, so config.yaml's values are not used — remov
 setting with its value, where it comes from and who changed it last.
 Remove them and restart: the values stay as they were. A value out of
 range in the file is not moved — the log names it, and the default
-applies until it is set in the page.
+applies until it is set in the page. (Since v0.8.21, `thresholds.lag_alarm_cycles`
+defaults to `1` cycle so `lag_degraded` notifies immediately without
+waiting for `thresholds.port_alarm_cycles`, which stays `3` for all other
+port alarms.)
 
 ## Personal notifications
 

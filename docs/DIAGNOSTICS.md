@@ -2,6 +2,10 @@
 
 ```bash
 python -m moonlan.diag <switch_ip> [--community public] [--timeout 2]
+python -m moonlan.diag <switch_ip> --snmp-version 3 --v3-user snmp-ro \
+  --v3-auth-key-file /etc/moonlan/secrets/auth.key \
+  --v3-priv-key-file /etc/moonlan/secrets/priv.key \
+  [--v3-auth-protocol SHA-256] [--v3-priv-protocol AES-128|AES-256]
 ```
 
 Prints everything MoonLan sees on the device via SNMP: interfaces,
@@ -122,7 +126,10 @@ Prints every setting with its effective value and whether it came from
 your `config.yaml` or from a default, followed by two lists: keys the
 file has that MoonLan does not know (a typo, or a setting removed in a
 later version) and keys the file lacks, whose defaults now apply.
-Passwords, tokens and the SNMP community are shown as `***`.
+Passwords, tokens, SNMP communities, SNMPv3 usernames and keys are
+always shown as `***` (nested inside `switches:` / `routers:` as well).
+When SNMPv3 is configured without `cryptography`, `--config` prints a
+warning that SNMPv3 hosts stay fail-closed.
 
 Worth running after every upgrade: a `config.yaml` written for an older
 version keeps overriding settings whose meaning has changed — for
@@ -140,9 +147,19 @@ its key is readable by others — HSTS, the redirect port, the installed
 The sign-in part names the accounts that have keys and any
 administrator with neither TOTP nor a key.
 
-The last table it prints is the SNMP settings every switch is actually
-polled with, marking the ones that switch was given of its own rather
-than inheriting from `snmp:`.
+The last tables it prints show the effective SNMP settings every switch
+and (when configured) router is actually polled with — protocol version
+(`2c` / `3`), timeouts, budgets, algorithms (`SHA-256/AES-128` or
+`AES-256`), and any fail-closed configuration error — marking per-host
+overrides with `*`.
+
+When invoking `diag` from the command line:
+- `--timeout` overrides only the request timeout across both switches and
+  routers while keeping SNMPv3 profiles intact.
+- `--community` (or `--snmp-version 2c`) forces SNMPv2c for that run and
+  cannot be combined with `--snmp-version 3` or `--v3-*` flags.
+- Raw SNMPv3 passphrases are never accepted as CLI arguments (only
+  `--v3-auth-key-file` and `--v3-priv-key-file` pointing to `0600` files).
 
 Before it, from the running service, the last complete poll of each
 switch: its budget, how long the poll took, when, and whether it is

@@ -6,7 +6,8 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
 
 *Alarm panel: port errors, discards and host outages with one-click access to the switch port table.*
 
-- SNMP v2c polling of switches: device name, ports, speeds, statuses.
+- SNMPv2c and optional SNMPv3 (`authPriv` HMAC-SHA-256 + AES-128 / AES-256)
+  polling of switches and routers: device name, ports, speeds, statuses.
   Each switch has a time budget for its whole poll
   (`snmp.host_budget_seconds`) and may carry SNMP settings of its
   own, so one slow agent delays itself rather than the whole map —
@@ -509,9 +510,17 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   columns against their thresholds and explains them in tooltips;
   `python -m moonlan.diag --port <switch> --watch N` shows the raw
   counters and the very rates the alarm engine works with.
-- Honest LAG capacity: the edge label counts only active members —
-  a degraded 2×1 Gbit/s aggregate shows "LACP 1×1 Gbit/s (1/2 members)",
-  and the link card lists each member with its state.
+- Honest LAG capacity and device/router LAG visibility (v0.8.21): on
+  inter-switch links the edge label counts only active members — a
+  degraded 2×1 Gbit/s aggregate shows "LACP 1×1 Gbit/s (1/2 members)" —
+  and the link card lists each member with its state. For hosts, routers,
+  bridges, external handovers and groups attached to an aggregate port,
+  the line tag shows its member port numbers (e.g. `15,16`) with any
+  down member struck through; when degraded (`up < total`), the line turns
+  amber dashed with a `"1 of 2"` caption, `lag_degraded` rises after
+  `thresholds.lag_alarm_cycles` (default `1` counter cycle, configurable
+  in Settings separately from `port_alarm_cycles`), and "Show on map"
+  highlights the router/device LAG edge and both endpoints.
 - An aggregate's members folded under it in the ports panel (v0.8.15):
   the aggregate's row says how many members are up ("2 of 2 members
   up"), warns of one that is down, shows a member's loop, and unfolds

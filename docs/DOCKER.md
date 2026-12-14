@@ -46,7 +46,7 @@ host` is not needed.
 
 | In the container | What is there |
 |---|---|
-| `/config` | `config.yaml` (`MOONLAN_CONFIG=/config/config.yaml`), and `tls/` for HTTPS |
+| `/config` | `config.yaml` (`MOONLAN_CONFIG=/config/config.yaml`), `tls/` for HTTPS, and SNMPv3 passphrase files (e.g. `secrets/`, `chmod 0600` owned by uid `1000`) |
 | `/data` | the working directory: the database (`db_path: moonlan.db`, relative, lands here) — Settings and personal notifications included — `oui/` — the IEEE register, the console token |
 
 The container runs as `moonlan`, uid and gid 1000: `config/` must be
@@ -91,6 +91,27 @@ listen:
 
 and publish that port instead (`"8443:8443"`). The key must be readable
 by uid 1000 and by nobody else.
+
+## SNMPv3 (`cryptography`) and key files
+
+The Docker image installs `cryptography>=44.0.0` (from
+`requirements.txt`), so SNMPv3 `authPriv` (`SHA-256` + `AES-128` /
+`AES-256`) works out of the box inside the container. Store passphrase
+files under `/config/secrets/` (or mount Docker secrets) with permissions
+readable only by the container user (uid `1000`, mode `0600`):
+
+~~~bash
+sudo mkdir -p config/secrets
+sudo chown 1000:1000 config/secrets
+sudo chmod 0700 config/secrets
+# put passphrases in auth.key / priv.key, then:
+sudo chown 1000:1000 config/secrets/auth.key config/secrets/priv.key
+sudo chmod 0600 config/secrets/auth.key config/secrets/priv.key
+~~~
+
+Point `snmp.auth_key_file` and `snmp.priv_key_file` (or per-switch /
+per-router overrides in `config/config.yaml`) to `/config/secrets/...`.
+Files with group or world access (`0640`/`0644`) are refused fail-closed.
 
 ## Health
 

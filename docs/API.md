@@ -152,8 +152,9 @@ What the page's "About" shows: the version, the build — the short hash
 of the commit the service was started from, read out of `.git` at
 startup without running `git`; `null` when it runs from no clone — the
 copyright line of `LICENSE`, the components with the versions
-**installed** (`null` for one that is not: `fido2` is optional) and
-their licences, and the IEEE register of makers.
+**installed** (`null` for one that is not: `fido2`, `cryptography`, and
+`dnspython` are optional) and their licences, and the IEEE register of
+makers.
 
 ~~~json
 {
@@ -163,6 +164,7 @@ their licences, and the IEEE register of makers.
   "components": [
     {"name": "FastAPI", "version": "0.141.1", "license": "MIT", "where": "server"},
     {"name": "fido2", "version": null, "license": "BSD-2-Clause, Apache-2.0, MPL-2.0", "where": "server"},
+    {"name": "cryptography", "version": "44.0.0", "license": "Apache-2.0 OR BSD-3-Clause", "where": "server"},
     {"name": "vis-network", "version": "9.1.9", "license": "Apache-2.0 OR MIT", "where": "browser"}
   ],
   "ieee": {"loaded": true, "date": 1792050000.0, "command": "python -m moonlan.oui update"},
@@ -644,7 +646,12 @@ A node that hangs off a switch's port — in `hosts`, `unlocated`,
 `pseudo_switches`, `offline_groups`, `trunk_groups`, `bridges` and
 `external_networks` — carries `lag_id` (v0.8.16) when its `port` is an
 aggregate the switch gives its own number of; the key is not there
-otherwise.
+otherwise. In `hosts`, `pseudo_switches`, `offline_groups`,
+`trunk_groups`, `bridges` and `external_networks`, nodes connected via an
+aggregate port also carry a `lag` object (v0.8.21):
+`{"members": [{"name": "Gi0/15", "up": true}, ...], "up": 1, "total": 2, "degraded": true}`,
+so the map draws member port tags and degradation warnings on device and
+router links too; nodes on plain ports omit the `lag` key.
 
 Every record in `unlocated` carries `recent` (v0.8.7) — whether
 anybody (a switch table, ARP while it holds an address, a ping) saw it inside `host_grace_hours`

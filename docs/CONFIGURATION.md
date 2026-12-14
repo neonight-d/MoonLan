@@ -38,24 +38,35 @@ The web server's bind address and port.
 
 ### snmp
 
-Global SNMP defaults: timeout, retries, retries after a walk that broke
-off, the time budget of one switch's whole poll, and dead-OID
-suppression. Every switch inherits them unless its own entry says
-otherwise.
+Global SNMP defaults: community, timeout, retries, retries after a walk
+that broke off, the time budget of one switch's whole poll, dead-OID
+suppression, and (since v0.8.21) optional SNMPv3 `authPriv` defaults
+(`version: "3"`, `username`, `auth_protocol`, `priv_protocol`, and
+key references `*_file` / `*_env`). Every switch and router inherits them
+unless its own entry says otherwise.
 
 ### switches
 
 The switch inventory. The classic form is a list of IP addresses. An
 entry may instead be a mapping with `ip:` and any of `community`,
-`timeout`, `retries`, `retries_on_break`, `host_budget_seconds`, which
-then apply to that switch alone, and `web_scheme` (`http` or `https`)
-for how its web interface is opened from the node menu.
+`timeout`, `retries`, `retries_on_break`, `host_budget_seconds`, or
+SNMPv3 keys (`version`, `username`, `auth_protocol`, `priv_protocol`,
+`auth_key_file`, `auth_key_env`, `priv_key_file`, `priv_key_env`), which
+then apply to that switch alone, plus `web_scheme` (`http` or `https`)
+for how its web interface is opened from the node menu. Defining
+`*_env` on a host overrides an inherited global `*_file` (and vice
+versa); specifying both on the same level or any invalid v3 setting
+keeps the host fail-closed while preserving its saved database history.
 
 ### routers
 
 Devices whose ARP tables are used to associate IP addresses with MAC
 addresses. This is especially useful for hosts that are visible in
-routing infrastructure but not directly visible on a switch port.
+routing infrastructure but not directly visible on a switch port. Like
+`switches:`, an entry can be either an IP string or a mapping with `ip:`
+and per-router SNMPv2c / SNMPv3 overrides (`community`, `timeout`,
+`retries`, `retries_on_break`, `host_budget_seconds`, `version`,
+`username`, protocols, and `*_file` / `*_env`).
 
 Since v0.8.11 MoonLan also asks each of them what it is. On every
 scan, together with the ARP table, it reads:
@@ -166,6 +177,27 @@ fails on a key the loader knows and this page does not.
 | `snmp.auth_key_env` | `""` | Environment variable name containing the SNMPv3 authentication passphrase. |
 | `snmp.priv_key_file` | `""` | Path to a `0600` file containing the SNMPv3 privacy passphrase (`>= 8` UTF-8 bytes). |
 | `snmp.priv_key_env` | `""` | Environment variable name containing the SNMPv3 privacy passphrase. |
+
+### Secrets
+
+SNMPv3 passphrases are never stored in `config.yaml` — plaintext
+`auth_key` / `priv_key` keys in YAML are rejected fail-closed (no PDUs
+sent, never logged or copied into `ConfigReport`). Provide each secret
+either through a file reference (`auth_key_file`, `priv_key_file`) or an
+environment variable name (`auth_key_env`, `priv_key_env`), never both
+on the same config level:
+
+- **Files (`*_file`):** resolved via `os.stat()` so symlinks (Docker
+  secrets, volume mounts) work; must point to a regular file up to 4 KiB
+  with no group/world permissions on POSIX (`mode & 0o077 == 0`, e.g.
+  `0600` or `0400`). Trailing `\r`/`\n` newlines are stripped; the
+  passphrase must be at least 8 UTF-8 bytes (RFC 3414).
+- **Environment variables (`*_env`):** same 4 KiB ceiling and `>= 8` UTF-8
+  byte check.
+- **No downgrade:** any secret-loading error, missing field, weak
+  protocol (`MD5`, `SHA-1`, `DES`), or missing `cryptography` package
+  keeps only the affected host(s) fail-closed with zero PDUs sent — never
+  falling back to SNMPv2c and never purging saved switch readings from SQLite.
 
 ### Inventory
 
