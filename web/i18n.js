@@ -512,6 +512,7 @@ const I18N = {
     stpLastChange: "Since the last one",
     stpRootMark: "STP root",
     stpBlocking: "BLOCKING",
+    lagDegradedShort: "{up} of {total}",
     linkOrderUnknown:
       "The order of the switches behind this port could not be worked "
       + "out: their MAC tables do not show each other, and neither side "
@@ -1874,6 +1875,7 @@ const I18N = {
     stpLastChange: "С последнего",
     stpRootMark: "корень STP",
     stpBlocking: "BLOCKING",
+    lagDegradedShort: "{up} из {total}",
     linkOrderUnknown:
       "Порядок коммутаторов за этим портом установить не удалось: их "
       + "таблицы MAC не видят друг друга, и ни один не сообщает о другом "

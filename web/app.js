@@ -5049,6 +5049,24 @@ function buildGraphData() {
     return edge;
   };
 
+  /* Visual cue on a device/group link whose switch port is a degraded LAG.
+     Always ensure label/font defaults exist so edgesDs.update() clears a
+     stale degraded caption when all LAG members recover. */
+  const markLag = (edge, ip, lag) => {
+    edge.label = edge.label || "";
+    edge.font = edge.font || { color: colors.dim, size: 11, strokeWidth: 0, face: canvasFonts().ui };
+    if (!lag || !lag.degraded) return edge;
+    if (ip && edge.from !== "sw:" + ip && edge.to !== "sw:" + ip) return edge;
+    edge.dashes = [6, 4];
+    edge.color = { color: colors.warn, opacity: 1 };
+    edge.width = Math.max(edge.width || 1, 2);
+    edge.lagWarn = true;
+    edge.label = fmt("lagDegradedShort", { up: lag.up, total: lag.total });
+    if (edge.paperLabel !== undefined) edge.paperLabel = edge.label;
+    edge.font = { ...edge.font, color: colors.warn };
+    return edge;
+  };
+
   /* Which port is at which end, for the tags on the lines. Only an end
      that is the switch itself: the line of a device behind a group or
      a bridge starts there, and the port is on the line into the switch
@@ -5056,16 +5074,23 @@ function buildGraphData() {
   const prefixOf = new Map(
     topology.switches.map((sw) => [sw.ip, sw.port_prefix || null])
   );
-  const markPort = (edge, ip, port, members) => {
+  const markPort = (edge, ip, port, members, states) => {
     if (!ip) return edge;
     const end = "sw:" + ip;
     if (edge.from !== end && edge.to !== end) return edge;
     const prefix = prefixOf.get(ip) || null;
     edge.portAt = { ...edge.portAt, [end]: { port, members: members || null, prefix } };
+    if (states && states.length) edge.portAt[end].states = states;
     return edge;
   };
-  // a line out of a switch's port: the loop mark and the port's tag
-  const fromPort = (edge, ip, port) => markPort(markLoop(edge, ip, port), ip, port);
+  // a line out of a switch's port: degraded LAG mark (if any), loop mark, and port tag
+  const fromPort = (edge, ip, port, lag) => {
+    const members = lag && lag.members && lag.members.length
+      ? lag.members.map((m) => m.name)
+      : null;
+    const states = members ? lag.members.map((m) => !!m.up) : null;
+    return markPort(markLoop(markLag(edge, ip, lag), ip, port), ip, port, members, states);
+  };
 
   // the switches drawn from a reading, and the branch behind them
   const muted = mutedSwitches();
@@ -5191,11 +5216,14 @@ function buildGraphData() {
       edge.paperLabel = (edge.paperLabel ? edge.paperLabel + " · " : "") + t("stpBlocking");
       edge.title = t("linkStpBlocking");
     }
+    if (isLacp && link.lag.active != null && link.lag.active < link.lag.count) {
+      edge.lagWarn = true;
+    }
     markLoop(edge, link.a, link.a_port);
     markLoop(edge, link.b, link.b_port);
     // an aggregate is tagged with its members on each side
-    markPort(edge, link.a, link.a_port, isLacp && link.lag.a_members);
-    markPort(edge, link.b, link.b_port, isLacp && link.lag.b_members);
+    markPort(edge, link.a, link.a_port, isLacp && link.lag.a_members, isLacp && link.lag.a_states);
+    markPort(edge, link.b, link.b_port, isLacp && link.lag.b_members, isLacp && link.lag.b_states);
     edges.push(edge);
   }
 
@@ -5226,7 +5254,7 @@ function buildGraphData() {
       dashes: [4, 4],
       color: { color: colors.dim, opacity: 0.7 },
       width: 2,
-    }, ps.switch, ps.port));
+    }, ps.switch, ps.port, ps.lag));
   }
 
   // switches LLDP found behind our ports that nobody polls: a named
@@ -5267,7 +5295,7 @@ function buildGraphData() {
       dashes: [5, 3],
       color: { color: colors.link, opacity: 0.6 },
       width: 2,
-    }, bridge.switch, bridge.port));
+    }, bridge.switch, bridge.port, bridge.lag));
   }
 
   // one node per port that leaves the network: what is behind the
@@ -5296,9 +5324,10 @@ function buildGraphData() {
       // behind IT: core-sw -> CE6851 -> external network
       from: external.via || "sw:" + external.switch,
       to: external.id,
+      dashes: false,
       color: { color: colors.warn || "#d9a86b", opacity: 0.7 },
       width: 3,
-    }, external.switch, external.port));
+    }, external.switch, external.port, external.lag));
   }
 
   // one node per port whose devices are all offline, so the switches
@@ -5332,7 +5361,7 @@ function buildGraphData() {
       dashes: [4, 3],
       color: { color: colors.link, opacity: 0.5 },
       width: 2,
-    }, group.switch, group.port));
+    }, group.switch, group.port, group.lag));
   }
 
   for (const group of topology.offline_groups || []) {
@@ -5365,7 +5394,7 @@ function buildGraphData() {
       dashes: [3, 3],
       color: { color: colors.dim, opacity: 0.4 },
       width: 1,
-    }, group.switch, group.port));
+    }, group.switch, group.port, group.lag));
   }
 
   for (const host of topology.hosts) {
@@ -5414,7 +5443,7 @@ function buildGraphData() {
       dashes: host.stale ? [3, 3] : host.approximate ? [2, 4] : false,
       // remembered ≠ approximate: the port is known, the sighting is
       // second-hand, so the edge stays solid
-    }, host.switch, host.port));
+    }, host.switch, host.port, host.lag));
   }
 
   curveParallelEdges(edges);
@@ -5422,8 +5451,9 @@ function buildGraphData() {
   portEdges = new Map(
     edges.filter((edge) => edge.portAt).map((edge) => [edge.id, {
       id: edge.id, from: edge.from, to: edge.to, ends: edge.portAt,
-      // a red line gets red tags
+      // a red line gets red tags; degraded LAG gets amber tags
       alarm: !!(edge.color && edge.color.color === colors.alarm),
+      warn: !!edge.lagWarn,
     }])
   );
 
@@ -5647,6 +5677,49 @@ function portTagText(port, members, prefix, numbersOnly) {
     return portShort(port, members);
   }
   return number(port) ?? portShort(port, members);
+}
+
+/* Split a port tag into parts so down LAG members can be drawn struck
+   through while keeping the joined text identical to portTagText(). */
+function portTagParts(port, members, prefix, numbersOnly, states) {
+  const fullText = portTagText(port, members, prefix, numbersOnly);
+  if (!members || !members.length) return [{ text: fullText, down: false }];
+  const hasStates = Array.isArray(states) && states.length === members.length;
+  const downAt = (i) => hasStates && !states[i];
+  const number = (name) => {
+    const text = name == null ? "" : String(name).trim();
+    if (!numbersOnly || !prefix || !text.startsWith(prefix)) return null;
+    const rest = text.slice(prefix.length);
+    return /^\d+$/.test(rest) ? rest : null;
+  };
+  let names = members.map(number);
+  if (!names.every((n) => n !== null)) {
+    names = members.map((member) => portShort(member));
+    const joined = (list) =>
+      list.length <= 2 ? list.join(",") : list[0] + "+" + (list.length - 1);
+    if (joined(names).length > 8) {
+      let shared = names[0];
+      for (const name of names) {
+        while (!name.startsWith(shared)) shared = shared.slice(0, -1);
+      }
+      shared = shared.replace(/\d+$/, "");
+      if (names.every((name) => name.length > shared.length)) {
+        names = names.map((name) => name.slice(shared.length));
+      }
+    }
+  }
+  if (names.length <= 2) {
+    const parts = [];
+    for (let i = 0; i < names.length; i++) {
+      if (i > 0) parts.push({ text: ",", down: false });
+      parts.push({ text: names[i], down: downAt(i) });
+    }
+    return parts;
+  }
+  return [
+    { text: names[0], down: downAt(0) },
+    { text: "+" + (names.length - 1), down: hasStates && states.slice(1).some((up) => !up) },
+  ];
 }
 
 /* Which tags to draw, as [edge entry, node id] pairs. A selected switch
@@ -5977,10 +6050,11 @@ function portTagsInPlace(ctx) {
     if (!own) continue;
     const at = entry.ends[end];
     const text = portTagText(at.port, at.members, at.prefix, portNumbersOnly);
+    const parts = portTagParts(at.port, at.members, at.prefix, portNumbersOnly, at.states);
     const link = entry.id.startsWith("link:");
     const chosen = !selected || selected.has(entry.id + "\u0000" + end);
     tags.push({
-      text, alarm: entry.alarm,
+      text, parts, alarm: entry.alarm, warn: !!entry.warn,
       w: portTagWidth(ctx, text) + PORT_TAG_PAD_X * 2,
       h: PORT_TAG_HEIGHT,
       line, own, far: box(other),
@@ -6029,13 +6103,39 @@ function drawPortTags(ctx) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const tag of tags) {
-    const w = tag.w / scale;
+    const downParts = tag.parts && tag.parts.some((p) => p.down);
+    let widths = null;
+    let totalW = 0;
+    if (downParts) {
+      widths = tag.parts.map((p) => ctx.measureText(p.text).width);
+      totalW = widths.reduce((a, b) => a + b, 0);
+    }
+    const w = Math.max(tag.w / scale, downParts ? totalW + (PORT_TAG_PAD_X * 2) / scale : 0);
     const h = tag.h / scale;
     ctx.fillStyle = tag.alarm ? colors.alarm : colors.ok;
+    if (!tag.alarm && tag.warn) ctx.fillStyle = colors.warn;
     roundedRect(ctx, tag.x - w / 2, tag.y - h / 2, w, h, 3 / scale);
     ctx.fill();
     ctx.fillStyle = colors.panel;
-    ctx.fillText(tag.text, tag.x, tag.y + 0.5 / scale);
+    if (downParts) {
+      let cursor = tag.x - totalW / 2;
+      ctx.strokeStyle = colors.panel;
+      ctx.lineWidth = 1.5 / scale;
+      for (let i = 0; i < tag.parts.length; i++) {
+        const part = tag.parts[i];
+        const pw = widths[i];
+        ctx.fillText(part.text, cursor + pw / 2, tag.y + 0.5 / scale);
+        if (part.down && pw > 0) {
+          ctx.beginPath();
+          ctx.moveTo(cursor, tag.y);
+          ctx.lineTo(cursor + pw, tag.y);
+          ctx.stroke();
+        }
+        cursor += pw;
+      }
+    } else {
+      ctx.fillText(tag.text, tag.x, tag.y + 0.5 / scale);
+    }
   }
   ctx.restore();
 }
@@ -10199,23 +10299,58 @@ function alarmTargets(alarm) {
   if (ALARM_ON_SWITCH.has(alarm.type) || !alarm.port) return found(["sw:" + ip]);
   if (!ALARM_ON_PORT.has(alarm.type)) return found(["sw:" + ip]);
   const port = alarm.port;
-  const onPort = (item) => item.switch === ip && item.port === port;
+  const lagMembers = (text) => {
+    const m = /^LAG\s+(.+)$/.exec(text || "") || /^lag\[(.+)\]$/.exec(text || "");
+    return m ? m[1].split("+").filter(Boolean) : null;
+  };
+  const sameMembers = (a, b) => {
+    if (!a || !b || a.length !== b.length) return false;
+    const sa = [...a].sort();
+    const sb = [...b].sort();
+    return sa.every((v, i) => v === sb[i]);
+  };
+  const alarmMembers = lagMembers(port);
+  const linkSideMatches = (linkIp, linkPort, linkMembers) =>
+    linkIp === ip && (linkPort === port || (alarmMembers && sameMembers(linkMembers, alarmMembers)));
   const links = (topology.links || []).filter(
-    (l) => (l.a === ip && l.a_port === port) || (l.b === ip && l.b_port === port)
+    (l) =>
+      linkSideMatches(l.a, l.a_port, l.lag && l.lag.a_members) ||
+      linkSideMatches(l.b, l.b_port, l.lag && l.lag.b_members)
   );
-  // an aggregate: the link it is, and both its ends
-  if (port.startsWith("LAG ") && links.length) {
+  const isLag =
+    alarm.type === "lag_degraded" || !!alarmMembers || port.startsWith("LAG ") || port.startsWith("lag[");
+  // an aggregate between switches: the link it is, and both its ends
+  if (isLag && links.length) {
     return found(links.flatMap((l) => ["sw:" + l.a, "sw:" + l.b]), links.map(linkId));
   }
+  const onPort = (item) => {
+    if (item.switch !== ip) return false;
+    if (item.port === port) return true;
+    const itemMembers = item.lag && item.lag.members && item.lag.members.map((m) => m.name);
+    return !!(alarmMembers && sameMembers(itemMembers, alarmMembers));
+  };
   const nodes = ["sw:" + ip];
+  const edges = links.map(linkId);
   for (const host of topology.hosts || []) {
-    if (onPort(host)) nodes.push(host.merged_into || "host:" + host.mac);
+    if (!onPort(host)) continue;
+    nodes.push(host.merged_into || "host:" + host.mac);
+    if (isLag && !host.via && !host.merged_into) edges.push("hostedge:" + host.mac);
   }
-  for (const key of ["pseudo_switches", "offline_groups", "trunk_groups", "bridges", "external_networks"]) {
-    for (const item of topology[key] || []) if (onPort(item)) nodes.push(item.id);
+  for (const [key, edgePrefix] of [
+    ["pseudo_switches", "psedge:"],
+    ["offline_groups", "offedge:"],
+    ["trunk_groups", "trunkedge:"],
+    ["bridges", "bredge:"],
+    ["external_networks", "extedge:"],
+  ]) {
+    for (const item of topology[key] || []) {
+      if (!onPort(item)) continue;
+      nodes.push(item.id);
+      if (isLag && !item.via) edges.push(edgePrefix + item.id);
+    }
   }
   for (const link of links) nodes.push("sw:" + (link.a === ip ? link.b : link.a));
-  return found(nodes, links.map(linkId));
+  return found(nodes, edges);
 }
 
 /* "Show on map": the map brought to what the alarm is about, which is

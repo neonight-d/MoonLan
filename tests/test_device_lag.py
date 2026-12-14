@@ -1,0 +1,374 @@
+"""Device & router LAG members, degradation cues, and Show-on-map targets (v0.8.21)."""
+
+from __future__ import annotations
+
+import copy
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import service_fixture  # noqa: F401  (sets MOONLAN_CONFIG first)
+from asgi_client import call
+from test_alarm_on_map import DOM
+from web_source import NODE, run_page
+
+from moonlan import server
+from moonlan.snmp_collector import PortInfo, SwitchData
+
+SW = "192.0.2.10"
+RTR_MAC = "02:aa:bb:cc:dd:01"
+PLAIN_MAC = "02:aa:bb:cc:dd:02"
+
+
+def _make_switch(port16_up: bool = True) -> SwitchData:
+    sw = SwitchData(ip=SW, reachable=True, sys_name="sw1.example.test")
+    sw.ports[15] = PortInfo(if_index=15, name="Gi0/15", oper_up=True, speed_mbps=1000)
+    sw.ports[16] = PortInfo(if_index=16, name="Gi0/16", oper_up=port16_up, speed_mbps=1000)
+    sw.ports[5] = PortInfo(if_index=5, name="Gi0/5", oper_up=True, speed_mbps=1000)
+    sw.ports[-15] = PortInfo(if_index=-15, name="LAG Gi0/15+Gi0/16", oper_up=False)
+    sw.lag_groups = {15: [15, 16]}
+    return sw
+
+
+class DeviceLagTopologyApiTest(unittest.TestCase):
+    def _topology_with(self, sw: SwitchData) -> tuple[dict, dict]:
+        raw_state = {
+            "switches": [{"ip": SW, "name": "sw1.example.test", "port_prefix": "Gi0/"}],
+            "links": [],
+            "hosts": [
+                {
+                    "mac": RTR_MAC,
+                    "ip": "198.51.100.1",
+                    "name": "gw.example.test",
+                    "switch": SW,
+                    "port": "LAG Gi0/15+Gi0/16",
+                    "router_ip": "198.51.100.1",
+                },
+                {
+                    "mac": PLAIN_MAC,
+                    "ip": "198.51.100.50",
+                    "name": "pc.example.test",
+                    "switch": SW,
+                    "port": "Gi0/5",
+                },
+            ],
+            "pseudo_switches": [
+                {"id": f"pseudo:{SW}:LAG", "switch": SW, "port": "LAG Gi0/15+Gi0/16"},
+            ],
+            "offline_groups": [
+                {"id": f"offline:{SW}:LAG", "switch": SW, "port": "LAG Gi0/15+Gi0/16"},
+            ],
+            "trunk_groups": [
+                {"id": f"trunk:{SW}:LAG", "switch": SW, "port": "LAG Gi0/15+Gi0/16"},
+            ],
+            "bridges": [
+                {
+                    "id": "bridge:02:aa:bb:cc:ff:01",
+                    "chassis_id": "02:aa:bb:cc:ff:01",
+                    "name": "sw-unmanaged",
+                    "switch": SW,
+                    "port": "LAG Gi0/15+Gi0/16",
+                },
+            ],
+            "external_networks": [
+                {"id": f"ext:{SW}:LAG", "switch": SW, "port": "LAG Gi0/15+Gi0/16", "count": 2},
+                {"id": f"ext:{SW}:Gi0/5", "switch": SW, "port": "Gi0/5", "count": 1},
+            ],
+            "unlocated": [],
+            "stp": None,
+        }
+        snapshot = copy.deepcopy(raw_state)
+        fake_state = mock.MagicMock()
+        fake_state.as_dict.return_value = raw_state
+        with (
+            mock.patch.object(server.rt, "state", fake_state),
+            mock.patch.object(server.rt, "switch_data", {SW: sw}),
+        ):
+            resp = call(server.app, "GET", "/api/topology")
+        self.assertEqual(resp.status, 200)
+        return resp.json(), snapshot
+
+    def test_topology_attaches_lag_on_all_collections_normal_and_degraded_without_mutating_state(self):
+        # Normal: 2 of 2 up
+        topo_ok, snapshot_ok = self._topology_with(_make_switch(port16_up=True))
+        hosts_ok = {h["mac"]: h for h in topo_ok["hosts"]}
+        self.assertEqual(
+            hosts_ok[RTR_MAC]["lag"],
+            {
+                "members": [
+                    {"name": "Gi0/15", "up": True},
+                    {"name": "Gi0/16", "up": True},
+                ],
+                "up": 2,
+                "total": 2,
+                "degraded": False,
+            },
+        )
+        # Plain ports omit the `lag` key completely
+        self.assertNotIn("lag", hosts_ok[PLAIN_MAC])
+        ext_ok = {e["id"]: e for e in topo_ok["external_networks"]}
+        self.assertIn("lag", ext_ok[f"ext:{SW}:LAG"])
+        self.assertNotIn("lag", ext_ok[f"ext:{SW}:Gi0/5"])
+        for section in ("pseudo_switches", "offline_groups", "trunk_groups", "bridges"):
+            self.assertEqual(topo_ok[section][0]["lag"]["up"], 2)
+            self.assertFalse(topo_ok[section][0]["lag"]["degraded"])
+        # rt.state dictionary was not mutated
+        self.assertNotIn("lag", snapshot_ok["hosts"][0])
+
+        # Degraded: Gi0/16 down -> 1 of 2
+        topo_deg, _ = self._topology_with(_make_switch(port16_up=False))
+        hosts_deg = {h["mac"]: h for h in topo_deg["hosts"]}
+        self.assertEqual(
+            hosts_deg[RTR_MAC]["lag"],
+            {
+                "members": [
+                    {"name": "Gi0/15", "up": True},
+                    {"name": "Gi0/16", "up": False},
+                ],
+                "up": 1,
+                "total": 2,
+                "degraded": True,
+            },
+        )
+        for section in ("pseudo_switches", "offline_groups", "trunk_groups", "bridges"):
+            self.assertTrue(topo_deg[section][0]["lag"]["degraded"])
+            self.assertEqual(topo_deg[section][0]["lag"]["up"], 1)
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class DeviceLagWebTest(unittest.TestCase):
+    def _topo_payload(self, *, degraded: bool = False, looped: bool = False) -> dict:
+        members = [
+            {"name": "Gi0/15", "up": True},
+            {"name": "Gi0/16", "up": not degraded},
+        ]
+        lag_obj = {
+            "members": members,
+            "up": 1 if degraded else 2,
+            "total": 2,
+            "degraded": degraded,
+        }
+        return {
+            "switches": [
+                {
+                    "ip": SW,
+                    "name": "sw1.example.test",
+                    "port_prefix": "Gi0/",
+                    "state": "fresh",
+                    "loop": {"status": "loop" if looped else "ok", "looped_ports": ["LAG Gi0/15+Gi0/16"] if looped else []},
+                }
+            ],
+            "links": [],
+            "hosts": [
+                {
+                    "mac": RTR_MAC,
+                    "ip": "198.51.100.1",
+                    "name": "gw.example.test",
+                    "switch": SW,
+                    "port": "LAG Gi0/15+Gi0/16",
+                    "router_ip": "198.51.100.1",
+                    "lag": lag_obj,
+                },
+                {
+                    "mac": "02:aa:bb:cc:dd:99",
+                    "ip": "198.51.100.99",
+                    "name": "behind.example.test",
+                    "switch": SW,
+                    "port": "LAG Gi0/15+Gi0/16",
+                    "via": f"pseudo:{SW}:LAG",
+                },
+            ],
+            "pseudo_switches": [
+                {"id": f"pseudo:{SW}:LAG", "switch": SW, "port": "LAG Gi0/15+Gi0/16", "lag": lag_obj},
+            ],
+            "offline_groups": [],
+            "trunk_groups": [],
+            "bridges": [],
+            "external_networks": [
+                {"id": f"ext:{SW}:Gi0/5", "switch": SW, "port": "Gi0/5", "count": 1},
+                {"id": f"ext:{SW}:LAG", "switch": SW, "port": "LAG Gi0/15+Gi0/16", "count": 3, "lag": lag_obj},
+            ],
+            "unlocated": [],
+        }
+
+    def test_port_tags_labels_dashes_recovery_and_loop_precedence(self):
+        script = DOM + r"""
+localStorage.setItem(PORT_LABELS_KEY, "all");
+localStorage.setItem(PORT_NUMBERS_KEY, "1");
+portLabelMode = "all";
+portNumbersOnly = true;
+
+const summarize = (topo, language) => {
+  lang = language;
+  topology = topo;
+  const { edges } = buildGraphData();
+  const byId = Object.fromEntries(edges.map((e) => [e.id, e]));
+  const rtrEdge = byId["hostedge:" + __DATA.rtrMac];
+  const extPlain = byId["extedge:ext:" + __DATA.sw + ":Gi0/5"];
+  const extLag = byId["extedge:ext:" + __DATA.sw + ":LAG"];
+  const rtrEnd = rtrEdge.portAt["sw:" + __DATA.sw];
+  const pe = portEdges.get(rtrEdge.id);
+  const peExtPlain = portEdges.get(extPlain.id);
+  return {
+    rtrTagText: portTagText(rtrEnd.port, rtrEnd.members, rtrEnd.prefix, true),
+    rtrTagTextFallback: portTagText(rtrEnd.port, rtrEnd.members, rtrEnd.prefix, false),
+    rtrParts: portTagParts(rtrEnd.port, rtrEnd.members, rtrEnd.prefix, true, rtrEnd.states),
+    rtrPartsFallback: portTagParts(rtrEnd.port, rtrEnd.members, rtrEnd.prefix, false, rtrEnd.states),
+    partsLong4: portTagParts("LAG 1/1+1/2+1/3+1/4", ["1/1", "1/2", "1/3", "1/4"], null, false, [true, false, true, true]),
+    rtrLabel: rtrEdge.label,
+    rtrDashes: rtrEdge.dashes,
+    rtrColor: rtrEdge.color.color,
+    rtrWarn: !!pe.warn,
+    rtrAlarm: !!pe.alarm,
+    extPlainWarn: !!peExtPlain.warn,
+    extLagDashes: extLag.dashes,
+    extLagLabel: extLag.label,
+  };
+};
+
+// Also exercise drawPortTags on a degraded router LAG tag
+topology = __DATA.degraded;
+buildGraphData();
+network = __visNetwork({
+  getScale: () => 1,
+  getViewPosition: () => ({ x: 0, y: 0 }),
+  getSelectedNodes: () => ["host:" + __DATA.rtrMac],
+  getSelectedEdges: () => [],
+  getPositions: () => ({
+    ["sw:" + __DATA.sw]: { x: 0, y: 0 },
+    ["host:" + __DATA.rtrMac]: { x: 200, y: 0 },
+  }),
+  getBoundingBox: (id) => id.startsWith("sw:")
+    ? { left: -20, right: 20, top: -15, bottom: 15 }
+    : { left: 185, right: 215, top: -15, bottom: 15 },
+  findNode: () => [],
+  getConnectedEdges: () => ["hostedge:" + __DATA.rtrMac],
+  body: {
+    edges: {
+      ["hostedge:" + __DATA.rtrMac]: {
+        edgeType: { getPoint: (t) => ({ x: t * 200, y: 0 }) },
+      },
+    },
+  },
+});
+const drawn = [];
+const ctx = {
+  font: "", textAlign: "", textBaseline: "", fillStyle: "", strokeStyle: "", lineWidth: 1,
+  save() {}, restore() {},
+  measureText: (s) => ({ width: String(s).length * 7 }),
+  beginPath() {}, moveTo(x, y) { drawn.push(["move", x, y]); },
+  lineTo(x, y) { drawn.push(["line", x, y]); }, stroke() { drawn.push(["stroke"]); },
+  arcTo() {},
+  fill() { drawn.push(["fill", ctx.fillStyle]); },
+  quadraticCurveTo() {}, closePath() {},
+  fillText(text) { drawn.push(["text", text]); },
+};
+lang = "ru";
+portTagPlacement = { key: "", tags: [] };
+drawPortTags(ctx);
+
+__done({
+  okEn: summarize(__DATA.ok, "en"),
+  degEn: summarize(__DATA.degraded, "en"),
+  degRu: summarize(__DATA.degraded, "ru"),
+  recovered: summarize(__DATA.ok, "ru"),
+  looped: summarize(__DATA.looped, "en"),
+  drawn,
+});
+"""
+        out = run_page(
+            script,
+            {
+                "sw": SW,
+                "rtrMac": RTR_MAC,
+                "ok": self._topo_payload(degraded=False),
+                "degraded": self._topo_payload(degraded=True),
+                "looped": self._topo_payload(degraded=True, looped=True),
+            },
+        )
+        # Healthy LAG: 15,16 tag (never LAG), no degraded label/dashes, healthy extedge not warn
+        self.assertEqual(out["okEn"]["rtrTagText"], "15,16")
+        self.assertEqual(out["okEn"]["rtrLabel"], "")
+        self.assertFalse(out["okEn"]["rtrDashes"])
+        self.assertFalse(out["okEn"]["rtrWarn"])
+        self.assertFalse(out["okEn"]["extPlainWarn"])
+
+        # Degraded LAG: 1 of 2 (EN) / 1 из 2 (RU), dashes [6, 4], warn=true, down part struck
+        self.assertEqual(out["degEn"]["rtrLabel"], "1 of 2")
+        self.assertEqual(out["degRu"]["rtrLabel"], "1 из 2")
+        self.assertEqual(out["degEn"]["rtrDashes"], [6, 4])
+        self.assertTrue(out["degEn"]["rtrWarn"])
+        self.assertEqual(out["degEn"]["extLagDashes"], [6, 4])
+        self.assertEqual(out["degEn"]["extLagLabel"], "1 of 2")
+        self.assertEqual(
+            out["degEn"]["rtrParts"],
+            [
+                {"text": "15", "down": False},
+                {"text": ",", "down": False},
+                {"text": "16", "down": True},
+            ],
+        )
+        # Combined text identical to portTagText even in non-numbers mode
+        self.assertEqual(
+            "".join(p["text"] for p in out["degEn"]["rtrPartsFallback"]),
+            out["degEn"]["rtrTagTextFallback"],
+        )
+        self.assertEqual(
+            out["degEn"]["partsLong4"],
+            [{"text": "1/1", "down": False}, {"text": "+3", "down": True}],
+        )
+        # drawPortTags drew warning pill and vector strikethrough for down "16"
+        texts = [item[1] for item in out["drawn"] if item[0] == "text"]
+        self.assertEqual(texts, ["15", ",", "16"])
+        self.assertIn(["stroke"], out["drawn"])
+
+        # Recovery explicitly resets label="" and dashes=false
+        self.assertEqual(out["recovered"]["rtrLabel"], "")
+        self.assertFalse(out["recovered"]["rtrDashes"])
+        self.assertFalse(out["recovered"]["extLagDashes"])
+
+        # Loop wins over LAG warning
+        self.assertTrue(out["looped"]["rtrAlarm"])
+
+    def test_alarm_targets_finds_router_device_lag_edge_and_both_ends(self):
+        script = DOM + r"""
+topology = __DATA.degraded;
+const aSynth = alarmTargets({
+  type: "lag_degraded",
+  subject: __DATA.sw + ":lag[Gi0/15+Gi0/16]",
+  switch_ip: __DATA.sw,
+  port: "lag[Gi0/15+Gi0/16]",
+});
+const aReadable = alarmTargets({
+  type: "lag_degraded",
+  subject: __DATA.sw + ":lag[Gi0/15+Gi0/16]",
+  switch_ip: __DATA.sw,
+  port: "LAG Gi0/15+Gi0/16",
+});
+__done({ aSynth, aReadable });
+"""
+        out = run_page(
+            script,
+            {
+                "sw": SW,
+                "degraded": self._topo_payload(degraded=True),
+            },
+        )
+        for key in ("aSynth", "aReadable"):
+            with self.subTest(key=key):
+                res = out[key]
+                self.assertIn("sw:" + SW, res["nodes"])
+                self.assertIn("host:" + RTR_MAC, res["nodes"])
+                self.assertIn(f"pseudo:{SW}:LAG", res["nodes"])
+                self.assertIn(f"ext:{SW}:LAG", res["nodes"])
+                self.assertIn("hostedge:" + RTR_MAC, res["edges"])
+                self.assertIn(f"psedge:pseudo:{SW}:LAG", res["edges"])
+                self.assertIn(f"extedge:ext:{SW}:LAG", res["edges"])
+                # Host behind pseudo (.via) gets NO bogus hostedge in alarm edges
+                self.assertNotIn("hostedge:02:aa:bb:cc:dd:99", res["edges"])
+
+
+if __name__ == "__main__":
+    unittest.main()

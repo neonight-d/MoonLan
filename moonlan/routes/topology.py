@@ -491,6 +491,57 @@ def _attach_lag_ids(topo: dict) -> None:
             topo[section] = nodes
 
 
+LAG_SECTIONS = (
+    "hosts", "pseudo_switches", "offline_groups",
+    "trunk_groups", "bridges", "external_networks",
+)
+
+
+def _switch_lag_map(ip: str) -> dict[str, dict]:
+    sw = rt.switch_data.get(ip)
+    if sw is None:
+        return {}
+    by_name: dict[str, dict] = {}
+    for aggregate, members in lag_groups(sw).items():
+        known = [m for m in sorted(members) if m in sw.ports]
+        if not known:
+            continue
+        items = [
+            {"name": port_name(sw, m), "up": bool(sw.ports[m].oper_up)}
+            for m in known
+        ]
+        up_count = sum(1 for m in items if m["up"])
+        by_name[port_name(sw, aggregate)] = {
+            "members": items,
+            "up": up_count,
+            "total": len(known),
+            "degraded": up_count < len(known),
+        }
+    return by_name
+
+
+def _attach_node_lags(topo: dict) -> None:
+    """Attach LAG member names and up/down state at request time for nodes
+    standing on an aggregate port (never into rt.state, omitted on plain ports)."""
+    cache: dict[str, dict[str, dict]] = {}
+    for section in LAG_SECTIONS:
+        if section not in topo:
+            continue
+        nodes = []
+        for node in topo[section]:
+            sw_ip = node.get("switch") or ""
+            port = node.get("port") or ""
+            if sw_ip and port:
+                by_port = cache.get(sw_ip)
+                if by_port is None:
+                    by_port = cache[sw_ip] = _switch_lag_map(sw_ip)
+                info = by_port.get(port)
+            else:
+                info = None
+            nodes.append({**node, "lag": info} if info is not None else node)
+        topo[section] = nodes
+
+
 @router.get("/api/topology")
 async def api_topology() -> JSONResponse:
     topo = rt.state.as_dict()
@@ -548,4 +599,5 @@ async def api_topology() -> JSONResponse:
     topo["links"] = links
     attach_notes(topo, await asyncio.to_thread(rt.db.notes))
     _attach_lag_ids(topo)
+    _attach_node_lags(topo)
     return JSONResponse(topo)
