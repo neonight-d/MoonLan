@@ -292,6 +292,7 @@ and by `PUT /api/settings` ([API.md](API.md#settings-v084)).
 | `thresholds.discards_per_minute` | `500` | 0…10000000 | next ping or counters cycle | port_discards (info, syslog only). |
 | `thresholds.port_utilization_percent` | `90` | 1…100 | next ping or counters cycle | port_util: % of the link speed (of the total, for a LAG). |
 | `thresholds.port_alarm_cycles` | `3` | 1…100 | next ping or counters cycle | Cycles over or under a threshold before a port alarm rises or clears. |
+| `thresholds.lag_alarm_cycles` | `1` | 1…100 | next ping or counters cycle | Counter cycles with fewer active LAG members before `lag_degraded` rises or clears. |
 | `thresholds.mass_down_hosts` | `3` | 0…1000 | next ping or counters cycle | port_hosts_down: devices of one port gone silent in one ping cycle. |
 | `thresholds.corruption_hamming_bits` | `8` | 1…24 | next scan | How far a MAC may sit from a real one on the same switch and still be its damaged copy. |
 | `thresholds.corruption_macs_threshold` | `5` | 1…1000 | next scan | Copies on one port within the flap window → port_frame_corruption; and how many confirmed IP-less copies one address needs around it before they are taken for copies (v0.8.5). |

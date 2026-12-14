@@ -149,6 +149,8 @@ SETTINGS: tuple[Setting, ...] = (
            1, 100, "percent"),
     _int("thresholds.port_alarm_cycles", "thresholds", "next_cycle",
          1, 100, "cycles"),
+    _int("thresholds.lag_alarm_cycles", "thresholds", "next_cycle",
+         1, 100, "cycles"),
     # 0 — port_hosts_down is off
     _int("thresholds.mass_down_hosts", "thresholds", "next_cycle",
          0, 1000, "devices"),

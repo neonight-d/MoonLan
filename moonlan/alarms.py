@@ -42,7 +42,8 @@ Rules:
   when at least half of the affected hosts answer again. Independent
   of the monitored flag: a mass outage is an infrastructure problem.
 - lag_degraded (warning): fewer active LAG members than the total for
-  2 consecutive counter cycles; cleared as soon as all members are up.
+  lag_alarm_cycles consecutive counter cycles (default 1); cleared after
+  the same number of cycles with all members up again.
 - port_frame_corruption (warning, critical with port_errors): the MAC
   table of one port grew corruption_macs_threshold distorted copies of
   confirmed addresses inside the flap window; cleared when the window
@@ -311,6 +312,7 @@ class AlarmEngine:
         # port_hosts_down: subject -> affected MACs (for the clear rule)
         self._mass_sets: dict[str, set[str]] = {}
         self._lag_over: dict[str, int] = {}          # subject -> degraded cycles
+        self._lag_under: dict[str, int] = {}         # subject -> recovered cycles
         # janitor: (type, subject) -> consecutive cycles missing from
         # the observed state
         self._missing: dict[tuple[str, str], int] = {}
@@ -698,20 +700,28 @@ class AlarmEngine:
         )
 
     async def _lag_rule(self, subject: str, up: int, total: int) -> None:
-        """lag_degraded: raised after port_alarm_cycles degraded counter
-        cycles, cleared as soon as every member is up again."""
+        """lag_degraded: raised after lag_alarm_cycles degraded counter
+        cycles, cleared after the same number of cycles with all members up."""
+        need = max(self._thresholds.lag_alarm_cycles, 1)
         if up < total:
+            self._lag_under.pop(subject, None)
             self._lag_over[subject] = self._lag_over.get(subject, 0) + 1
-            if self._lag_over[subject] >= self._thresholds.port_alarm_cycles:
+            if self._lag_over[subject] >= need:
                 await self._raise(
                     "lag_degraded", subject,
                     Text("lag_degraded.raise", up=up, total=total),
                 )
         else:
             self._lag_over.pop(subject, None)
-            await self._clear(
-                "lag_degraded", subject, Text("lag_degraded.clear", total=total)
-            )
+            if ("lag_degraded", subject) in self._active:
+                self._lag_under[subject] = self._lag_under.get(subject, 0) + 1
+                if self._lag_under[subject] >= need:
+                    await self._clear(
+                        "lag_degraded", subject,
+                        Text("lag_degraded.clear", total=total),
+                    )
+            else:
+                self._lag_under.pop(subject, None)
 
     async def on_corruption(
         self, suspects: dict[str, list[dict]],
@@ -1133,6 +1143,9 @@ class AlarmEngine:
         self._missing.pop((alarm_type, subject), None)
         self._texts.pop((alarm_type, subject), None)
         self._raised_at.pop((alarm_type, subject), None)
+        if alarm_type == "lag_degraded":
+            self._lag_over.pop(subject, None)
+            self._lag_under.pop(subject, None)
         await asyncio.to_thread(
             self._db.add_event, ts, "alarm_cleared", subject,
             f"{row['severity']} {alarm_type}: cleared manually", user,
@@ -1243,6 +1256,9 @@ class AlarmEngine:
             return
         ts = time.time()
         self._active.discard((alarm_type, subject))
+        if alarm_type == "lag_degraded":
+            self._lag_over.pop(subject, None)
+            self._lag_under.pop(subject, None)
         self._texts.pop((alarm_type, subject), None)
         raised_at = self._raised_at.pop((alarm_type, subject), None)
         cleared = await asyncio.to_thread(

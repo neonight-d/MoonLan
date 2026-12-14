@@ -100,6 +100,7 @@ class Thresholds:
     discards_per_minute: float = 500.0
     port_utilization_percent: float = 90.0
     port_alarm_cycles: int = 3  # counter cycles over/under a threshold
+    lag_alarm_cycles: int = 1  # counter cycles for lag_degraded raise/clear
     mass_down_hosts: int = 3  # port_hosts_down: newly silent hosts per port
     # Frame corruption: how far a MAC may sit from a confirmed one on
     # the same port and still be read as a damaged copy of it, and how
@@ -1291,6 +1292,9 @@ def load_config(path: Path | None = None) -> Config:
         ),
         port_alarm_cycles=r.get(
             "thresholds.port_alarm_cycles", t.port_alarm_cycles, int
+        ),
+        lag_alarm_cycles=r.get(
+            "thresholds.lag_alarm_cycles", t.lag_alarm_cycles, int
         ),
         mass_down_hosts=r.get(
             "thresholds.mass_down_hosts", t.mass_down_hosts, int
