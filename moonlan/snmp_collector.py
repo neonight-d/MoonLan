@@ -19,16 +19,10 @@ We collect the minimum needed to build the topology:
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import time
 from dataclasses import dataclass, field
-
-from . import lag_ids as lag_ids_mod
-from . import lldp as lldp_mod
-from . import pinger
-from .routers import RouterIdentity, identity_from_tables
-from . import stp as stp_mod
-from .snmpval import as_octets, is_no_such
 
 from pysnmp.hlapi.v3arch.asyncio import (
     CommunityData,
@@ -37,9 +31,21 @@ from pysnmp.hlapi.v3arch.asyncio import (
     ObjectType,
     SnmpEngine,
     UdpTransportTarget,
+    UsmUserData,
     get_cmd,
+    usmAesCfb128Protocol,
+    usmAesCfb256Protocol,
+    usmHMAC192SHA256AuthProtocol,
     walk_cmd,
 )
+
+from . import lag_ids as lag_ids_mod
+from . import lldp as lldp_mod
+from . import pinger
+from . import stp as stp_mod
+from .config import HostSnmp, SnmpV3Config
+from .routers import RouterIdentity, identity_from_tables
+from .snmpval import as_octets, is_no_such
 
 log = logging.getLogger(__name__)
 
@@ -116,28 +122,93 @@ MANDATORY_OIDS = frozenset({
 SILENCE_COMMUNITY = "community"    # answers ping, says nothing to SNMP
 SILENCE_UNREACHABLE = "unreachable"  # says nothing to anything
 SILENCE_OID = "oid"                # the agent is alive; this OID is not
+SILENCE_CONFIG = "config"          # fail-closed: invalid/incomplete SNMP config
+SILENCE_USM = "usm"                # SNMPv3 USM auth/priv/time error
+
+_AUTH_PROTOCOLS = {
+    "SHA-256": usmHMAC192SHA256AuthProtocol,
+}
+_PRIV_PROTOCOLS = {
+    "AES-128": usmAesCfb128Protocol,
+    "AES-256": usmAesCfb256Protocol,
+}
+
+
+def has_cryptography() -> bool:
+    """True when the optional `cryptography` package is importable."""
+    try:
+        import cryptography  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def _v3_fingerprint(v3: SnmpV3Config) -> str:
+    """Collision-resistant digest for isolating SnmpEngine LCD state."""
+    digest = hashlib.sha256()
+    for part in (
+        v3.username,
+        v3.auth_protocol,
+        v3.priv_protocol,
+        v3.auth_key.get(),
+        v3.priv_key.get(),
+    ):
+        encoded = part.encode("utf-8", errors="surrogatepass")
+        digest.update(len(encoded).to_bytes(4, "big"))
+        digest.update(encoded)
+    return digest.hexdigest()
+
+
+def _format_error_ind(error_ind) -> str:
+    """Format pysnmp ErrorIndication so both type name and message are preserved."""
+    if isinstance(error_ind, str):
+        return error_ind
+    return f"{type(error_ind).__name__}: {error_ind}"
+
+
+def _usm_error_reason(error_text: str) -> str:
+    """Human-readable diagnosis for pysnmp SNMPv3 USM error indicators."""
+    low = (error_text or "").lower()
+    if not low:
+        return ""
+    if "wrongdigest" in low or "wrong snmp pdu digest" in low:
+        return (
+            "SNMPv3 USM authentication failed (WrongDigest) — check "
+            "auth_key and auth_protocol (SHA-256)"
+        )
+    if "unknownusername" in low or "unknown usm user" in low:
+        return (
+            "SNMPv3 USM unknown user (UnknownUserName) — check snmp.username "
+            "on MoonLan and the device"
+        )
+    if "decryptionerror" in low or "ciphering services not available" in low:
+        return (
+            "SNMPv3 USM decryption failed (DecryptionError) — check priv_key "
+            "and priv_protocol (AES-128 / AES-256)"
+        )
+    if "notintimewindow" in low or "windows of trust" in low:
+        return (
+            "SNMPv3 USM time window error (NotInTimeWindow) — check engine "
+            "boots/time or retry the poll"
+        )
+    return ""
 
 
 async def diagnose_silence(
     collector, host: str, oid: str = ""
 ) -> tuple[str, str]:
-    """Why an OID returned nothing: (verdict, a sentence for a human).
+    """Why an OID returned nothing: (verdict, a sentence for a human)."""
+    host_err_fn = getattr(collector, "host_error", None)
+    if callable(host_err_fn):
+        host_err = host_err_fn(host)
+        if host_err:
+            return SILENCE_CONFIG, f"SNMP configuration error (fail-closed): {host_err}"
 
-    SNMPv2c does not answer a wrong community string at all. From the
-    outside that is indistinguishable from an agent that does not
-    implement the object — and MoonLan used to print exactly that:
-    "the subtree is empty, or the agent does not implement it". Both
-    halves were wrong on a switch that pings in 3 ms, implements
-    sysName and works perfectly; somebody had put `community: public`
-    back into the config. The answer was not merely incomplete, it
-    pointed away from the cause.
+    last_err = (getattr(collector, "last_errors", None) or {}).get(host, "")
+    usm_why = _usm_error_reason(last_err)
+    if usm_why:
+        return SILENCE_USM, usm_why
 
-    So: ask for sysDescr, which every agent must implement, and ping
-    the host. Silent SNMP on a host that answers ICMP is a community
-    string or a disabled agent, not a missing OID. Asking about an
-    object that is itself mandatory skips the redundant probe — its
-    silence already carries the same weight.
-    """
     if oid not in MANDATORY_OIDS:
         probe = await collector._get(host, OID_SYS_DESCR)
         if probe is not None:
@@ -146,8 +217,21 @@ async def diagnose_silence(
                 f"({str(probe)[:60]!r}), so this OID really is empty or "
                 f"not implemented on it"
             )
+        last_err = (getattr(collector, "last_errors", None) or {}).get(host, "")
+        usm_why = _usm_error_reason(last_err)
+        if usm_why:
+            return SILENCE_USM, usm_why
+
     alive = await pinger.ping(host)
     if alive:
+        profile_fn = getattr(collector, "host_profile", None)
+        profile = profile_fn(host) if callable(profile_fn) else None
+        if profile is not None and profile.version == "3":
+            return SILENCE_USM, (
+                "the host answers ping but says nothing to SNMPv3 sysDescr "
+                "either — check USM username, auth/priv keys, protocols "
+                "(SHA-256/AES), or whether SNMPv3 is enabled on the device"
+            )
         return SILENCE_COMMUNITY, (
             "the host answers ping but says nothing to sysDescr either — "
             "most likely the community string does not match, or SNMP is "
@@ -830,6 +914,12 @@ class SnmpCollector:
     _lag_id_noted: set | None = None
     _walks_done: dict | None = None
     _polling: set | None = None
+    default_snmp: HostSnmp | None = None
+    _v3_engines: dict | None = None
+    _v3_users: dict | None = None
+    _v3_targets: dict | None = None
+    _v3_error_logged: set | None = None
+    last_errors: dict | None = None
 
     def __init__(
         self,
@@ -840,6 +930,7 @@ class SnmpCollector:
         per_host: dict | None = None,
         dead_oid_strikes: int = 0,
         dead_oid_cooldown_scans: int = 30,
+        default_snmp: HostSnmp | None = None,
     ):
         self._community = CommunityData(community, mpModel=1)  # v2c
         self._timeout = timeout
@@ -880,6 +971,12 @@ class SnmpCollector:
         # are timed — a counters cycle that takes the host the moment a
         # cancelled poll lets go of it must not overwrite the record
         self._polling = set()
+        self.default_snmp = default_snmp
+        self._v3_engines: dict[str, SnmpEngine] = {}
+        self._v3_users: dict[str, UsmUserData] = {}
+        self._v3_targets: dict[tuple[str, str, int, int], UdpTransportTarget] = {}
+        self._v3_error_logged: set[tuple[str, str]] = set()
+        self.last_errors: dict[str, str] = {}
 
     def _timings(self) -> tuple[dict, dict]:
         if self._walk_now is None:
@@ -1086,25 +1183,115 @@ class SnmpCollector:
             host, oid, record.strikes, self._dead_oid_cooldown,
         )
 
+    def host_profile(self, host: str) -> HostSnmp | None:
+        """Resolved HostSnmp for `host` (per-host override, else default_snmp)."""
+        per_host = getattr(self, "_per_host", None) or {}
+        if host in per_host:
+            return per_host[host]
+        return getattr(self, "default_snmp", None)
+
+    def host_error(self, host: str) -> str:
+        """Non-empty reason when `host` must stay fail-closed (no PDUs sent)."""
+        profile = self.host_profile(host)
+        if profile is None:
+            return ""
+        if profile.error:
+            return profile.error
+        if profile.version not in ("2c", "3"):
+            return f"{host}: unsupported snmp.version {profile.version!r}"
+        if profile.version == "3":
+            if profile.v3 is None:
+                return f"{host}: SNMPv3 profile is incomplete"
+            if not profile.v3.username.strip():
+                return f"{host}: SNMPv3 username is empty"
+            for key_label, key_val in (
+                ("auth_key", profile.v3.auth_key),
+                ("priv_key", profile.v3.priv_key),
+            ):
+                if len(key_val.get().encode("utf-8", errors="surrogatepass")) < 8:
+                    return f"{host}: SNMPv3 {key_label} must be at least 8 bytes"
+            if profile.v3.auth_protocol not in _AUTH_PROTOCOLS:
+                return (
+                    f"{host}: unsupported auth_protocol "
+                    f"{profile.v3.auth_protocol!r}"
+                )
+            if profile.v3.priv_protocol not in _PRIV_PROTOCOLS:
+                return (
+                    f"{host}: unsupported priv_protocol "
+                    f"{profile.v3.priv_protocol!r}"
+                )
+            if not has_cryptography():
+                return (
+                    f"{host}: SNMPv3 authPriv requires the `cryptography` "
+                    "package (not installed)"
+                )
+        return ""
+
+    def last_error(self, host: str) -> str:
+        """Most recent transport/USM/config error recorded for `host`."""
+        return (getattr(self, "last_errors", None) or {}).get(host, "")
+
+    def close(self) -> None:
+        """Close cached SNMP engines and UDP transport dispatchers."""
+        engines: list[SnmpEngine] = []
+        base = getattr(self, "_engine", None)
+        if base is not None:
+            engines.append(base)
+        v3_engines = getattr(self, "_v3_engines", None)
+        if v3_engines:
+            engines.extend(v3_engines.values())
+            v3_engines.clear()
+        for cache_attr in ("_v3_users", "_v3_targets", "_targets", "_communities"):
+            cache = getattr(self, cache_attr, None)
+            if isinstance(cache, dict):
+                cache.clear()
+        for engine in engines:
+            close_fn = getattr(engine, "close_dispatcher", None)
+            if callable(close_fn):
+                close_fn()
+
+    def _record_error(self, host: str, message: str) -> None:
+        if self.last_errors is None:
+            self.last_errors = {}
+        self.last_errors[host] = message
+
+    def _clear_error(self, host: str) -> None:
+        if self.last_errors is not None:
+            self.last_errors.pop(host, None)
+
+    def _check_host_ready(self, host: str) -> str:
+        err = self.host_error(host)
+        if not err:
+            return ""
+        self._record_error(host, err)
+        if self._v3_error_logged is None:
+            self._v3_error_logged = set()
+        key = (host, err)
+        if key not in self._v3_error_logged:
+            self._v3_error_logged.add(key)
+            log.error("%s: SNMP disabled (fail-closed): %s", host, err)
+        return err
+
     def _community_for(self, host: str) -> CommunityData:
         """The community string this host answers to.
 
         A parc assembled over years is not one community string. The
         object is cached because pysnmp derives keys from it.
         """
-        settings = self._per_host.get(host)
+        settings = self.host_profile(host)
         if settings is None or settings.community == str(
             self._community.communityName
         ):
             return self._community
-        cached = self._communities.get(host)
+        key = f"{host}\x00{settings.community}"
+        cached = self._communities.get(key)
         if cached is None:
             cached = CommunityData(settings.community, mpModel=1)
-            self._communities[host] = cached
+            self._communities[key] = cached
         return cached
 
     def _breaks_for(self, host: str) -> int:
-        settings = self._per_host.get(host)
+        settings = self.host_profile(host)
         return (
             settings.retries_on_break if settings is not None
             else self._retries_on_break
@@ -1113,7 +1300,7 @@ class SnmpCollector:
     async def _target(self, host: str) -> UdpTransportTarget:
         target = self._targets.get(host)
         if target is None:
-            settings = self._per_host.get(host)
+            settings = self.host_profile(host)
             timeout = settings.timeout if settings else self._timeout
             retries = settings.retries if settings else self._retries
             target = await UdpTransportTarget.create(
@@ -1122,54 +1309,88 @@ class SnmpCollector:
             self._targets[host] = target
         return target
 
-    async def _get(self, host: str, oid: str):
-        """GET of a single value; None on any failure.
-
-        Including a failure to BUILD the request. pyasn1 rejects a
-        malformed OID while the request is being assembled, before
-        anything is sent, so `error_ind` never gets the chance to
-        report it — the exception simply leaves through the caller. A
-        single bad OID once took the whole counters cycle down with it,
-        for every switch in the network. Whatever the reason, one
-        unreadable value is a thing to log, not a thing to stop for.
-        """
-        try:
-            error_ind, error_status, _, var_binds = await get_cmd(
+    async def _session_for(self, host: str):
+        """Return (SnmpEngine, auth_data, UdpTransportTarget) for `host`."""
+        profile = self.host_profile(host)
+        if profile is None or profile.version == "2c":
+            return (
                 self._engine,
                 self._community_for(host),
                 await self._target(host),
+            )
+        v3 = profile.v3
+        if v3 is None:
+            raise RuntimeError(f"{host}: SNMPv3 profile is incomplete")
+        if self._v3_engines is None:
+            self._v3_engines = {}
+        if self._v3_users is None:
+            self._v3_users = {}
+        if self._v3_targets is None:
+            self._v3_targets = {}
+        fp = _v3_fingerprint(v3)
+        engine = self._v3_engines.get(fp)
+        if engine is None:
+            engine = SnmpEngine()
+            self._v3_engines[fp] = engine
+        user = self._v3_users.get(fp)
+        if user is None:
+            user = UsmUserData(
+                v3.username,
+                authKey=v3.auth_key.get(),
+                privKey=v3.priv_key.get(),
+                authProtocol=_AUTH_PROTOCOLS[v3.auth_protocol],
+                privProtocol=_PRIV_PROTOCOLS[v3.priv_protocol],
+            )
+            self._v3_users[fp] = user
+        target_key = (fp, host, profile.timeout, profile.retries)
+        target = self._v3_targets.get(target_key)
+        if target is None:
+            created = await UdpTransportTarget.create(
+                (host, 161), timeout=profile.timeout, retries=profile.retries
+            )
+            target = self._v3_targets.setdefault(target_key, created)
+        return engine, user, target
+
+    async def _get(self, host: str, oid: str):
+        """GET of a single value; None on any failure."""
+        if self._check_host_ready(host):
+            return None
+        try:
+            engine, auth_data, target = await self._session_for(host)
+            error_ind, error_status, _, var_binds = await get_cmd(
+                engine,
+                auth_data,
+                target,
                 ContextData(),
                 ObjectType(ObjectIdentity(oid)),
             )
         except Exception as exc:  # pyasn1 included: a bad OID is data
             log.warning("%s: GET of %s failed (%s)", host, oid, exc)
             return None
-        if error_ind or error_status:
-            log.debug("%s GET %s: %s", host, oid, error_ind or error_status)
+        if error_ind:
+            self._record_error(host, _format_error_ind(error_ind))
+            log.debug("%s GET %s: %s", host, oid, error_ind)
+            return None
+        self._clear_error(host)
+        if error_status:
+            log.debug("%s GET %s: %s", host, oid, error_status)
             return None
         value = var_binds[0][1]
         if is_no_such(value):
-            # An SNMPv2c agent answers "I do not implement that" with a
-            # perfectly successful PDU carrying noSuchObject /
-            # noSuchInstance / endOfMibView. Nothing above catches it,
-            # and all three derive from OctetString, so the caller gets
-            # what looks like an empty string. "Not implemented" has to
-            # come back the same way "no reply" does, or every probe
-            # for a private branch succeeds on every device alive.
             log.debug("%s GET %s: %s", host, oid, type(value).__name__)
             return None
         return value
 
     async def _open_walk(self, host: str, start: str):
-        """The pysnmp walk generator, starting just after `start`.
-
-        A seam of its own because `_walk` opens one of these per
-        resume, and because a test needs somewhere to stand.
-        """
+        """The pysnmp walk generator, starting just after `start`."""
+        blocked = self._check_host_ready(host)
+        if blocked:
+            raise RuntimeError(blocked)
+        engine, auth_data, target = await self._session_for(host)
         return walk_cmd(
-            self._engine,
-            self._community_for(host),
-            await self._target(host),
+            engine,
+            auth_data,
+            target,
             ContextData(),
             ObjectType(ObjectIdentity(start)),
             # Resuming means starting at a leaf OID, and a walk bounded
@@ -1210,6 +1431,10 @@ class SnmpCollector:
         base = tuple(int(x) for x in oid.split("."))
         status = WalkStatus(oid=oid)
         self._walk_status[(host, oid)] = status
+        blocked = self._check_host_ready(host)
+        if blocked:
+            status.error = blocked
+            return
         if self._skipping(host, oid):
             # Not sent, and not reported as an empty table either: the
             # caller sees the same "no answer" it would see from a walk
@@ -1272,8 +1497,11 @@ class SnmpCollector:
             try:
                 async for error_ind, error_status, _, var_binds in objects:
                     if error_ind or error_status:
+                        if error_ind:
+                            self._record_error(host, _format_error_ind(error_ind))
                         broke = str(error_ind or error_status)
                         break
+                    self._clear_error(host)
                     for name, value in var_binds:
                         full = tuple(name)
                         if full == asked or full in seen:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import json
 import os
 import sys
@@ -11,11 +12,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from moonlan import pinger, snmp_collector
 from moonlan.config import (
     SECRET_KEYS,
     Config,
     HostSnmp,
     SnmpConfig,
+    SnmpV3Config,
     load_config,
     parse_routers,
     parse_switches,
@@ -25,6 +28,14 @@ from moonlan.secrets import (
     SecretConfigError,
     SecretValue,
     load_secret_ref,
+)
+from moonlan.snmp_collector import (
+    OID_SYS_DESCR,
+    OID_SYS_NAME,
+    SILENCE_CONFIG,
+    SILENCE_USM,
+    SnmpCollector,
+    diagnose_silence,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -391,6 +402,178 @@ class SnmpV3ConfigTest(unittest.TestCase):
         # Backward-compatible 2-arg parse_switches
         s_addrs, _, _ = parse_switches(["192.0.2.10"], SnmpConfig())
         self.assertEqual(s_addrs, ["192.0.2.10"])
+
+
+def _v3_host(
+    auth_key: str,
+    priv_key: str,
+    *,
+    username: str = "netmon",
+    priv_protocol: str = "AES-128",
+) -> HostSnmp:
+    return HostSnmp(
+        community="public",
+        timeout=2,
+        retries=1,
+        retries_on_break=2,
+        host_budget_seconds=120,
+        version="3",
+        v3=SnmpV3Config(
+            username=username,
+            auth_key=SecretValue(auth_key),
+            priv_key=SecretValue(priv_key),
+            auth_protocol="SHA-256",
+            priv_protocol=priv_protocol,
+        ),
+        error="",
+    )
+
+
+class SnmpV3CollectorTest(unittest.IsolatedAsyncioTestCase):
+    async def test_fail_closed_sends_zero_pdus_and_logs_once(self):
+        err_host = HostSnmp("public", 2, 1, 2, 120, version="3", v3=None, error="bad key file")
+        incomplete = HostSnmp("public", 2, 1, 2, 120, version="3", v3=None, error="")
+        valid_v3 = _v3_host("auth-secret-111", "priv-secret-111")
+        collector = SnmpCollector(
+            "public",
+            per_host={
+                "192.0.2.40": err_host,
+                "192.0.2.41": incomplete,
+                "192.0.2.42": valid_v3,
+            },
+        )
+        self.addCleanup(collector.close)
+
+        with mock.patch.object(snmp_collector, "get_cmd") as get_cmd, \
+                mock.patch.object(snmp_collector, "walk_cmd") as walk_cmd:
+            with self.assertLogs("moonlan.snmp_collector", "ERROR") as logs:
+                self.assertIsNone(await collector._get("192.0.2.40", OID_SYS_NAME))
+                self.assertIsNone(await collector._get("192.0.2.40", OID_SYS_NAME))
+                rows = [r async for r in collector._walk("192.0.2.41", OID_SYS_NAME)]
+                self.assertEqual(rows, [])
+                with mock.patch.object(snmp_collector, "has_cryptography", return_value=False):
+                    self.assertIsNone(await collector._get("192.0.2.42", OID_SYS_NAME))
+                    verdict, why = await diagnose_silence(collector, "192.0.2.42", OID_SYS_NAME)
+            get_cmd.assert_not_called()
+            walk_cmd.assert_not_called()
+            self.assertEqual(verdict, SILENCE_CONFIG)
+            self.assertIn("cryptography", why)
+            self.assertEqual(
+                len([r for r in logs.records if "192.0.2.40" in r.getMessage()]),
+                1,
+            )
+
+    async def test_concurrent_same_username_different_keys_isolated_engines(self):
+        h1 = _v3_host("auth-key-host-one", "priv-key-host-one", username="shareduser")
+        h2 = _v3_host(
+            "auth-key-host-two",
+            "priv-key-host-two",
+            username="shareduser",
+            priv_protocol="AES-256",
+        )
+        h3 = _v3_host("auth-key-host-one", "priv-key-host-one", username="shareduser")
+        collector = SnmpCollector(
+            "public",
+            per_host={
+                "192.0.2.51": h1,
+                "192.0.2.52": h2,
+                "192.0.2.53": h3,
+            },
+        )
+        self.addCleanup(collector.close)
+
+        seen_calls: list[tuple[str, object, object, object]] = []
+
+        async def fake_get_cmd(engine, auth_data, target, ctx, var_bind):
+            await asyncio.sleep(0.01)
+            seen_calls.append((target.transport_address[0], engine, auth_data, target))
+            return None, 0, 0, [(OID_SYS_NAME, "sw-ok")]
+
+        with mock.patch.object(snmp_collector, "get_cmd", side_effect=fake_get_cmd):
+            res = await asyncio.gather(
+                collector._get("192.0.2.51", OID_SYS_NAME),
+                collector._get("192.0.2.52", OID_SYS_NAME),
+                collector._get("192.0.2.53", OID_SYS_NAME),
+            )
+            self.assertEqual(res, ["sw-ok", "sw-ok", "sw-ok"])
+            # Second scan reuses cached engines and transport targets
+            await asyncio.gather(
+                collector._get("192.0.2.51", OID_SYS_NAME),
+                collector._get("192.0.2.52", OID_SYS_NAME),
+            )
+
+        self.assertEqual(len(seen_calls), 5)
+        first_scan = {host: (eng, usr, tgt) for host, eng, usr, tgt in seen_calls[:3]}
+        e1, u1, t1 = first_scan["192.0.2.51"]
+        e2, u2, t2 = first_scan["192.0.2.52"]
+        e3, u3, t3 = first_scan["192.0.2.53"]
+        self.assertIsNot(e1, e2)
+        self.assertIsNot(u1, u2)
+        self.assertIs(e1, e3)
+        self.assertIs(u1, u3)
+        self.assertIsNot(t1, t3)
+        # Reused on repeat scan
+        second_scan = {host: (eng, usr, tgt) for host, eng, usr, tgt in seen_calls[3:]}
+        self.assertIs(second_scan["192.0.2.51"][0], e1)
+        self.assertIs(second_scan["192.0.2.51"][2], t1)
+        self.assertIs(second_scan["192.0.2.52"][0], e2)
+        self.assertIs(second_scan["192.0.2.52"][2], t2)
+
+    async def test_diagnose_silence_usm_errors_and_clear_on_success(self):
+        from pysnmp.proto import errind
+
+        v3 = _v3_host("auth-secret-111", "priv-secret-111")
+        collector = SnmpCollector("public", per_host={"192.0.2.60": v3})
+        self.addCleanup(collector.close)
+
+        for err_ind, expected in (
+            (errind.wrongDigest, "WrongDigest"),
+            (errind.unknownUserName, "UnknownUserName"),
+            (errind.decryptionError, "DecryptionError"),
+            (errind.notInTimeWindow, "NotInTimeWindow"),
+        ):
+            with self.subTest(err_ind=type(err_ind).__name__):
+                async def fail_get(*_args, err=err_ind):
+                    return err, 0, 0, []
+
+                with mock.patch.object(snmp_collector, "get_cmd", side_effect=fail_get) as mocked_get, \
+                        mock.patch.object(pinger, "ping", return_value=True) as mocked_ping:
+                    self.assertIsNone(await collector._get("192.0.2.60", OID_SYS_NAME))
+                    verdict, why = await diagnose_silence(
+                        collector, "192.0.2.60", "1.3.6.1.4.1.9.9.999"
+                    )
+                    self.assertEqual(verdict, SILENCE_USM)
+                    self.assertIn(expected, why)
+                    # No redundant OID_SYS_DESCR probe or ping needed
+                    self.assertEqual(mocked_get.call_count, 1)
+                    mocked_ping.assert_not_called()
+
+        # Walk also records real errind and clears on successful walk
+        async def fail_walk(*_args, **_kwargs):
+            yield errind.wrongDigest, 0, 0, []
+
+        with mock.patch.object(snmp_collector, "walk_cmd", side_effect=fail_walk):
+            rows = [r async for r in collector._walk("192.0.2.60", OID_SYS_NAME)]
+        self.assertEqual(rows, [])
+        verdict, why = await diagnose_silence(collector, "192.0.2.60", "1.3.6.1.4.1.9.9.999")
+        self.assertEqual(verdict, SILENCE_USM)
+        self.assertIn("WrongDigest", why)
+
+        # Successful response clears recorded USM error
+        async def ok_get(*_args):
+            return None, 0, 0, [(OID_SYS_DESCR, "RouterOS")]
+
+        with mock.patch.object(snmp_collector, "get_cmd", side_effect=ok_get):
+            val = await collector._get("192.0.2.60", OID_SYS_DESCR)
+        self.assertEqual(val, "RouterOS")
+        self.assertEqual(collector.last_error("192.0.2.60"), "")
+
+    async def test_collector_new_without_init_safe(self):
+        bare = SnmpCollector.__new__(SnmpCollector)
+        self.assertIsNone(bare.host_profile("192.0.2.70"))
+        self.assertEqual(bare.host_error("192.0.2.70"), "")
+        self.assertEqual(bare.last_error("192.0.2.70"), "")
+        bare.close()
 
 
 if __name__ == "__main__":

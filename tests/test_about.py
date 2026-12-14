@@ -153,6 +153,39 @@ class DnspythonTest(unittest.TestCase):
         self.assertIn("dnspython>=2.9.2,<3", lines)
 
 
+class CryptographyTest(unittest.TestCase):
+    """cryptography in About (v0.8.21): optional for SNMPv3 authPriv, >= 44.0.0"""
+
+    def test_installed_and_recent_enough(self):
+        row = next(r for r in about.components() if r["name"] == "cryptography")
+        self.assertEqual(
+            (row["license"], row["where"]),
+            ("Apache-2.0 OR BSD-3-Clause", "server"),
+        )
+        self.assertGreaterEqual(
+            tuple(int(p) for p in row["version"].split(".")[:3]), (44, 0, 0)
+        )
+
+    def test_not_installed_says_none(self):
+        real = about.importlib.metadata.version
+
+        def version(dist):
+            if dist == "cryptography":
+                raise about.importlib.metadata.PackageNotFoundError(dist)
+            return real(dist)
+
+        with mock.patch.object(about.importlib.metadata, "version", version):
+            row = next(r for r in about.components() if r["name"] == "cryptography")
+        self.assertIsNone(row["version"])
+
+    def test_the_requirement(self):
+        lines = [
+            line.strip()
+            for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        ]
+        self.assertIn("cryptography>=44.0.0", lines)
+
+
 class LicenceTableTest(unittest.TestCase):
     def test_every_requirement_has_its_licence(self):
         def key(name):
