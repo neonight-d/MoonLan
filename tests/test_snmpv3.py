@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -1042,6 +1043,56 @@ class SnmpV3IntegrationTest(unittest.IsolatedAsyncioTestCase):
                 joined = "\n".join(logs.output)
                 self.assertIn(expected_substr, joined)
                 self.assertNotIn(forbidden_substr, joined)
+
+    def test_pysnmp_cfb_warning_filter_is_narrow(self):
+        from moonlan.snmp_collector import install_pysnmp_warning_filter
+
+        cfb_msg = (
+            "CFB has been moved to "
+            "cryptography.hazmat.decrepit.ciphers.modes.CFB "
+            "and will be removed from "
+            "cryptography.hazmat.primitives.ciphers.modes in 49.0.0."
+        )
+        categories = [UserWarning]
+        try:
+            from cryptography.utils import CryptographyDeprecationWarning
+            categories.append(CryptographyDeprecationWarning)
+        except ImportError:
+            pass
+
+        def emit_from(module_name: str, msg: str, category: type[Warning]) -> None:
+            warnings.warn_explicit(
+                msg,
+                category,
+                f"{module_name.replace('.', '/')}.py",
+                1,
+                module=module_name,
+            )
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            install_pysnmp_warning_filter()
+            # Matching CFB warnings from pysnmp AES module are suppressed
+            for cat in categories:
+                emit_from("pysnmp.proto.secmod.rfc3826.priv.aes", cfb_msg, cat)
+            # Unrelated warnings and CFB warnings from other modules pass through
+            emit_from(
+                "pysnmp.proto.secmod.rfc3826.priv.aes",
+                "other warning in aes module",
+                UserWarning,
+            )
+            emit_from("moonlan.other", cfb_msg, categories[-1])
+            emit_from("moonlan.other", "generic deprecation", DeprecationWarning)
+
+        seen = [(w.category, str(w.message)) for w in caught]
+        self.assertEqual(
+            seen,
+            [
+                (UserWarning, "other warning in aes module"),
+                (categories[-1], cfb_msg),
+                (DeprecationWarning, "generic deprecation"),
+            ],
+        )
 
 
 if __name__ == "__main__":

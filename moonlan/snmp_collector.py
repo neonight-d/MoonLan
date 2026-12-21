@@ -22,9 +22,40 @@ import asyncio
 import hashlib
 import logging
 import time
+import warnings
 from dataclasses import dataclass, field
 
-from pysnmp.hlapi.v3arch.asyncio import (
+from . import lag_ids as lag_ids_mod
+from . import lldp as lldp_mod
+from . import pinger
+from . import stp as stp_mod
+from .config import HostSnmp, SnmpV3Config
+from .routers import RouterIdentity, identity_from_tables
+from .snmpval import as_octets, is_no_such
+
+
+def install_pysnmp_warning_filter() -> None:
+    """Suppress only pysnmp's AES CFB deprecation warning on cryptography>=44.
+
+    Temporary until upstream pysnmp moves its import to
+    `cryptography.hazmat.decrepit.ciphers.modes.CFB`. Uses `category=Warning`
+    without importing `cryptography` because `CryptographyDeprecationWarning`
+    subclasses `UserWarning` and `cryptography` is optional.
+    """
+    warnings.filterwarnings(
+        "ignore",
+        message=(
+            r"^CFB has been moved to "
+            r"cryptography\.hazmat\.decrepit\.ciphers\.modes\.CFB"
+        ),
+        category=Warning,
+        module=r"^pysnmp\.proto\.secmod\.rfc3826\.priv\.aes$",
+    )
+
+
+install_pysnmp_warning_filter()
+
+from pysnmp.hlapi.v3arch.asyncio import (  # noqa: E402
     CommunityData,
     ContextData,
     ObjectIdentity,
@@ -38,14 +69,6 @@ from pysnmp.hlapi.v3arch.asyncio import (
     usmHMAC192SHA256AuthProtocol,
     walk_cmd,
 )
-
-from . import lag_ids as lag_ids_mod
-from . import lldp as lldp_mod
-from . import pinger
-from . import stp as stp_mod
-from .config import HostSnmp, SnmpV3Config
-from .routers import RouterIdentity, identity_from_tables
-from .snmpval import as_octets, is_no_such
 
 log = logging.getLogger(__name__)
 
@@ -1327,6 +1350,7 @@ class SnmpCollector:
         v3 = profile.v3
         if v3 is None:
             raise RuntimeError(f"{host}: SNMPv3 profile is incomplete")
+        install_pysnmp_warning_filter()
         if self._v3_engines is None:
             self._v3_engines = {}
         if self._v3_users is None:
