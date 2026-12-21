@@ -924,6 +924,84 @@ class SnmpV3IntegrationTest(unittest.IsolatedAsyncioTestCase):
                     cfg, SimpleNamespace(snmp_version="2c", v3_user="cli-user")
                 )
 
+    def test_diag_v3_cli_flags_scope_only_to_target_ip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            auth, priv = self._write_0600_keys(root)
+            cfg_file = root / "config.yaml"
+            cfg_file.write_text(
+                f"db_path: {root / 'moonlan.db'}\n"
+                "snmp:\n"
+                "  community: cfg-comm\n"
+                "  timeout: 5\n"
+                "switches:\n"
+                "  - 192.0.2.10\n"
+                "  - ip: 192.0.2.20\n"
+                "    community: sw2-comm\n"
+                "    timeout: 4\n"
+                "routers:\n"
+                "  - 198.51.100.1\n",
+                encoding="utf-8",
+            )
+            cfg = load_config(cfg_file)
+
+            comm, tmo = diag.configure_snmp_options(
+                cfg,
+                SimpleNamespace(
+                    ip="192.0.2.10",
+                    snmp_version="3",
+                    v3_user="target-user",
+                    v3_auth_key_file=str(auth),
+                    v3_priv_key_file=str(priv),
+                    v3_auth_protocol="SHA-256",
+                    v3_priv_protocol="AES-128",
+                    timeout=9,
+                ),
+            )
+            self.assertEqual((comm, tmo), ("cfg-comm", 9))
+            collector = diag._make_collector(comm, tmo)
+            try:
+                target_prof = collector.host_profile("192.0.2.10")
+                other_sw = collector.host_profile("192.0.2.20")
+                other_rtr = collector.host_profile("198.51.100.1")
+                self.assertEqual(target_prof.version, "3")
+                self.assertEqual(target_prof.v3.username, "target-user")
+                self.assertEqual(target_prof.timeout, 9)
+                # Other switches and routers retain their v2c profiles (timeout updated)
+                self.assertEqual(other_sw.version, "2c")
+                self.assertEqual(other_sw.community, "sw2-comm")
+                self.assertEqual(other_sw.timeout, 9)
+                self.assertEqual(other_rtr.version, "2c")
+                self.assertEqual(other_rtr.community, "cfg-comm")
+                self.assertEqual(other_rtr.timeout, 9)
+            finally:
+                collector.close()
+
+            # --port, --fdb, and --walk also scope v3 overrides to their target IP
+            for extra in (
+                {"port": "192.0.2.10"},
+                {"fdb": "192.0.2.10"},
+                {"walk": ["192.0.2.10", "1.3.6.1.2.1.1"]},
+            ):
+                with self.subTest(mode=extra):
+                    diag.configure_snmp_options(
+                        cfg,
+                        SimpleNamespace(
+                            snmp_version="3",
+                            v3_user="target-user",
+                            v3_auth_key_file=str(auth),
+                            v3_priv_key_file=str(priv),
+                            **extra,
+                        ),
+                    )
+                    self.assertEqual(
+                        diag._SNMP["per_host"]["192.0.2.10"].version, "3"
+                    )
+                    self.assertEqual(diag._SNMP["default_snmp"].version, "2c")
+                    self.assertEqual(
+                        diag._SNMP["per_host"]["192.0.2.20"].community, "sw2-comm"
+                    )
+
     async def test_build_map_all_silent_v2c_unchanged_and_v3_mentions_usm(self):
         v2_only = Config()
         v2_only.switches = ["192.0.2.10"]

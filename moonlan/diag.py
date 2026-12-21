@@ -2748,6 +2748,18 @@ async def run_walk(
         print(f"\n{min(count, limit)} row(s)")
 
 
+def _cli_target_ip(args) -> str | None:
+    """Target host IP for single-device diag modes, or None for multi-host modes."""
+    for attr in ("ip", "port", "fdb"):
+        val = getattr(args, attr, None)
+        if val:
+            return str(val)
+    walk = getattr(args, "walk", None)
+    if isinstance(walk, (list, tuple)) and walk and walk[0]:
+        return str(walk[0])
+    return None
+
+
 def configure_snmp_options(cfg, args) -> tuple[str, int]:
     """Apply CLI SNMP flags to module-level _SNMP state; return (community, timeout)."""
     arg_community = getattr(args, "community", None)
@@ -2789,17 +2801,32 @@ def configure_snmp_options(cfg, args) -> tuple[str, int]:
         return community, timeout
 
     if arg_version == "3" or has_v3_flag:
+        target_ip = _cli_target_ip(args)
         overrides: dict[str, object] = {"version": "3"}
         if arg_timeout is not None:
             overrides["timeout"] = arg_timeout
         for key, val in v3_flags.items():
             if val is not None:
                 overrides[key] = val
-        profile, errs = resolve_host_snmp(cfg.snmp, overrides, label="diag CLI")
+        label = f"diag CLI ({target_ip})" if target_ip else "diag CLI"
+        profile, errs = resolve_host_snmp(cfg.snmp, overrides, label=label)
         if errs or profile.error:
             raise ValueError(profile.error or "; ".join(errs))
-        _SNMP["default_snmp"] = profile
-        _SNMP["per_host"] = {}
+        if target_ip:
+            default_snmp = cfg.host_snmp("")
+            merged = {**cfg.router_snmp, **cfg.switch_snmp}
+            if arg_timeout is not None:
+                default_snmp = replace(default_snmp, timeout=timeout)
+                merged = {
+                    ip: replace(existing, timeout=timeout)
+                    for ip, existing in merged.items()
+                }
+            merged[target_ip] = profile
+            _SNMP["default_snmp"] = default_snmp
+            _SNMP["per_host"] = merged
+        else:
+            _SNMP["default_snmp"] = profile
+            _SNMP["per_host"] = {}
         return community, timeout
 
     default_snmp = cfg.host_snmp("")
@@ -2835,7 +2862,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--snmp-version", choices=("2c", "3"),
-        help="override SNMP version for every address in this run (2c or 3)",
+        help="override SNMP version (2c globally; 3 scopes --v3-* to the "
+             "target IP in single-device modes)",
     )
     parser.add_argument(
         "--v3-user",
