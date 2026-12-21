@@ -15,7 +15,9 @@ from test_alarm_on_map import DOM
 from web_source import NODE, run_page
 
 from moonlan import server
+from moonlan.routes import topology as routes_topology
 from moonlan.snmp_collector import PortInfo, SwitchData
+from moonlan.topology import merge_lldp_links
 
 SW = "192.0.2.10"
 RTR_MAC = "02:aa:bb:cc:dd:01"
@@ -466,6 +468,188 @@ __done({ aSynth, aReadable });
                 self.assertIn(f"extedge:ext:{SW}:LAG", res["edges"])
                 # Host behind pseudo (.via) gets NO bogus hostedge in alarm edges
                 self.assertNotIn("hostedge:02:aa:bb:cc:dd:99", res["edges"])
+
+    def test_degraded_inter_switch_lag_keeps_member_tags_on_both_sides(self):
+        peer = "192.0.2.20"
+        sw_a = _make_switch(port16_up=False)
+        sw_b = SwitchData(ip=peer, reachable=True, sys_name="sw2.example.test")
+        sw_b.ports[25] = PortInfo(
+            if_index=25, name="1/25", oper_up=True, speed_mbps=1000
+        )
+        sw_b.ports[26] = PortInfo(
+            if_index=26, name="1/26", oper_up=True, speed_mbps=1000
+        )
+        sw_b.ports[-25] = PortInfo(
+            if_index=-25, name="LAG 1/25+1/26", oper_up=False
+        )
+        sw_b.lag_groups = {25: [25, 26]}
+
+        # merge_lldp_links resolving "?" -> "LAG 1/25+1/26" must populate both sides
+        link = {
+            "a": SW,
+            "b": peer,
+            "a_port": "LAG Gi0/15+Gi0/16",
+            "b_port": "?",
+            "speed_mbps": 1000,
+            "source": "fdb",
+            "lag": {
+                "members": ["Gi0/15", "Gi0/16"],
+                "count": 2,
+                "active": 1,
+                "a_members": ["Gi0/15", "Gi0/16"],
+                "b_members": [],
+                "a_states": [True, False],
+                "b_states": [],
+                "trunk": True,
+            },
+        }
+        lldp_pairs = {
+            frozenset({SW, peer}): {
+                SW: {
+                    "if_index": -15,
+                    "name": "LAG Gi0/15+Gi0/16",
+                    "matched_by": "name",
+                },
+                peer: {
+                    "if_index": -25,
+                    "name": "LAG 1/25+1/26",
+                    "matched_by": "name",
+                },
+            }
+        }
+        merge_lldp_links([link], lldp_pairs, {SW: sw_a, peer: sw_b})
+        self.assertEqual(link["lag"]["a_members"], ["Gi0/15", "Gi0/16"])
+        self.assertEqual(link["lag"]["b_members"], ["1/25", "1/26"])
+        self.assertEqual(link["lag"]["a_states"], [True, False])
+        self.assertEqual(link["lag"]["b_states"], [True, True])
+        self.assertEqual(link["lag"]["count"], 2)
+        self.assertEqual(link["lag"]["active"], 1)
+
+        # _refresh_link_lag must also rescue empty side b_members from live switch_data
+        partial_link = {
+            **link,
+            "lag": {
+                "trunk": True,
+                "a_members": ["Gi0/15", "Gi0/16"],
+                "b_members": [],
+            },
+        }
+        with mock.patch.object(server.rt, "switch_data", {SW: sw_a, peer: sw_b}):
+            routes_topology._refresh_link_lag(partial_link)
+        self.assertEqual(partial_link["lag"]["b_members"], ["1/25", "1/26"])
+        self.assertEqual(partial_link["lag"]["a_states"], [True, False])
+        self.assertEqual(partial_link["lag"]["b_states"], [True, True])
+
+        # Node check: both sides keep member numbers (never bare "LAG")
+        # when side a degrades and then when side b degrades.
+        link_a_down = copy.deepcopy(link)
+        link_b_down = copy.deepcopy(link)
+        link_b_down["lag"]["a_states"] = [True, True]
+        link_b_down["lag"]["b_states"] = [True, False]
+        link_b_down["lag"]["active"] = 1
+        link_empty = {
+            "a": SW,
+            "b": peer,
+            "a_port": "LAG Gi0/15+Gi0/16",
+            "b_port": "LAG 1/25+1/26",
+            "speed_mbps": 0,
+            "source": "both",
+            "lag": {"trunk": True},
+        }
+        base_topo = {
+            "switches": [
+                {"ip": SW, "name": "sw1.example.test", "port_prefix": "Gi0/"},
+                {"ip": peer, "name": "sw2.example.test", "port_prefix": "1/"},
+            ],
+            "hosts": [],
+            "pseudo_switches": [],
+            "offline_groups": [],
+            "trunk_groups": [],
+            "bridges": [],
+            "external_networks": [],
+            "unlocated": [],
+        }
+        script = DOM + r"""
+localStorage.setItem(PORT_LABELS_KEY, "all");
+localStorage.setItem(PORT_NUMBERS_KEY, "1");
+portLabelMode = "all";
+portNumbersOnly = true;
+
+const inspect = (lnk) => {
+  topology = { ...__DATA.base, links: [lnk] };
+  const { edges } = buildGraphData();
+  const edge = edges[0];
+  const aEnd = edge.portAt["sw:" + __DATA.swA];
+  const bEnd = edge.portAt["sw:" + __DATA.swB];
+  network = __visNetwork({
+    getScale: () => 1,
+    getViewPosition: () => ({ x: 0, y: 0 }),
+    DOMtoCanvas: (p) => p,
+    getSelectedNodes: () => [],
+    getSelectedEdges: () => [],
+    getPositions: () => ({
+      ["sw:" + __DATA.swA]: { x: 0, y: 0 },
+      ["sw:" + __DATA.swB]: { x: 240, y: 0 },
+    }),
+    getBoundingBox: (id) => id === "sw:" + __DATA.swA
+      ? { left: -20, right: 20, top: -15, bottom: 15 }
+      : { left: 220, right: 260, top: -15, bottom: 15 },
+    findNode: () => [],
+    getConnectedEdges: () => [edge.id],
+    body: {
+      edges: {
+        [edge.id]: { edgeType: { getPoint: (t) => ({ x: t * 240, y: 0 }) } },
+      },
+    },
+  });
+  const drawn = [];
+  const ctx = {
+    font: "", textAlign: "", textBaseline: "", fillStyle: "", strokeStyle: "",
+    lineWidth: 1,
+    save() {}, restore() {},
+    measureText: (s) => ({ width: String(s).length * 7 }),
+    beginPath() {}, moveTo() {}, lineTo() {}, stroke() { drawn.push("stroke"); },
+    arcTo() {}, fill() {}, quadraticCurveTo() {}, closePath() {},
+    fillText(text) { drawn.push(["text", text]); },
+  };
+  portTagPlacement = { key: "", tags: [] };
+  drawPortTags(ctx);
+  return {
+    aText: portTagText(aEnd.port, aEnd.members, aEnd.prefix, true),
+    bText: portTagText(bEnd.port, bEnd.members, bEnd.prefix, true),
+    aParts: portTagParts(aEnd.port, aEnd.members, aEnd.prefix, true, aEnd.states),
+    bParts: portTagParts(bEnd.port, bEnd.members, bEnd.prefix, true, bEnd.states),
+    drawn,
+  };
+};
+
+__done({
+  aDown: inspect(__DATA.aDown),
+  bDown: inspect(__DATA.bDown),
+  empty: inspect(__DATA.empty),
+});
+"""
+        out = run_page(
+            script,
+            {
+                "swA": SW,
+                "swB": peer,
+                "base": base_topo,
+                "aDown": link_a_down,
+                "bDown": link_b_down,
+                "empty": link_empty,
+            },
+        )
+        for key, down_side in (("aDown", "aParts"), ("bDown", "bParts")):
+            with self.subTest(case=key):
+                self.assertEqual(out[key]["aText"], "15,16")
+                self.assertEqual(out[key]["bText"], "25,26")
+                self.assertNotIn("LAG", (out[key]["aText"], out[key]["bText"]))
+                self.assertTrue(any(p["down"] for p in out[key][down_side]))
+                self.assertIn("stroke", out[key]["drawn"])
+        # Empty member list keeps the "LAG" fallback
+        self.assertEqual(out["empty"]["aText"], "LAG")
+        self.assertEqual(out["empty"]["bText"], "LAG")
 
 
 if __name__ == "__main__":

@@ -399,29 +399,39 @@ def _refresh_link_lag(
     """Recomputes LAG member states, active count and speed from the
     latest port data, so a member going down between topology rebuilds
     is reflected on the edge without waiting for the next scan."""
-    lag = link.get("lag")
-    if not lag or not lag.get("members"):
-        return
-    lag = dict(lag)  # the caller passes a copy of the link, not of lag
+    orig_lag = link.get("lag")
+    lag = dict(orig_lag) if orig_lag else {}
     active_counts: list[int] = []
     speeds: dict[str, int] = {}
+    changed = False
     for side in ("a", "b"):
-        names = lag.get(f"{side}_members")
-        if not names:
-            continue
-        info = lag_state(
-            link[side],
-            link.get(f"{side}_port") or "",
-            member_names=names,
-            cache=lag_cache,
+        existing = list(lag.get(f"{side}_members") or [])
+        side_port = link.get(f"{side}_port") or ""
+        live_by_port = (
+            lag_state(link[side], side_port, cache=lag_cache)
+            if side_port else None
         )
+        info = None
+        if live_by_port is not None and len(live_by_port["members"]) >= len(existing):
+            info = live_by_port
+        elif existing:
+            info = lag_state(
+                link[side], "", member_names=existing, cache=lag_cache
+            )
         if info is None:
             continue
+        lag[f"{side}_members"] = [m["name"] for m in info["members"]]
         lag[f"{side}_states"] = [m["up"] for m in info["members"]]
         active_counts.append(info["up"])
         speeds[side] = info["speed_mbps"]
-    if not active_counts:
+        changed = True
+    if not changed:
         return
+    a_m = lag.get("a_members") or []
+    b_m = lag.get("b_members") or []
+    if a_m or b_m:
+        lag["members"] = a_m if len(a_m) >= len(b_m) else b_m
+        lag["count"] = len(lag["members"])
     lag["active"] = min(active_counts)
     link["lag"] = lag
     if len(speeds) == 2:

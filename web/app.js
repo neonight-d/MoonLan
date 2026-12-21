@@ -5222,8 +5222,16 @@ function buildGraphData() {
     markLoop(edge, link.a, link.a_port);
     markLoop(edge, link.b, link.b_port);
     // an aggregate is tagged with its members on each side
-    markPort(edge, link.a, link.a_port, isLacp && link.lag.a_members, isLacp && link.lag.a_states);
-    markPort(edge, link.b, link.b_port, isLacp && link.lag.b_members, isLacp && link.lag.b_states);
+    const aMembers =
+      (isLacp && link.lag.a_members) ||
+      (link.lag && link.lag.a_members && link.lag.a_members.length ? link.lag.a_members : null);
+    const aStates = aMembers ? link.lag.a_states : null;
+    const bMembers =
+      (isLacp && link.lag.b_members) ||
+      (link.lag && link.lag.b_members && link.lag.b_members.length ? link.lag.b_members : null);
+    const bStates = bMembers ? link.lag.b_states : null;
+    markPort(edge, link.a, link.a_port, aMembers, aStates);
+    markPort(edge, link.b, link.b_port, bMembers, bStates);
     edges.push(edge);
   }
 

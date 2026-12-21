@@ -374,7 +374,7 @@ def _make_link(
         _lag_info(b, pb) if pb is not None else ([], [], 0)
     )
     if a_members or b_members:
-        members = a_members or b_members
+        members = a_members if len(a_members) >= len(b_members) else b_members
         # traffic flows only through members that are up on both ends;
         # with one side unknown, trust the side we can see
         active_counts = [sum(s) for m, s in ((a_members, a_states),
@@ -1402,6 +1402,15 @@ def infer_tree(
     return links, uplinks, info
 
 
+def _port_ifindex(sw: SwitchData | None, name: str) -> int | None:
+    if sw is None or not name or name == "?":
+        return None
+    for if_index, port in sw.ports.items():
+        if port.name == name:
+            return if_index
+    return None
+
+
 def merge_lldp_links(
     links: list[dict],
     lldp_pairs: dict[frozenset, dict],
@@ -1426,8 +1435,10 @@ def merge_lldp_links(
         link["source"] = "both"
         was = (link["a_port"], link["b_port"])
         now = []
+        side_indexes: dict[str, int | None] = {}
         for side in ("a", "b"):
             reported = sides[link[side]]
+            sw = by_ip.get(link[side])
             # A port taken from lldpRemLocalPortNum is a convention, not
             # a statement; where the MAC tables say otherwise they win.
             # This is the HPE 1820 insurance: it named port 1 for a
@@ -1442,9 +1453,17 @@ def merge_lldp_links(
                     "side": link[side],
                     "matched_by": reported.get("matched_by") or "unmatched",
                 })
-                now.append(link[f"{side}_port"])
+                chosen = link[f"{side}_port"]
+                side_indexes[side] = _port_ifindex(sw, chosen)
+                now.append(chosen)
             else:
-                now.append(reported["name"])
+                chosen = reported["name"]
+                rep_idx = reported.get("if_index")
+                if sw is not None and rep_idx is not None:
+                    side_indexes[side] = aggregate_port(sw, rep_idx)
+                else:
+                    side_indexes[side] = _port_ifindex(sw, chosen)
+                now.append(chosen)
         now = tuple(now)
         if was != now:
             mismatches.append({
@@ -1453,6 +1472,24 @@ def merge_lldp_links(
                 "fdb_ports": was, "lldp_ports": now,
             })
         link["a_port"], link["b_port"] = now
+        a_sw, b_sw = by_ip.get(link["a"]), by_ip.get(link["b"])
+        if a_sw is not None and b_sw is not None:
+            rebuilt = _make_link(
+                a_sw, side_indexes["a"], b_sw, side_indexes["b"], source="both"
+            )
+            cur_lag = link.get("lag")
+            missing_members = rebuilt["lag"] is not None and (
+                cur_lag is None
+                or not (cur_lag.get("a_members") and cur_lag.get("b_members"))
+            )
+            if was != now or missing_members:
+                link["lag"] = rebuilt["lag"]
+                if (
+                    rebuilt["lag"] is not None
+                    or rebuilt["speed_mbps"]
+                    or not link.get("speed_mbps")
+                ):
+                    link["speed_mbps"] = rebuilt["speed_mbps"]
     for key, sides in sorted(lldp_pairs.items(), key=lambda kv: sorted(kv[0])):
         if key in matched:
             continue
