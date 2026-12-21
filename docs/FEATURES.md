@@ -520,7 +520,13 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   amber dashed with a `"1 of 2"` caption, `lag_degraded` rises after
   `thresholds.lag_alarm_cycles` (default `1` counter cycle, configurable
   in Settings separately from `port_alarm_cycles`), and "Show on map"
-  highlights the router/device LAG edge and both endpoints.
+  highlights the router/device LAG edge and both endpoints. When a link
+  member recovers between full scans, the counters cycle refreshes its
+  `ifHighSpeed` (with 32-bit `ifSpeed` fallback and dead-OID awareness)
+  together with `oper_status` so active capacity returns to full speed
+  immediately; `/api/topology` derives live `lag` status from a single
+  shared helper for both inter-switch links and attached device/group
+  nodes, keeping full member lists on both sides of a degraded aggregate.
 - An aggregate's members folded under it in the ports panel (v0.8.15):
   the aggregate's row says how many members are up ("2 of 2 members
   up"), warns of one that is down, shows a member's loop, and unfolds

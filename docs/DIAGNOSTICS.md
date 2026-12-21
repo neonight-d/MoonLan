@@ -156,6 +156,12 @@ overrides with `*`.
 When invoking `diag` from the command line:
 - `--timeout` overrides only the request timeout across both switches and
   routers while keeping SNMPv3 profiles intact.
+- `--snmp-version 3` / `--v3-*` flags in single-device modes (`diag <ip>`,
+  `--port <ip>`, `--fdb <ip>`, `--walk <ip> <oid>`) override the SNMPv3
+  profile only for that target IP; all other switches and routers from
+  `config.yaml` (such as section 7 FDB neighbors) keep their configured
+  profiles. In multi-host modes (`--topology`, `--hosts`, `--stp`,
+  `--loop`, etc.) the override applies globally.
 - `--community` (or `--snmp-version 2c`) forces SNMPv2c for that run and
   cannot be combined with `--snmp-version 3` or `--v3-*` flags.
 - Raw SNMPv3 passphrases are never accepted as CLI arguments (only
