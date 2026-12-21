@@ -1478,14 +1478,49 @@ def merge_lldp_links(
                 a_sw, side_indexes["a"], b_sw, side_indexes["b"], source="both"
             )
             cur_lag = link.get("lag")
-            missing_members = rebuilt["lag"] is not None and (
-                cur_lag is None
-                or not (cur_lag.get("a_members") and cur_lag.get("b_members"))
+            rebuilt_lag = rebuilt["lag"]
+            fills_missing = rebuilt_lag is not None and any(
+                rebuilt_lag.get(f"{side}_members")
+                and not (cur_lag and cur_lag.get(f"{side}_members"))
+                for side in ("a", "b")
             )
-            if was != now or missing_members:
-                link["lag"] = rebuilt["lag"]
+            if was != now or fills_missing:
+                if rebuilt_lag is not None or cur_lag:
+                    merged_lag = dict(rebuilt_lag or {})
+                    if cur_lag:
+                        for key in ("trunk", "a_id", "b_id"):
+                            if key in cur_lag and key not in merged_lag:
+                                merged_lag[key] = cur_lag[key]
+                        for side in ("a", "b"):
+                            if (
+                                side_indexes[side] is None
+                                and cur_lag.get(f"{side}_members")
+                                and not merged_lag.get(f"{side}_members")
+                            ):
+                                merged_lag[f"{side}_members"] = list(
+                                    cur_lag[f"{side}_members"]
+                                )
+                                merged_lag[f"{side}_states"] = list(
+                                    cur_lag.get(f"{side}_states") or []
+                                )
+                    a_m = merged_lag.get("a_members") or []
+                    b_m = merged_lag.get("b_members") or []
+                    if a_m or b_m:
+                        members = a_m if len(a_m) >= len(b_m) else b_m
+                        merged_lag["members"] = members
+                        merged_lag["count"] = len(members)
+                        active_counts = [
+                            sum(merged_lag.get(f"{s}_states") or ())
+                            for s, m in (("a", a_m), ("b", b_m))
+                            if m
+                        ]
+                        if active_counts:
+                            merged_lag["active"] = min(active_counts)
+                    link["lag"] = merged_lag or None
+                else:
+                    link["lag"] = None
                 if (
-                    rebuilt["lag"] is not None
+                    rebuilt_lag is not None
                     or rebuilt["speed_mbps"]
                     or not link.get("speed_mbps")
                 ):

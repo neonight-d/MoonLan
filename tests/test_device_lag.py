@@ -525,6 +525,45 @@ __done({ aSynth, aReadable });
         self.assertEqual(link["lag"]["count"], 2)
         self.assertEqual(link["lag"]["active"], 1)
 
+        # Unindexed side port (None) must preserve previously known members
+        keep_link = {
+            "a": SW,
+            "b": peer,
+            "a_port": "LAG Gi0/15+Gi0/16",
+            "b_port": "?",
+            "speed_mbps": 1000,
+            "source": "fdb",
+            "lag": {
+                "members": ["1/25", "1/26"],
+                "count": 2,
+                "active": 1,
+                "a_members": [],
+                "b_members": ["1/25", "1/26"],
+                "a_states": [],
+                "b_states": [True, False],
+                "trunk": True,
+            },
+        }
+        keep_lldp = {
+            frozenset({SW, peer}): {
+                SW: {
+                    "if_index": -15,
+                    "name": "LAG Gi0/15+Gi0/16",
+                    "matched_by": "name",
+                },
+                peer: {
+                    "if_index": None,
+                    "name": "?",
+                    "matched_by": "remote",
+                },
+            }
+        }
+        merge_lldp_links([keep_link], keep_lldp, {SW: sw_a, peer: sw_b})
+        self.assertEqual(keep_link["lag"]["a_members"], ["Gi0/15", "Gi0/16"])
+        self.assertEqual(keep_link["lag"]["b_members"], ["1/25", "1/26"])
+        self.assertEqual(keep_link["lag"]["b_states"], [True, False])
+        self.assertEqual(keep_link["lag"]["count"], 2)
+
         # _refresh_link_lag must also rescue empty side b_members from live switch_data
         partial_link = {
             **link,

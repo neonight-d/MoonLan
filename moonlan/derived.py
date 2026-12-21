@@ -234,6 +234,8 @@ def lag_state(
         if entry is not None:
             return _copy_lag_entry(entry)
 
+    if not member_names and not port.startswith("LAG "):
+        return None
     by_name = {p.name: p for p in sw.ports.values() if p.name}
     names: list[str] = []
     if member_names:

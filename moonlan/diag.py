@@ -2750,6 +2750,12 @@ async def run_walk(
 
 def _cli_target_ip(args) -> str | None:
     """Target host IP for single-device diag modes, or None for multi-host modes."""
+    for flag in (
+        "topology", "hosts", "stp", "loop", "host",
+        "config", "oui", "skipped", "layout",
+    ):
+        if getattr(args, flag, None):
+            return None
     for attr in ("ip", "port", "fdb"):
         val = getattr(args, attr, None)
         if val:

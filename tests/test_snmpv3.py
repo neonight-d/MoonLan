@@ -1003,6 +1003,21 @@ class SnmpV3IntegrationTest(unittest.IsolatedAsyncioTestCase):
                         diag._SNMP["per_host"]["192.0.2.20"].community, "sw2-comm"
                     )
 
+            # Multi-host flags keep global scope even if a positional ip is present
+            diag.configure_snmp_options(
+                cfg,
+                SimpleNamespace(
+                    ip="192.0.2.10",
+                    topology=True,
+                    snmp_version="3",
+                    v3_user="global-user",
+                    v3_auth_key_file=str(auth),
+                    v3_priv_key_file=str(priv),
+                ),
+            )
+            self.assertEqual(diag._SNMP["default_snmp"].version, "3")
+            self.assertEqual(diag._SNMP["per_host"], {})
+
     async def test_build_map_all_silent_v2c_unchanged_and_v3_mentions_usm(self):
         v2_only = Config()
         v2_only.switches = ["192.0.2.10"]
