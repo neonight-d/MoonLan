@@ -81,7 +81,7 @@ class DeviceLagTopologyApiTest(unittest.TestCase):
         }
         snapshot = copy.deepcopy(raw_state)
         fake_state = mock.MagicMock()
-        fake_state.as_dict.return_value = raw_state
+        fake_state.as_dict.side_effect = lambda: dict(raw_state)
         with (
             mock.patch.object(server.rt, "state", fake_state),
             mock.patch.object(server.rt, "switch_data", {SW: sw}),
@@ -135,6 +135,104 @@ class DeviceLagTopologyApiTest(unittest.TestCase):
         for section in ("pseudo_switches", "offline_groups", "trunk_groups", "bridges"):
             self.assertTrue(topo_deg[section][0]["lag"]["degraded"])
             self.assertEqual(topo_deg[section][0]["lag"]["up"], 1)
+
+    def test_links_and_trunk_groups_stay_in_sync_on_live_flips(self):
+        peer = "192.0.2.20"
+        sw_a = _make_switch(port16_up=True)
+        sw_b = SwitchData(ip=peer, reachable=True, sys_name="sw2.example.test")
+        sw_b.ports[25] = PortInfo(
+            if_index=25, name="1/25", oper_up=True, speed_mbps=1000
+        )
+        sw_b.ports[26] = PortInfo(
+            if_index=26, name="1/26", oper_up=True, speed_mbps=1000
+        )
+        sw_b.ports[-25] = PortInfo(if_index=-25, name="LAG 1/25+1/26", oper_up=False)
+        sw_b.lag_groups = {25: [25, 26]}
+        raw_state = {
+            "switches": [
+                {"ip": SW, "name": "sw1.example.test", "port_prefix": "Gi0/"},
+                {"ip": peer, "name": "sw2.example.test", "port_prefix": "1/"},
+            ],
+            "links": [
+                {
+                    "a": SW,
+                    "b": peer,
+                    "a_port": "LAG Gi0/15+Gi0/16",
+                    "b_port": "LAG 1/25+1/26",
+                    "speed_mbps": 2000,
+                    "source": "both",
+                    "lag": {
+                        "members": ["Gi0/15", "Gi0/16"],
+                        "count": 2,
+                        "active": 2,
+                        "a_members": ["Gi0/15", "Gi0/16"],
+                        "b_members": ["1/25", "1/26"],
+                        "a_states": [True, True],
+                        "b_states": [True, True],
+                        "trunk": True,
+                    },
+                }
+            ],
+            "hosts": [
+                {
+                    "mac": RTR_MAC,
+                    "ip": "198.51.100.1",
+                    "name": "gw.example.test",
+                    "switch": SW,
+                    "port": "LAG Gi0/15+Gi0/16",
+                },
+                {
+                    "mac": PLAIN_MAC,
+                    "ip": "198.51.100.50",
+                    "name": "pc.example.test",
+                    "switch": SW,
+                    "port": "Gi0/5",
+                },
+            ],
+            "trunk_groups": [
+                {"id": f"trunk:{SW}:LAG", "switch": SW, "port": "LAG Gi0/15+Gi0/16"},
+            ],
+            "pseudo_switches": [],
+            "offline_groups": [],
+            "bridges": [],
+            "external_networks": [],
+            "unlocated": [],
+            "stp": None,
+        }
+        snapshot = copy.deepcopy(raw_state)
+        fake_state = mock.MagicMock()
+        fake_state.as_dict.side_effect = lambda: dict(raw_state)
+
+        with (
+            mock.patch.object(server.rt, "state", fake_state),
+            mock.patch.object(server.rt, "switch_data", {SW: sw_a, peer: sw_b}),
+        ):
+            for p16_up, expected_up, expected_degraded in (
+                (False, 1, True),
+                (True, 2, False),
+            ):
+                sw_a.ports[16].oper_up = p16_up
+                resp = call(server.app, "GET", "/api/topology")
+                self.assertEqual(resp.status, 200)
+                topo = resp.json()
+                link = topo["links"][0]
+                host_lag = next(h for h in topo["hosts"] if h["mac"] == RTR_MAC)["lag"]
+                plain_host = next(h for h in topo["hosts"] if h["mac"] == PLAIN_MAC)
+                trunk_lag = topo["trunk_groups"][0]["lag"]
+
+                self.assertEqual(link["lag"]["active"], expected_up)
+                self.assertEqual(link["lag"]["count"], 2)
+                self.assertEqual(link["lag"]["a_states"], [True, p16_up])
+                for node_lag in (host_lag, trunk_lag):
+                    self.assertEqual(node_lag["up"], expected_up)
+                    self.assertEqual(node_lag["total"], 2)
+                    self.assertEqual(node_lag["degraded"], expected_degraded)
+                    self.assertEqual(
+                        [m["up"] for m in node_lag["members"]],
+                        link["lag"]["a_states"],
+                    )
+                self.assertNotIn("lag", plain_host)
+        self.assertEqual(raw_state, snapshot)
 
 
 @unittest.skipUnless(NODE, "node is not installed")

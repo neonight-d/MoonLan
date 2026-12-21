@@ -21,12 +21,13 @@ from .. import __version__, counters, oui
 from ..derived import (
     effective_monitored,
     lag_groups,
+    lag_number,
+    lag_state,
     loop_report,
     rates_hide_age,
     round_or_none,
     sum_known,
     uplink_ports,
-    lag_number,
 )
 from ..housekeeping import resource_usage
 from ..mapping.hosts import mark_recent, merge_db_fields
@@ -392,7 +393,9 @@ async def api_status() -> dict:
     }
 
 
-def _refresh_link_lag(link: dict) -> None:
+def _refresh_link_lag(
+    link: dict, lag_cache: dict[str, dict[str, dict]] | None = None
+) -> None:
     """Recomputes LAG member states, active count and speed from the
     latest port data, so a member going down between topology rebuilds
     is reflected on the edge without waiting for the next scan."""
@@ -403,18 +406,20 @@ def _refresh_link_lag(link: dict) -> None:
     active_counts: list[int] = []
     speeds: dict[str, int] = {}
     for side in ("a", "b"):
-        sw = rt.switch_data.get(link[side])
         names = lag.get(f"{side}_members")
-        if sw is None or not names:
+        if not names:
             continue
-        by_name = {p.name: p for p in sw.ports.values() if p.name}
-        states = [bool(by_name.get(n) and by_name[n].oper_up) for n in names]
-        lag[f"{side}_states"] = states
-        active_counts.append(sum(states))
-        speeds[side] = sum(
-            by_name[n].speed_mbps
-            for n, up in zip(names, states) if up and n in by_name
+        info = lag_state(
+            link[side],
+            link.get(f"{side}_port") or "",
+            member_names=names,
+            cache=lag_cache,
         )
+        if info is None:
+            continue
+        lag[f"{side}_states"] = [m["up"] for m in info["members"]]
+        active_counts.append(info["up"])
+        speeds[side] = info["speed_mbps"]
     if not active_counts:
         return
     lag["active"] = min(active_counts)
@@ -497,33 +502,12 @@ LAG_SECTIONS = (
 )
 
 
-def _switch_lag_map(ip: str) -> dict[str, dict]:
-    sw = rt.switch_data.get(ip)
-    if sw is None:
-        return {}
-    by_name: dict[str, dict] = {}
-    for aggregate, members in lag_groups(sw).items():
-        known = [m for m in sorted(members) if m in sw.ports]
-        if not known:
-            continue
-        items = [
-            {"name": port_name(sw, m), "up": bool(sw.ports[m].oper_up)}
-            for m in known
-        ]
-        up_count = sum(1 for m in items if m["up"])
-        by_name[port_name(sw, aggregate)] = {
-            "members": items,
-            "up": up_count,
-            "total": len(known),
-            "degraded": up_count < len(known),
-        }
-    return by_name
-
-
-def _attach_node_lags(topo: dict) -> None:
+def _attach_node_lags(
+    topo: dict, lag_cache: dict[str, dict[str, dict]] | None = None
+) -> None:
     """Attach LAG member names and up/down state at request time for nodes
     standing on an aggregate port (never into rt.state, omitted on plain ports)."""
-    cache: dict[str, dict[str, dict]] = {}
+    cache = lag_cache if lag_cache is not None else {}
     for section in LAG_SECTIONS:
         if section not in topo:
             continue
@@ -531,14 +515,17 @@ def _attach_node_lags(topo: dict) -> None:
         for node in topo[section]:
             sw_ip = node.get("switch") or ""
             port = node.get("port") or ""
-            if sw_ip and port:
-                by_port = cache.get(sw_ip)
-                if by_port is None:
-                    by_port = cache[sw_ip] = _switch_lag_map(sw_ip)
-                info = by_port.get(port)
+            info = lag_state(sw_ip, port, cache=cache) if sw_ip and port else None
+            if info is not None:
+                payload = {
+                    "members": info["members"],
+                    "up": info["up"],
+                    "total": info["total"],
+                    "degraded": info["degraded"],
+                }
+                nodes.append({**node, "lag": payload})
             else:
-                info = None
-            nodes.append({**node, "lag": info} if info is not None else node)
+                nodes.append(node)
         topo[section] = nodes
 
 
@@ -588,10 +575,11 @@ async def api_topology() -> JSONResponse:
     ]
     # Live trunk load on the edges; recomputed on every request so the
     # periodic UI refresh picks it up without a topology rebuild
+    lag_cache: dict[str, dict[str, dict]] = {}
     links = []
     for link in topo["links"]:
         link = dict(link)
-        _refresh_link_lag(link)
+        _refresh_link_lag(link, lag_cache)
         load = _link_load(link)
         if load:
             link["load"] = load
@@ -599,5 +587,5 @@ async def api_topology() -> JSONResponse:
     topo["links"] = links
     attach_notes(topo, await asyncio.to_thread(rt.db.notes))
     _attach_lag_ids(topo)
-    _attach_node_lags(topo)
+    _attach_node_lags(topo, lag_cache)
     return JSONResponse(topo)

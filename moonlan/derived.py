@@ -170,3 +170,95 @@ def lag_number(ip: str, port: str) -> int | None:
         if if_index < 0 and info.name == port:
             return sw.lag_ids.get(-if_index)
     return None
+
+
+def _copy_lag_entry(entry: dict) -> dict:
+    return {
+        "members": [dict(m) for m in entry["members"]],
+        "up": entry["up"],
+        "total": entry["total"],
+        "degraded": entry["degraded"],
+        "speed_mbps": entry["speed_mbps"],
+    }
+
+
+def switch_lag_states(sw: SwitchData) -> dict[str, dict]:
+    """Aggregate port name -> live member states, counts and active speed."""
+    by_name: dict[str, dict] = {}
+    for aggregate, members in lag_groups(sw).items():
+        known = [m for m in sorted(members) if m in sw.ports]
+        if not known:
+            continue
+        items = [
+            {"name": port_name(sw, m), "up": bool(sw.ports[m].oper_up)}
+            for m in known
+        ]
+        up_count = sum(1 for item in items if item["up"])
+        speed = sum(
+            sw.ports[m].speed_mbps for m in known if sw.ports[m].oper_up
+        )
+        by_name[port_name(sw, aggregate)] = {
+            "members": items,
+            "up": up_count,
+            "total": len(known),
+            "degraded": up_count < len(known),
+            "speed_mbps": speed,
+        }
+    return by_name
+
+
+def lag_state(
+    ip: str,
+    port: str,
+    member_names: list[str] | None = None,
+    *,
+    cache: dict[str, dict[str, dict]] | None = None,
+) -> dict | None:
+    """Live LAG state for `(ip, port)` or explicit `member_names`.
+
+    Returns a fresh dict with `members`, `up`, `total`, `degraded` and
+    `speed_mbps`, or None when the switch is unknown or the port is not
+    an aggregate.
+    """
+    sw = rt.switch_data.get(ip)
+    if sw is None:
+        return None
+    if port:
+        if cache is not None:
+            by_port = cache.get(ip)
+            if by_port is None:
+                by_port = cache[ip] = switch_lag_states(sw)
+        else:
+            by_port = switch_lag_states(sw)
+        entry = by_port.get(port)
+        if entry is not None:
+            return _copy_lag_entry(entry)
+
+    by_name = {p.name: p for p in sw.ports.values() if p.name}
+    names: list[str] = []
+    if member_names:
+        names = list(member_names)
+    elif port.startswith("LAG "):
+        candidates = [part.strip() for part in port[4:].split("+") if part.strip()]
+        if candidates and all(name in by_name for name in candidates):
+            names = candidates
+    if not names:
+        return None
+
+    items = [
+        {"name": name, "up": bool(by_name.get(name) and by_name[name].oper_up)}
+        for name in names
+    ]
+    up_count = sum(1 for item in items if item["up"])
+    speed = sum(
+        by_name[item["name"]].speed_mbps
+        for item in items
+        if item["up"] and item["name"] in by_name
+    )
+    return {
+        "members": items,
+        "up": up_count,
+        "total": len(items),
+        "degraded": up_count < len(items),
+        "speed_mbps": speed,
+    }
