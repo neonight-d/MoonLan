@@ -166,6 +166,25 @@ def _counters_wait_budget() -> float:
     return min(max(rt.config.counters_interval_seconds, 2) / 2, 20)
 
 
+def _ports_needing_speed(sw: SwitchData, oper: dict[int, bool]) -> list[int]:
+    """Positive ifIndexes that just came up or are up with unknown/zero speed."""
+    aggregates = {agg for agg in sw.lag_members.values() if agg > 0}
+    lag_member_set = {m for members in lag_groups(sw).values() for m in members}
+    needed: set[int] = set()
+    for if_index, up in oper.items():
+        if not up or if_index <= 0:
+            continue
+        port = sw.ports.get(if_index)
+        if port is None or (not port.is_physical and if_index not in aggregates):
+            continue
+        if not port.oper_up or port.speed_mbps <= 0:
+            needed.add(if_index)
+            agg = sw.lag_members.get(if_index)
+            if agg and agg > 0 and agg in sw.ports:
+                needed.add(agg)
+    return sorted(needed, key=lambda idx: (idx not in lag_member_set and idx not in aggregates, idx))
+
+
 async def _counters_locked(collector: SnmpCollector, ip: str):
     """A counters poll, waiting briefly if the scan holds this switch.
 
@@ -206,6 +225,23 @@ async def _counters_locked(collector: SnmpCollector, ip: str):
         samples, oper, columns = await counters.collect_samples(
             collector, ip, expected
         )
+        sw = rt.switch_data.get(ip)
+        if sw is not None and oper:
+            need_speed = _ports_needing_speed(sw, oper)
+            refreshed = (
+                await counters.collect_port_speeds(collector, ip, need_speed)
+                if need_speed else {}
+            )
+            sw = rt.switch_data.get(ip)
+            if sw is not None:
+                for if_index, up in oper.items():
+                    port = sw.ports.get(if_index)
+                    if port is not None:
+                        port.oper_up = up
+                for if_index, speed in refreshed.items():
+                    port = sw.ports.get(if_index)
+                    if port is not None and speed > 0:
+                        port.speed_mbps = speed
         # Loop detection rides this cycle rather than the ten-minute
         # scan: a loop is an incident, and one walk of a small vendor
         # branch is what it costs to hear about it within a minute.
@@ -670,21 +706,20 @@ async def run_counters() -> None:
         loop_by_ip = {
             ip: p[3] for ip, p in polls.items() if p[3] is not None
         }
-    for ip, samples in samples_by_ip.items():
-        if not samples:
-            continue
+    for ip in dict.fromkeys((*samples_by_ip, *oper_by_ip)):
         sw = rt.switch_data.get(ip)
         oper = oper_by_ip.get(ip) or {}
-        if not oper and sw is not None:
-            # demo mode drives the port states directly in switch_data
-            oper = {p.if_index: p.oper_up for p in sw.ports.values()}
-        if sw is not None:
-            # fresh port states at the counters cadence: LAG degradation
-            # and the ports panel must not wait for the next full scan
+        if sw is not None and oper:
             for if_index, up in oper.items():
                 port = sw.ports.get(if_index)
                 if port is not None:
                     port.oper_up = up
+        samples = samples_by_ip.get(ip)
+        if not samples:
+            continue
+        if not oper and sw is not None:
+            # demo mode drives the port states directly in switch_data
+            oper = {p.if_index: p.oper_up for p in sw.ports.values()}
         speeds = (
             {p.if_index: p.speed_mbps for p in sw.ports.values()}
             if sw is not None else None

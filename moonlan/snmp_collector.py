@@ -62,6 +62,7 @@ OID_IF_NAME = "1.3.6.1.2.1.31.1.1.1.1"        # ifName.<ifIndex>
 OID_IF_OPER_STATUS = "1.3.6.1.2.1.2.2.1.8"    # 1=up, 2=down
 OID_IF_LAST_CHANGE = "1.3.6.1.2.1.2.2.1.9"    # ifLastChange, TimeTicks
 OID_IF_HIGH_SPEED = "1.3.6.1.2.1.31.1.1.1.15" # Mbit/s
+OID_IF_SPEED = "1.3.6.1.2.1.2.2.1.5"          # ifSpeed (32-bit, bits/s)
 OID_BRIDGE_ADDRESS = "1.3.6.1.2.1.17.1.1.0"   # dot1dBaseBridgeAddress
 OID_PORT_IFINDEX = "1.3.6.1.2.1.17.1.4.1.2"   # dot1dBasePortIfIndex.<port>
 OID_FDB_PORT = "1.3.6.1.2.1.17.4.3.1.2"       # dot1dTpFdbPort.<6-byte MAC>
@@ -1132,6 +1133,11 @@ class SnmpCollector:
             for (host, oid), record in sorted(self._dead_oids.items())
             if record.skip_until > self._cycle
         ]
+
+    def is_oid_paused(self, host: str, oid: str) -> bool:
+        """True while dead-OID cooldown is active for `(host, oid)`."""
+        record = (getattr(self, "_dead_oids", None) or {}).get((host, oid))
+        return bool(record is not None and record.skip_until > getattr(self, "_cycle", 0))
 
     def _skipping(self, host: str, oid: str) -> bool:
         """Is this OID on pause — and, if the pause is over, say so.

@@ -16,11 +16,14 @@ from __future__ import annotations
 import logging
 import time
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from .snmp_collector import (
+    OID_IF_HIGH_SPEED,
     OID_IF_LAST_CHANGE,
     OID_IF_OPER_STATUS,
+    OID_IF_SPEED,
     SnmpCollector,
 )
 
@@ -306,6 +309,19 @@ async def collect_samples(
 
     async for suffix, value in collector._walk(host, OID_IF_OPER_STATUS):
         oper[suffix[0]] = int(value) == 1
+    oper_status = collector.last_walk_status(host, OID_IF_OPER_STATUS)
+    if expected and oper_status.truncated:
+        missing_oper = sorted(
+            i for i in expected - set(oper) if i > 0
+        )
+        for if_index in missing_oper[:MAX_GAP_GETS]:
+            value = await collector._get(host, f"{OID_IF_OPER_STATUS}.{if_index}")
+            if value is None:
+                continue
+            try:
+                oper[if_index] = int(value) == 1
+            except (TypeError, ValueError):
+                continue
     async for suffix, value in collector._walk(host, OID_IF_LAST_CHANGE):
         sample(suffix[0]).last_change = int(value)
 
@@ -325,6 +341,61 @@ async def collect_samples(
             "; ".join(f"{c}: {columns[c].verdict()}" for c in sorted(partial)),
         )
     return samples, oper, columns
+
+
+def _parse_positive_int(raw) -> int:
+    if raw is None:
+        return 0
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, value)
+
+
+async def collect_port_speeds(
+    collector: SnmpCollector, host: str, if_indexes: Iterable[int]
+) -> dict[int, int]:
+    """Targeted speed refresh (Mbit/s) for specific positive ifIndexes.
+
+    Prefers 64-bit `ifHighSpeed` (Mbit/s) and falls back to 32-bit
+    `ifSpeed` (bits/s -> Mbit/s) when missing or zero, respecting
+    dead-OID pause state on the collector.
+    """
+    unique: list[int] = []
+    seen: set[int] = set()
+    for raw_index in if_indexes:
+        if raw_index <= 0 or raw_index in seen:
+            continue
+        seen.add(raw_index)
+        unique.append(raw_index)
+        if len(unique) >= MAX_GAP_GETS:
+            break
+    if not unique:
+        return {}
+
+    is_paused = getattr(collector, "is_oid_paused", None)
+    hc_paused = bool(is_paused(host, OID_IF_HIGH_SPEED)) if callable(is_paused) else False
+    s32_paused = bool(is_paused(host, OID_IF_SPEED)) if callable(is_paused) else False
+    if hc_paused and s32_paused:
+        return {}
+
+    speeds: dict[int, int] = {}
+    for if_index in unique:
+        speed_mbps = 0
+        if not hc_paused:
+            speed_mbps = _parse_positive_int(
+                await collector._get(host, f"{OID_IF_HIGH_SPEED}.{if_index}")
+            )
+        if not speed_mbps and not s32_paused:
+            bps = _parse_positive_int(
+                await collector._get(host, f"{OID_IF_SPEED}.{if_index}")
+            )
+            if bps >= 1_000_000:
+                speed_mbps = bps // 1_000_000
+        if speed_mbps > 0:
+            speeds[if_index] = speed_mbps
+    return speeds
 
 
 def _column_unfilled(samples: dict[int, Sample], column: str) -> bool:
