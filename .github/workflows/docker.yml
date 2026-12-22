@@ -48,7 +48,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
