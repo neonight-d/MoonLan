@@ -346,5 +346,5 @@ MIT — см. **[LICENSE](LICENSE)**.
 ## Благодарности
 
 Разработка с участием ИИ: создано с помощью 
-[Claude Code](https://github.com/anthropics/claude-code) от [Anthropic](https://www.anthropic.com/)
+[Claude Code](https://github.com/anthropics/claude-code) от [Anthropic](https://www.anthropic.com/),
 [Gemini](https://gemini.google.com) и Google Antigravity от [Google](https://about.google)
