@@ -337,4 +337,6 @@ Network maps are useful only when they distinguish **observation from inference*
 
 ## Acknowledgments
 
-AI-Assisted Development: Built with [Claude Code](https://github.com/anthropics/claude-code) by [Anthropic](https://www.anthropic.com/)
+AI-Assisted Development: Built with 
+[Claude Code](https://github.com/anthropics/claude-code) by [Anthropic](https://www.anthropic.com/)
+[Gemini](https://gemini.google.com) and Google Antigravity by [Google](https://about.google)
