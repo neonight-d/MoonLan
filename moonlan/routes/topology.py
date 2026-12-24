@@ -512,31 +512,100 @@ LAG_SECTIONS = (
 )
 
 
+def _collect_link_lags(links: list[dict]) -> dict[tuple[str, str], dict]:
+    """Best known live LAG member states per `(switch_ip, port_name)` from
+    refreshed inter-switch links (keeps the largest member list)."""
+    collected: dict[tuple[str, str], dict] = {}
+    for link in links:
+        lag = link.get("lag")
+        if not lag:
+            continue
+        for side in ("a", "b"):
+            side_port = link.get(f"{side}_port") or ""
+            members = lag.get(f"{side}_members") or []
+            states = lag.get(f"{side}_states") or []
+            if not side_port or not members or len(members) != len(states):
+                continue
+            up = sum(1 for s in states if s)
+            total = len(states)
+            key = (link[side], side_port)
+            existing = collected.get(key)
+            if existing is None or total > existing["total"]:
+                collected[key] = {
+                    "members": [
+                        {"name": name, "up": bool(state)}
+                        for name, state in zip(members, states)
+                    ],
+                    "up": up,
+                    "total": total,
+                    "degraded": up < total,
+                }
+    return collected
+
+
+def _resolve_node_lag(
+    sw_ip: str,
+    port: str,
+    cache: dict[str, dict[str, dict]],
+    link_lags: dict[tuple[str, str], dict],
+) -> dict | None:
+    if not sw_ip or not port:
+        return None
+    info = lag_state(sw_ip, port, cache=cache)
+    from_link = link_lags.get((sw_ip, port))
+    chosen = info
+    if from_link is not None and (
+        chosen is None or len(from_link["members"]) > len(chosen["members"])
+    ):
+        chosen = from_link
+    if chosen is None:
+        return None
+    return {
+        "members": [dict(m) for m in chosen["members"]],
+        "up": chosen["up"],
+        "total": chosen["total"],
+        "degraded": chosen["degraded"],
+    }
+
+
 def _attach_node_lags(
-    topo: dict, lag_cache: dict[str, dict[str, dict]] | None = None
+    topo: dict,
+    lag_cache: dict[str, dict[str, dict]] | None = None,
+    link_lags: dict[tuple[str, str], dict] | None = None,
 ) -> None:
     """Attach LAG member names and up/down state at request time for nodes
     standing on an aggregate port (never into rt.state, omitted on plain ports)."""
     cache = lag_cache if lag_cache is not None else {}
+    links_map = link_lags if link_lags is not None else {}
     for section in LAG_SECTIONS:
         if section not in topo:
             continue
         nodes = []
         for node in topo[section]:
-            sw_ip = node.get("switch") or ""
-            port = node.get("port") or ""
-            info = lag_state(sw_ip, port, cache=cache) if sw_ip and port else None
-            if info is not None:
-                payload = {
-                    "members": info["members"],
-                    "up": info["up"],
-                    "total": info["total"],
-                    "degraded": info["degraded"],
-                }
-                nodes.append({**node, "lag": payload})
-            else:
-                nodes.append(node)
+            payload = _resolve_node_lag(
+                node.get("switch") or "",
+                node.get("port") or "",
+                cache,
+                links_map,
+            )
+            nodes.append({**node, "lag": payload} if payload is not None else node)
         topo[section] = nodes
+    if "switches" in topo:
+        switches = []
+        for sw in topo["switches"]:
+            attached = sw.get("attached")
+            if isinstance(attached, dict):
+                payload = _resolve_node_lag(
+                    attached.get("switch") or "",
+                    attached.get("port") or "",
+                    cache,
+                    links_map,
+                )
+                if payload is not None:
+                    switches.append({**sw, "attached": {**attached, "lag": payload}})
+                    continue
+            switches.append(sw)
+        topo["switches"] = switches
 
 
 @router.get("/api/topology")
@@ -595,7 +664,8 @@ async def api_topology() -> JSONResponse:
             link["load"] = load
         links.append(link)
     topo["links"] = links
+    link_lags = _collect_link_lags(links)
     attach_notes(topo, await asyncio.to_thread(rt.db.notes))
     _attach_lag_ids(topo)
-    _attach_node_lags(topo, lag_cache)
+    _attach_node_lags(topo, lag_cache, link_lags)
     return JSONResponse(topo)

@@ -236,6 +236,129 @@ class DeviceLagTopologyApiTest(unittest.TestCase):
                 self.assertNotIn("lag", plain_host)
         self.assertEqual(raw_state, snapshot)
 
+    def test_stale_host_and_narrowed_lag_members_and_stub_attached(self):
+        peer = "192.0.2.20"
+        stub_ip = "192.0.2.30"
+        stale_mac = "02:aa:bb:cc:dd:77"
+        sw_a = _make_switch(port16_up=False)
+        sw_b = SwitchData(ip=peer, reachable=True, sys_name="sw2.example.test")
+        sw_b.ports[25] = PortInfo(
+            if_index=25, name="1/25", oper_up=True, speed_mbps=1000
+        )
+        sw_b.ports[26] = PortInfo(
+            if_index=26, name="1/26", oper_up=True, speed_mbps=1000
+        )
+        sw_b.ports[-25] = PortInfo(if_index=-25, name="LAG 1/25+1/26", oper_up=False)
+        sw_b.lag_groups = {25: [25, 26]}
+        raw_state = {
+            "switches": [
+                {"ip": SW, "name": "sw1.example.test", "port_prefix": "Gi0/"},
+                {"ip": peer, "name": "sw2.example.test", "port_prefix": "1/"},
+                {
+                    "ip": stub_ip,
+                    "name": stub_ip,
+                    "state": "never",
+                    "attached": {"switch": SW, "port": "LAG Gi0/15+Gi0/16"},
+                },
+            ],
+            "links": [
+                {
+                    "a": SW,
+                    "b": peer,
+                    "a_port": "LAG Gi0/15+Gi0/16",
+                    "b_port": "LAG 1/25+1/26",
+                    "speed_mbps": 1000,
+                    "source": "both",
+                    "lag": {
+                        "members": ["Gi0/15", "Gi0/16"],
+                        "count": 2,
+                        "active": 1,
+                        "a_members": ["Gi0/15", "Gi0/16"],
+                        "b_members": ["1/25", "1/26"],
+                        "a_states": [True, False],
+                        "b_states": [True, True],
+                        "trunk": True,
+                    },
+                }
+            ],
+            "hosts": [
+                {
+                    "mac": stale_mac,
+                    "ip": "198.51.100.77",
+                    "name": "quiet.example.test",
+                    "switch": SW,
+                    "port": "LAG Gi0/15+Gi0/16",
+                    "stale": True,
+                }
+            ],
+            "trunk_groups": [
+                {"id": f"trunk:{SW}:LAG", "switch": SW, "port": "LAG Gi0/15+Gi0/16"},
+            ],
+            "pseudo_switches": [],
+            "offline_groups": [],
+            "bridges": [],
+            "external_networks": [],
+            "unlocated": [],
+            "stp": None,
+        }
+        snapshot = copy.deepcopy(raw_state)
+        fake_state = mock.MagicMock()
+        fake_state.as_dict.side_effect = lambda: dict(raw_state)
+
+        with (
+            mock.patch.object(server.rt, "state", fake_state),
+            mock.patch.object(server.rt, "switch_data", {SW: sw_a, peer: sw_b}),
+        ):
+            # Case 1: degraded 1/2 -> stale host, trunk_group, stub attached match link
+            resp = call(server.app, "GET", "/api/topology")
+            self.assertEqual(resp.status, 200)
+            topo = resp.json()
+            stale_host = topo["hosts"][0]
+            stub_sw = next(s for s in topo["switches"] if s["ip"] == stub_ip)
+            expected_deg = {
+                "members": [
+                    {"name": "Gi0/15", "up": True},
+                    {"name": "Gi0/16", "up": False},
+                ],
+                "up": 1,
+                "total": 2,
+                "degraded": True,
+            }
+            self.assertEqual(stale_host["lag"], expected_deg)
+            self.assertEqual(topo["trunk_groups"][0]["lag"], expected_deg)
+            self.assertEqual(stub_sw["attached"]["lag"], expected_deg)
+            self.assertEqual(topo["links"][0]["lag"]["a_states"], [True, False])
+
+            # Case 2: IEEE8023-LAG-MIB drops the down member from sw_a.lag_members,
+            # leaving only Gi0/15 (up), while the link still knows both members.
+            sw_a.lag_groups = {}
+            sw_a.lag_members = {15: 90}
+            sw_a.ports[90] = PortInfo(
+                if_index=90, name="LAG Gi0/15+Gi0/16", oper_up=True, speed_mbps=1000
+            )
+            resp_narrow = call(server.app, "GET", "/api/topology")
+            self.assertEqual(resp_narrow.status, 200)
+            topo_narrow = resp_narrow.json()
+            self.assertEqual(topo_narrow["hosts"][0]["lag"], expected_deg)
+            self.assertEqual(topo_narrow["trunk_groups"][0]["lag"], expected_deg)
+            stub_narrow = next(s for s in topo_narrow["switches"] if s["ip"] == stub_ip)
+            self.assertEqual(stub_narrow["attached"]["lag"], expected_deg)
+
+            # Case 3: recovered 2/2
+            sw_a.lag_members = {15: 90, 16: 90}
+            sw_a.ports[16].oper_up = True
+            resp_ok = call(server.app, "GET", "/api/topology")
+            self.assertEqual(resp_ok.status, 200)
+            topo_ok = resp_ok.json()
+            self.assertFalse(topo_ok["hosts"][0]["lag"]["degraded"])
+            self.assertEqual(topo_ok["hosts"][0]["lag"]["up"], 2)
+            self.assertFalse(topo_ok["trunk_groups"][0]["lag"]["degraded"])
+            stub_ok = next(s for s in topo_ok["switches"] if s["ip"] == stub_ip)
+            self.assertFalse(stub_ok["attached"]["lag"]["degraded"])
+
+        # rt.state untouched
+        self.assertEqual(raw_state, snapshot)
+
 
 @unittest.skipUnless(NODE, "node is not installed")
 class DeviceLagWebTest(unittest.TestCase):
@@ -689,6 +812,171 @@ __done({
         # Empty member list keeps the "LAG" fallback
         self.assertEqual(out["empty"]["aText"], "LAG")
         self.assertEqual(out["empty"]["bText"], "LAG")
+
+    def test_stale_host_and_stub_edge_show_degraded_lag_and_recover(self):
+        stale_mac = "02:aa:bb:cc:dd:77"
+        stub_ip = "192.0.2.30"
+        make_topo = lambda degraded: {
+            "switches": [
+                {
+                    "ip": SW,
+                    "name": "sw1.example.test",
+                    "port_prefix": "Gi0/",
+                    "state": "fresh",
+                },
+                {
+                    "ip": stub_ip,
+                    "name": stub_ip,
+                    "state": "never",
+                    "attached": {
+                        "switch": SW,
+                        "port": "LAG Gi0/15+Gi0/16",
+                        "lag": {
+                            "members": [
+                                {"name": "Gi0/15", "up": True},
+                                {"name": "Gi0/16", "up": not degraded},
+                            ],
+                            "up": 1 if degraded else 2,
+                            "total": 2,
+                            "degraded": degraded,
+                        },
+                    },
+                },
+            ],
+            "links": [],
+            "hosts": [
+                {
+                    "mac": stale_mac,
+                    "ip": "198.51.100.77",
+                    "name": "quiet.example.test",
+                    "switch": SW,
+                    "port": "LAG Gi0/15+Gi0/16",
+                    "stale": True,
+                    "lag": {
+                        "members": [
+                            {"name": "Gi0/15", "up": True},
+                            {"name": "Gi0/16", "up": not degraded},
+                        ],
+                        "up": 1 if degraded else 2,
+                        "total": 2,
+                        "degraded": degraded,
+                    },
+                }
+            ],
+            "pseudo_switches": [],
+            "offline_groups": [],
+            "trunk_groups": [],
+            "bridges": [],
+            "external_networks": [],
+            "unlocated": [],
+        }
+        script = DOM + r"""
+localStorage.setItem(PORT_LABELS_KEY, "all");
+localStorage.setItem(PORT_NUMBERS_KEY, "1");
+portLabelMode = "all";
+portNumbersOnly = true;
+
+const inspect = (topo, language) => {
+  lang = language;
+  topology = topo;
+  const { edges } = buildGraphData();
+  const byId = Object.fromEntries(edges.map((e) => [e.id, e]));
+  const staleEdge = byId["hostedge:" + __DATA.staleMac];
+  const stubEdge = byId["stubedge:" + __DATA.stubIp];
+  const stalePe = portEdges.get(staleEdge.id);
+  const stubPe = portEdges.get(stubEdge.id);
+  const at = staleEdge.portAt["sw:" + __DATA.sw];
+  network = __visNetwork({
+    getScale: () => 1,
+    getViewPosition: () => ({ x: 0, y: 0 }),
+    DOMtoCanvas: (p) => p,
+    getSelectedNodes: () => ["host:" + __DATA.staleMac],
+    getSelectedEdges: () => [],
+    getPositions: () => ({
+      ["sw:" + __DATA.sw]: { x: 0, y: 0 },
+      ["host:" + __DATA.staleMac]: { x: 200, y: 0 },
+      ["sw:" + __DATA.stubIp]: { x: 0, y: 200 },
+    }),
+    getBoundingBox: () => ({ left: -15, right: 15, top: -15, bottom: 15 }),
+    findNode: () => [],
+    getConnectedEdges: () => [staleEdge.id, stubEdge.id],
+    body: {
+      edges: {
+        [staleEdge.id]: { edgeType: { getPoint: (t) => ({ x: t * 200, y: 0 }) } },
+        [stubEdge.id]: { edgeType: { getPoint: (t) => ({ x: 0, y: t * 200 }) } },
+      },
+    },
+  });
+  const drawn = [];
+  const ctx = {
+    font: "", textAlign: "", textBaseline: "", fillStyle: "", strokeStyle: "", lineWidth: 1,
+    save() {}, restore() {},
+    measureText: (s) => ({ width: String(s).length * 7 }),
+    beginPath() {}, moveTo() {}, lineTo() {}, stroke() { drawn.push("stroke"); },
+    arcTo() {}, fill() { drawn.push(["fill", ctx.fillStyle]); },
+    quadraticCurveTo() {}, closePath() {},
+    fillText(text) { drawn.push(["text", text]); },
+  };
+  portTagPlacement = { key: "", tags: [] };
+  drawPortTags(ctx);
+  return {
+    warnColor: colors.warn,
+    staleColor: staleEdge.color.color,
+    staleDashes: staleEdge.dashes,
+    staleLabel: staleEdge.label,
+    staleWarn: !!stalePe.warn,
+    staleParts: portTagParts(at.port, at.members, at.prefix, true, at.states),
+    stubColor: stubEdge.color.color,
+    stubDashes: stubEdge.dashes,
+    stubLabel: stubEdge.label,
+    stubWarn: !!stubPe.warn,
+    drawn,
+  };
+};
+
+__done({
+  degRu: inspect(__DATA.deg, "ru"),
+  degEn: inspect(__DATA.deg, "en"),
+  recovered: inspect(__DATA.ok, "ru"),
+});
+"""
+        out = run_page(
+            script,
+            {
+                "sw": SW,
+                "staleMac": stale_mac,
+                "stubIp": stub_ip,
+                "deg": make_topo(True),
+                "ok": make_topo(False),
+            },
+        )
+        self.assertEqual(out["degRu"]["staleColor"], out["degRu"]["warnColor"])
+        self.assertEqual(out["degRu"]["staleDashes"], [6, 4])
+        self.assertEqual(out["degRu"]["staleLabel"], "1 из 2")
+        self.assertEqual(out["degEn"]["staleLabel"], "1 of 2")
+        self.assertTrue(out["degRu"]["staleWarn"])
+        self.assertEqual(
+            out["degRu"]["staleParts"],
+            [
+                {"text": "15", "down": False},
+                {"text": ",", "down": False},
+                {"text": "16", "down": True},
+            ],
+        )
+        self.assertIn("stroke", out["degRu"]["drawn"])
+        self.assertIn(["fill", out["degRu"]["warnColor"]], out["degRu"]["drawn"])
+        self.assertEqual(out["degRu"]["stubColor"], out["degRu"]["warnColor"])
+        self.assertEqual(out["degRu"]["stubLabel"], "1 из 2")
+        self.assertTrue(out["degRu"]["stubWarn"])
+
+        # Recovery resets stale host back to dashed [3, 3], green tag, no strikethrough
+        self.assertEqual(out["recovered"]["staleDashes"], [3, 3])
+        self.assertEqual(out["recovered"]["staleLabel"], "")
+        self.assertFalse(out["recovered"]["staleWarn"])
+        self.assertNotIn("stroke", out["recovered"]["drawn"])
+        self.assertEqual(out["recovered"]["stubDashes"], [5, 4])
+        self.assertEqual(out["recovered"]["stubLabel"], "")
+        self.assertFalse(out["recovered"]["stubWarn"])
 
 
 if __name__ == "__main__":

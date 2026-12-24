@@ -5150,7 +5150,7 @@ function buildGraphData() {
         color: { color: colors.moon, opacity: 0.5 },
         width: 2,
         dashes: [5, 4],
-      }, sw.attached.switch, sw.attached.port));
+      }, sw.attached.switch, sw.attached.port, sw.attached.lag));
     }
   }
 
