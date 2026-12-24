@@ -93,15 +93,19 @@ snmp:
   # dead_oid_strikes выключает правило.
   dead_oid_strikes: 3
   dead_oid_cooldown_scans: 30
-  # SNMPv3 authPriv (optional, default version: "2c"). Only SHA-256 +
-  # AES-128 / AES-256 are accepted; keys live in 0600 files (*_file) or
-  # environment variables (*_env), never plaintext in config.yaml.
-  # SNMPv3 authPriv (опционально, по умолчанию version: "2c"). Только
-  # SHA-256 и AES-128 / AES-256; ключи — в файлах с правами 0600 (*_file)
-  # или переменных окружения (*_env), без открытого текста в config.yaml.
+  # SNMPv3 authPriv (optional, default version: "2c"). auth_protocol:
+  # SHA-256 (default), SHA-384, SHA-512, or opt-in legacy SHA-1 (emits a
+  # warning in diag --config and startup logs). priv_protocol: AES-128 or
+  # AES-256. MD5, DES, noAuthNoPriv, and plaintext keys are rejected.
+  # Keys live in 0600 files (*_file) or environment variables (*_env).
+  # SNMPv3 authPriv (опционально, по умолчанию version: "2c").
+  # auth_protocol: SHA-256 (по умолчанию), SHA-384, SHA-512 или
+  # опциональный legacy SHA-1 (с предупреждением в diag --config и логе
+  # старта). priv_protocol: AES-128 / AES-256. MD5, DES, noAuthNoPriv и
+  # открытые ключи запрещены; ключи — в файлах 0600 (*_file) или env (*_env).
   # version: "3"
   # username: snmp-ro
-  # auth_protocol: SHA-256
+  # auth_protocol: SHA-256       # SHA-256 (default), SHA-384, SHA-512, SHA-1 (legacy)
   # priv_protocol: AES-128       # or AES-256 / или AES-256
   # auth_key_file: /etc/moonlan/secrets/snmp_auth.key
   # priv_key_file: /etc/moonlan/secrets/snmp_priv.key

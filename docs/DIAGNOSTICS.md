@@ -5,7 +5,7 @@ python -m moonlan.diag <switch_ip> [--community public] [--timeout 2]
 python -m moonlan.diag <switch_ip> --snmp-version 3 --v3-user snmp-ro \
   --v3-auth-key-file /etc/moonlan/secrets/auth.key \
   --v3-priv-key-file /etc/moonlan/secrets/priv.key \
-  [--v3-auth-protocol SHA-256] [--v3-priv-protocol AES-128|AES-256]
+  [--v3-auth-protocol SHA-256|SHA-384|SHA-512|SHA-1] [--v3-priv-protocol AES-128|AES-256]
 ```
 
 Prints everything MoonLan sees on the device via SNMP: interfaces,
@@ -149,9 +149,11 @@ administrator with neither TOTP nor a key.
 
 The last tables it prints show the effective SNMP settings every switch
 and (when configured) router is actually polled with — protocol version
-(`2c` / `3`), timeouts, budgets, algorithms (`SHA-256/AES-128` or
-`AES-256`), and any fail-closed configuration error — marking per-host
-overrides with `*`.
+(`2c` / `3`), timeouts, budgets, algorithms (`SHA-256`, `SHA-384`,
+`SHA-512`, or legacy `SHA-1` with `AES-128` / `AES-256`), and any
+fail-closed configuration error — marking per-host overrides with `*`.
+When legacy `SHA-1` is active on any resolved host (or in `diag` CLI
+flags), a warning is printed without exposing usernames or secrets.
 
 When invoking `diag` from the command line:
 - `--timeout` overrides only the request timeout across both switches and

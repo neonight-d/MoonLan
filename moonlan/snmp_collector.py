@@ -67,6 +67,9 @@ from pysnmp.hlapi.v3arch.asyncio import (  # noqa: E402
     usmAesCfb128Protocol,
     usmAesCfb256Protocol,
     usmHMAC192SHA256AuthProtocol,
+    usmHMAC256SHA384AuthProtocol,
+    usmHMAC384SHA512AuthProtocol,
+    usmHMACSHAAuthProtocol,
     walk_cmd,
 )
 
@@ -150,7 +153,10 @@ SILENCE_CONFIG = "config"          # fail-closed: invalid/incomplete SNMP config
 SILENCE_USM = "usm"                # SNMPv3 USM auth/priv/time error
 
 _AUTH_PROTOCOLS = {
+    "SHA-1": usmHMACSHAAuthProtocol,
     "SHA-256": usmHMAC192SHA256AuthProtocol,
+    "SHA-384": usmHMAC256SHA384AuthProtocol,
+    "SHA-512": usmHMAC384SHA512AuthProtocol,
 }
 _PRIV_PROTOCOLS = {
     "AES-128": usmAesCfb128Protocol,
@@ -198,7 +204,7 @@ def _usm_error_reason(error_text: str) -> str:
     if "wrongdigest" in low or "wrong snmp pdu digest" in low:
         return (
             "SNMPv3 USM authentication failed (WrongDigest) — check "
-            "auth_key and auth_protocol (SHA-256)"
+            "auth_key and auth_protocol (SHA-256 / SHA-384 / SHA-512 / SHA-1)"
         )
     if "unknownusername" in low or "unknown usm user" in low:
         return (
@@ -254,7 +260,7 @@ async def diagnose_silence(
             return SILENCE_USM, (
                 "the host answers ping but says nothing to SNMPv3 sysDescr "
                 "either — check USM username, auth/priv keys, protocols "
-                "(SHA-256/AES), or whether SNMPv3 is enabled on the device"
+                "(SHA-*/AES), or whether SNMPv3 is enabled on the device"
             )
         return SILENCE_COMMUNITY, (
             "the host answers ping but says nothing to sysDescr either — "

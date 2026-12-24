@@ -355,6 +355,12 @@ class SnmpV3ConfigTest(unittest.TestCase):
                 f"    priv_protocol: DES\n"
                 f"    auth_key_file: {open_key}\n"
                 f"    priv_key_file: {ok_key}\n"
+                f"  - ip: 192.0.2.34\n"
+                f"    version: 3\n"
+                f"    username: u4\n"
+                f"    auth_protocol: SHA-1\n"
+                f"    priv_protocol: AES-128\n"
+                f"    auth_key_file: {ok_key}\n"
                 f"  - ip: 192.0.2.32\n"
                 f"    version: 3\n"
                 f"    username: u3\n"
@@ -370,7 +376,8 @@ class SnmpV3ConfigTest(unittest.TestCase):
                 f"    auth_key_file: {ok_key}\n",
             )
             # Misconfigured hosts stay in cfg.switches / cfg.routers with error set
-            for ip in ("192.0.2.30", "192.0.2.31", "192.0.2.32", "192.0.2.33"):
+            # (192.0.2.31 fails closed due to DES and 0644; 192.0.2.34 lacks priv_key)
+            for ip in ("192.0.2.30", "192.0.2.31", "192.0.2.32", "192.0.2.33", "192.0.2.34"):
                 self.assertIn(ip, cfg.switches)
                 h = cfg.host_snmp(ip)
                 self.assertTrue(h.error, ip)
@@ -419,6 +426,7 @@ def _v3_host(
     priv_key: str,
     *,
     username: str = "netmon",
+    auth_protocol: str = "SHA-256",
     priv_protocol: str = "AES-128",
 ) -> HostSnmp:
     return HostSnmp(
@@ -432,7 +440,7 @@ def _v3_host(
             username=username,
             auth_key=SecretValue(auth_key),
             priv_key=SecretValue(priv_key),
-            auth_protocol="SHA-256",
+            auth_protocol=auth_protocol,
             priv_protocol=priv_protocol,
         ),
         error="",
@@ -904,7 +912,7 @@ class SnmpV3IntegrationTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(prof.v3.priv_protocol, "AES-256")
             self.assertEqual(diag._SNMP["per_host"], {})
 
-            # Fail-closed on weak protocol or conflicting CLI flags
+            # Fail-closed on weak protocol (DES/MD5) or conflicting CLI flags
             with self.assertRaises(ValueError):
                 diag.configure_snmp_options(
                     cfg,
@@ -913,7 +921,20 @@ class SnmpV3IntegrationTest(unittest.IsolatedAsyncioTestCase):
                         v3_user="cli-user",
                         v3_auth_key_file=str(auth),
                         v3_priv_key_file=str(priv),
+                        v3_auth_protocol="SHA-1",
                         v3_priv_protocol="DES",
+                    ),
+                )
+            with self.assertRaises(ValueError):
+                diag.configure_snmp_options(
+                    cfg,
+                    SimpleNamespace(
+                        snmp_version="3",
+                        v3_user="cli-user",
+                        v3_auth_key_file=str(auth),
+                        v3_priv_key_file=str(priv),
+                        v3_auth_protocol="MD5",
+                        v3_priv_protocol="AES-128",
                     ),
                 )
             with self.assertRaises(ValueError):
@@ -1108,6 +1129,223 @@ class SnmpV3IntegrationTest(unittest.IsolatedAsyncioTestCase):
                 (DeprecationWarning, "generic deprecation"),
             ],
         )
+
+    def test_auth_protocols_normalization_and_legacy_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            auth = root / "auth.key"
+            priv = root / "priv.key"
+            bad = root / "bad.key"
+            for path, text, mode in (
+                (auth, "auth-secret-0123", 0o600),
+                (priv, "priv-secret-4567", 0o600),
+                (bad, "bad-secret-99999", 0o644),
+            ):
+                path.write_text(text, encoding="utf-8")
+                os.chmod(path, mode)
+
+            # Hyphenated and hyphenless forms normalize uniformly
+            cases = [
+                ("192.0.2.40", "sha-1", "aes128", "SHA-1", "AES-128"),
+                ("192.0.2.41", "SHA1", "AES-256", "SHA-1", "AES-256"),
+                ("192.0.2.42", "sha-384", "aes-128", "SHA-384", "AES-128"),
+                ("192.0.2.43", "SHA384", "AES256", "SHA-384", "AES-256"),
+                ("192.0.2.44", "sha-512", "aes-128", "SHA-512", "AES-128"),
+                ("192.0.2.45", "SHA512", "AES256", "SHA-512", "AES-256"),
+                ("192.0.2.46", "SHA256", "AES-128", "SHA-256", "AES-128"),
+            ]
+            switches_yaml = "\n".join(
+                f"  - ip: {ip}\n"
+                f"    version: 3\n"
+                f"    username: user-{ip.rsplit('.', 1)[-1]}\n"
+                f"    auth_protocol: {ap}\n"
+                f"    priv_protocol: {pp}\n"
+                f"    auth_key_file: {auth}\n"
+                f"    priv_key_file: {priv}"
+                for ip, ap, pp, _, _ in cases
+            )
+            cfg_file = root / "config.yaml"
+            cfg_file.write_text(
+                f"db_path: {root / 'm.db'}\n"
+                "switches:\n"
+                f"{switches_yaml}\n"
+                "  - ip: 192.0.2.47\n"
+                "    version: 3\n"
+                "    username: bad-sha1-user\n"
+                "    auth_protocol: SHA-1\n"
+                "    priv_protocol: DES\n"
+                f"    auth_key_file: {bad}\n"
+                f"    priv_key_file: {priv}\n"
+                # L3 switch listed in both switches and routers: switch_snmp wins,
+                # deduplicated to one entry.
+                "  - ip: 192.0.2.50\n"
+                "    version: 3\n"
+                "    username: l3-sw-user\n"
+                "    auth_protocol: SHA-1\n"
+                f"    auth_key_file: {auth}\n"
+                f"    priv_key_file: {priv}\n"
+                "routers:\n"
+                "  - ip: 192.0.2.50\n"
+                "    version: 3\n"
+                "    username: l3-rtr-user\n"
+                "    auth_protocol: SHA-256\n"
+                f"    auth_key_file: {auth}\n"
+                f"    priv_key_file: {priv}\n",
+                encoding="utf-8",
+            )
+            cfg = load_config(cfg_file)
+            for ip, _, _, exp_ap, exp_pp in cases:
+                prof = cfg.host_snmp(ip)
+                self.assertEqual(prof.error, "", ip)
+                self.assertEqual(prof.v3.auth_protocol, exp_ap, ip)
+                self.assertEqual(prof.v3.priv_protocol, exp_pp, ip)
+            # Fail-closed entry excluded from legacy targets; L3 deduplicated once
+            self.assertEqual(
+                cfg.snmpv3_legacy_auth_targets(),
+                [
+                    ("192.0.2.40", "SHA-1"),
+                    ("192.0.2.41", "SHA-1"),
+                    ("192.0.2.50", "SHA-1"),
+                ],
+            )
+
+            # Global fallback "snmp" only when no switches/routers are listed
+            global_only = root / "global_only.yaml"
+            global_only.write_text(
+                f"db_path: {root / 'g.db'}\n"
+                "snmp:\n"
+                "  version: 3\n"
+                "  username: global-sha1-user\n"
+                "  auth_protocol: SHA1\n"
+                f"  auth_key_file: {auth}\n"
+                f"  priv_key_file: {priv}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                load_config(global_only).snmpv3_legacy_auth_targets(),
+                [("snmp", "SHA-1")],
+            )
+
+            # When hosts override global SHA-1 back to SHA-256, no legacy warning
+            override_file = root / "override.yaml"
+            override_file.write_text(
+                f"db_path: {root / 'o.db'}\n"
+                "snmp:\n"
+                "  version: 3\n"
+                "  username: global-sha1-user\n"
+                "  auth_protocol: SHA-1\n"
+                f"  auth_key_file: {auth}\n"
+                f"  priv_key_file: {priv}\n"
+                "switches:\n"
+                "  - ip: 192.0.2.60\n"
+                "    auth_protocol: SHA-256\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                load_config(override_file).snmpv3_legacy_auth_targets(), []
+            )
+
+            # Startup and diag --config emit WARNING without secrets/usernames
+            db = Database(root / "m.db")
+            self.addCleanup(db.close)
+            fake_rt = SimpleNamespace(
+                config=cfg, db=db, public_url="", vendors=None, tools={},
+            )
+            with (
+                mock.patch.object(startup, "rt", fake_rt),
+                mock.patch.object(startup.passkeys, "log_state"),
+                mock.patch.object(startup.oui, "log_state"),
+                mock.patch.object(startup, "_log_settings"),
+                mock.patch.object(startup, "_log_public_url"),
+                mock.patch.object(startup.snmp_collector, "has_cryptography", return_value=True),
+                self.assertLogs("moonlan", "WARNING") as warn_logs,
+            ):
+                startup.log_config()
+            log_text = "\n".join(warn_logs.output)
+            legacy_lines = [
+                line for line in warn_logs.output
+                if "legacy auth_protocol SHA-1" in line
+            ]
+            self.assertEqual(len(legacy_lines), 1)
+            self.assertIn("192.0.2.40", legacy_lines[0])
+            self.assertIn("192.0.2.41", legacy_lines[0])
+            self.assertIn("192.0.2.50", legacy_lines[0])
+            self.assertNotIn("192.0.2.47", legacy_lines[0])
+            self.assertNotIn("user-40", log_text)
+            self.assertNotIn("auth-secret-0123", log_text)
+
+            buf = io.StringIO()
+            with (
+                mock.patch.object(diag, "has_cryptography", return_value=True),
+                mock.patch.object(diag, "_print_journal"),
+                mock.patch.object(diag, "_print_node_menu"),
+                mock.patch.object(diag, "_print_oui"),
+                mock.patch.object(diag, "_print_https"),
+                mock.patch.object(diag, "_print_sign_in"),
+                mock.patch.object(diag, "_print_poll_times"),
+                contextlib.redirect_stdout(buf),
+            ):
+                diag.run_config_audit(cfg, {})
+            audit_out = buf.getvalue()
+            self.assertIn("WARNING: SNMPv3 legacy auth_protocol SHA-1", audit_out)
+            self.assertIn("v3 SHA-384/AES-128", audit_out)
+            self.assertIn("v3 SHA-512/AES-256", audit_out)
+            self.assertIn("v3 SHA-1/AES-128", audit_out)
+            self.assertNotIn("user-40", audit_out)
+            self.assertNotIn("auth-secret-0123", audit_out)
+
+            # diag CLI stderr warning omits IP, username, and secrets
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                diag.configure_snmp_options(
+                    load_config(override_file),
+                    SimpleNamespace(
+                        ip="192.0.2.99",
+                        snmp_version="3",
+                        v3_user="cli-legacy-user",
+                        v3_auth_key_file=str(auth),
+                        v3_priv_key_file=str(priv),
+                        v3_auth_protocol="SHA1",
+                        v3_priv_protocol="AES128",
+                    ),
+                )
+            err_text = err_buf.getvalue()
+            self.assertIn("WARNING: SNMPv3 auth_protocol SHA-1", err_text)
+            self.assertNotIn("192.0.2.99", err_text)
+            self.assertNotIn("cli-legacy-user", err_text)
+            self.assertNotIn("auth-secret-0123", err_text)
+
+    async def test_auth_protocol_oids_and_engine_isolation(self):
+        h_sha1 = _v3_host("auth-same-123456", "priv-same-123456", username="same", auth_protocol="SHA-1")
+        h_sha256 = _v3_host("auth-same-123456", "priv-same-123456", username="same", auth_protocol="SHA-256")
+        h_sha384 = _v3_host("auth-same-123456", "priv-same-123456", username="same", auth_protocol="SHA-384")
+        h_sha512 = _v3_host("auth-same-123456", "priv-same-123456", username="same", auth_protocol="SHA-512")
+        collector = SnmpCollector(
+            "public",
+            per_host={
+                "192.0.2.71": h_sha1,
+                "192.0.2.72": h_sha256,
+                "192.0.2.73": h_sha384,
+                "192.0.2.74": h_sha512,
+            },
+        )
+        self.addCleanup(collector.close)
+        seen: dict[str, tuple[object, object]] = {}
+
+        async def fake_get_cmd(engine, auth_data, target, ctx, var_bind):
+            seen[target.transport_address[0]] = (engine, auth_data)
+            return None, 0, 0, [(OID_SYS_NAME, "ok")]
+
+        with mock.patch.object(snmp_collector, "get_cmd", side_effect=fake_get_cmd):
+            for ip in ("192.0.2.71", "192.0.2.72", "192.0.2.73", "192.0.2.74"):
+                await collector._get(ip, OID_SYS_NAME)
+
+        engines = [seen[ip][0] for ip in sorted(seen)]
+        self.assertEqual(len({id(e) for e in engines}), 4)
+        self.assertEqual(seen["192.0.2.71"][1].authProtocol, snmp_collector.usmHMACSHAAuthProtocol)
+        self.assertEqual(seen["192.0.2.72"][1].authProtocol, snmp_collector.usmHMAC192SHA256AuthProtocol)
+        self.assertEqual(seen["192.0.2.73"][1].authProtocol, snmp_collector.usmHMAC256SHA384AuthProtocol)
+        self.assertEqual(seen["192.0.2.74"][1].authProtocol, snmp_collector.usmHMAC384SHA512AuthProtocol)
 
 
 if __name__ == "__main__":

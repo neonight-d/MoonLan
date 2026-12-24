@@ -171,7 +171,7 @@ fails on a key the loader knows and this page does not.
 | `snmp.dead_oid_cooldown_scans` | `30` | For how many scans; then it is tried again. |
 | `snmp.version` | `2c` | SNMP protocol version: `2c` or `3` (`authPriv` only). |
 | `snmp.username` | `""` | SNMPv3 USM username. |
-| `snmp.auth_protocol` | `SHA-256` | SNMPv3 authentication protocol (`SHA-256` only; weak algorithms are rejected). |
+| `snmp.auth_protocol` | `SHA-256` | SNMPv3 authentication protocol: `SHA-256` (default), `SHA-384`, `SHA-512`, or opt-in legacy `SHA-1` (accepted only in `authPriv` with `AES-128`/`AES-256` and emits a warning in `diag --config` and startup logs). Hyphenless spellings (`SHA1`, `SHA256`, `SHA384`, `SHA512`) are normalized. `MD5` is rejected. |
 | `snmp.priv_protocol` | `AES-128` | SNMPv3 privacy protocol (`AES-128` or `AES-256`; weak `DES` is rejected). |
 | `snmp.auth_key_file` | `""` | Path to a `0600` file containing the SNMPv3 authentication passphrase (`>= 8` UTF-8 bytes). |
 | `snmp.auth_key_env` | `""` | Environment variable name containing the SNMPv3 authentication passphrase. |
@@ -195,9 +195,12 @@ on the same config level:
 - **Environment variables (`*_env`):** same 4 KiB ceiling and `>= 8` UTF-8
   byte check.
 - **No downgrade:** any secret-loading error, missing field, weak
-  protocol (`MD5`, `SHA-1`, `DES`), or missing `cryptography` package
-  keeps only the affected host(s) fail-closed with zero PDUs sent — never
-  falling back to SNMPv2c and never purging saved switch readings from SQLite.
+  protocol (`MD5`, `DES`), `authNoPriv` / `noAuthNoPriv`, or missing
+  `cryptography` package keeps only the affected host(s) fail-closed
+  with zero PDUs sent — never falling back to SNMPv2c and never purging
+  saved switch readings from SQLite. Legacy `SHA-1` is allowed only
+  explicitly in `authPriv` with `AES-128` / `AES-256` and logs a
+  warning at startup and in `diag --config`.
 
 ### Inventory
 

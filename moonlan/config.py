@@ -65,7 +65,8 @@ class SnmpConfig:
 
 
 SNMP_VERSIONS = ("2c", "3")
-SNMP_V3_AUTH_PROTOCOLS = ("SHA-256",)
+SNMP_V3_AUTH_PROTOCOLS = ("SHA-256", "SHA-384", "SHA-512", "SHA-1")
+SNMP_V3_LEGACY_AUTH_PROTOCOLS = ("SHA-1",)
 SNMP_V3_PRIV_PROTOCOLS = ("AES-128", "AES-256")
 FORBIDDEN_SNMP_SECRET_KEYS = ("auth_key", "priv_key")
 V3_CREDENTIAL_KEYS = (
@@ -416,6 +417,42 @@ class Config:
             for h in mapping.values()
         )
 
+    def snmpv3_legacy_auth_targets(self) -> list[tuple[str, str]]:
+        """Resolved active SNMPv3 targets using a legacy auth_protocol.
+
+        Deduplicates hosts listed in both `switches` and `routers` using
+        `host_snmp(ip)` precedence (`switch_snmp > router_snmp > global`).
+        Falls back to `"snmp"` only when no switches or routers are listed.
+        Excludes fail-closed entries (`error` set or `v3 is None`) and never
+        returns usernames or secrets.
+        """
+        targets: list[tuple[str, str]] = []
+        hosts = (*self.switches, *self.routers)
+        if not hosts:
+            profile = self.host_snmp("")
+            if (
+                not profile.error
+                and profile.version == "3"
+                and profile.v3 is not None
+                and profile.v3.auth_protocol in SNMP_V3_LEGACY_AUTH_PROTOCOLS
+            ):
+                targets.append(("snmp", profile.v3.auth_protocol))
+            return targets
+        seen: set[str] = set()
+        for ip in hosts:
+            if ip in seen:
+                continue
+            seen.add(ip)
+            profile = self.host_snmp(ip)
+            if (
+                not profile.error
+                and profile.version == "3"
+                and profile.v3 is not None
+                and profile.v3.auth_protocol in SNMP_V3_LEGACY_AUTH_PROTOCOLS
+            ):
+                targets.append((ip, profile.v3.auth_protocol))
+        return targets
+
     def host_budget(self, ip: str) -> int:
         return self.host_snmp(ip).host_budget_seconds
 
@@ -563,8 +600,19 @@ def _normalize_snmp_version(raw: object) -> str:
     return str(raw).strip().lower()
 
 
+_PROTOCOL_ALIASES = {
+    "SHA1": "SHA-1",
+    "SHA256": "SHA-256",
+    "SHA384": "SHA-384",
+    "SHA512": "SHA-512",
+    "AES128": "AES-128",
+    "AES256": "AES-256",
+}
+
+
 def _normalize_protocol(raw: object) -> str:
-    return str(raw).strip().upper()
+    text = str(raw).strip().upper()
+    return _PROTOCOL_ALIASES.get(text, text)
 
 
 def _resolve_key_source(

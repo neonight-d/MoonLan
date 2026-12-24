@@ -65,6 +65,7 @@ from . import lag_ids as lag_ids_mod
 from .anonymize import Anonymizer, AnonymizingWriter
 from .config import (
     SECRET_KEYS,
+    SNMP_V3_LEGACY_AUTH_PROTOCOLS,
     HostSnmp,
     SnmpConfig,
     load_config,
@@ -1137,6 +1138,14 @@ def run_config_audit(cfg, settings_rows: dict | None = None) -> None:
         print(
             "\nWARNING: SNMPv3 is configured, but `cryptography` is not "
             "installed — SNMPv3 hosts stay fail-closed (no PDUs sent)."
+        )
+
+    legacy_v3 = cfg.snmpv3_legacy_auth_targets()
+    if legacy_v3:
+        print(
+            "\nWARNING: SNMPv3 legacy auth_protocol SHA-1 is active for: "
+            + ", ".join(target for target, _ in legacy_v3)
+            + ". Prefer SHA-256, SHA-384, or SHA-512 when the device supports it."
         )
 
     _print_settings(cfg, settings_rows or {})
@@ -2818,6 +2827,15 @@ def configure_snmp_options(cfg, args) -> tuple[str, int]:
         profile, errs = resolve_host_snmp(cfg.snmp, overrides, label=label)
         if errs or profile.error:
             raise ValueError(profile.error or "; ".join(errs))
+        if (
+            profile.v3 is not None
+            and profile.v3.auth_protocol in SNMP_V3_LEGACY_AUTH_PROTOCOLS
+        ):
+            print(
+                "WARNING: SNMPv3 auth_protocol SHA-1 is legacy/weak; "
+                "prefer SHA-256, SHA-384, or SHA-512 when the device supports it.",
+                file=sys.stderr,
+            )
         if target_ip:
             default_snmp = cfg.host_snmp("")
             merged = {**cfg.router_snmp, **cfg.switch_snmp}
@@ -2885,7 +2903,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--v3-auth-protocol",
-        help="SNMPv3 auth protocol (only SHA-256 is accepted)",
+        help="SNMPv3 auth protocol (SHA-256 [default], SHA-384, SHA-512, or legacy SHA-1)",
     )
     parser.add_argument(
         "--v3-priv-protocol",

@@ -93,6 +93,13 @@ def log_config() -> None:
             "not installed — SNMPv3 hosts stay fail-closed (no PDUs sent) "
             "while SNMPv2c hosts keep polling"
         )
+    legacy_v3 = rt.config.snmpv3_legacy_auth_targets()
+    if legacy_v3:
+        log.warning(
+            "SNMPv3 legacy auth_protocol SHA-1 is active for %s — "
+            "prefer SHA-256, SHA-384, or SHA-512 when the device supports it",
+            ", ".join(target for target, _ in legacy_v3),
+        )
     for problem in report.menu_problems:
         log.warning("config.yaml context_menu: %s", problem)
     _log_settings()

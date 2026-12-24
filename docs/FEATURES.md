@@ -6,7 +6,7 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
 
 *Alarm panel: port errors, discards and host outages with one-click access to the switch port table.*
 
-- SNMPv2c and optional SNMPv3 (`authPriv` HMAC-SHA-256 + AES-128 / AES-256)
+- SNMPv2c and optional SNMPv3 (`authPriv` HMAC-SHA-256 / SHA-384 / SHA-512, or opt-in legacy SHA-1 + AES-128 / AES-256)
   polling of switches and routers: device name, ports, speeds, statuses.
   Each switch has a time budget for its whole poll
   (`snmp.host_budget_seconds`) and may carry SNMP settings of its

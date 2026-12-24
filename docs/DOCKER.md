@@ -95,8 +95,9 @@ by uid 1000 and by nobody else.
 ## SNMPv3 (`cryptography`) and key files
 
 The Docker image installs `cryptography>=44.0.0` (from
-`requirements.txt`), so SNMPv3 `authPriv` (`SHA-256` + `AES-128` /
-`AES-256`) works out of the box inside the container. Store passphrase
+`requirements.txt`), so SNMPv3 `authPriv` (`SHA-256` / `SHA-384` /
+`SHA-512` / opt-in legacy `SHA-1` + `AES-128` / `AES-256`) works out
+of the box inside the container. Store passphrase
 files under `/config/secrets/` (or mount Docker secrets) with permissions
 readable only by the container user (uid `1000`, mode `0600`):
 
