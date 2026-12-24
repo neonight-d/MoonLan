@@ -9,7 +9,7 @@
 
 
 === 11. Effective configuration ===
-config.yaml: /home/neonight/MoonLan/config.yaml
+config.yaml: /opt/moonlan/config.yaml
 
 setting                                    value                        source
 listen.host                                198.51.100.1                      config.yaml
