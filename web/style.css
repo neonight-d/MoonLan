@@ -1550,6 +1550,31 @@ body.gated .toolbar > button { display: none; }
 .about-rows code { font-family: var(--font-mono); user-select: all; }
 #about-body .muted { color: var(--text-dim); }
 
+/* ---------- Security & setup overview (v0.8.22) ---------- */
+#security { width: min(460px, calc(100vw - 28px)); }
+#security-body { font-size: 0.85rem; line-height: 1.4; }
+.sec-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.sec-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.sec-pill { padding: 2px 8px; border-radius: 10px; font-size: 0.78rem; font-weight: 600; border: 1px solid var(--line); }
+.sec-pill-critical { color: #e88989; border-color: rgba(217, 107, 107, 0.5); }
+.sec-pill-warning { color: var(--warn); border-color: rgba(217, 168, 107, 0.5); }
+.sec-pill-ok { color: var(--ok); border-color: rgba(110, 194, 134, 0.45); }
+.sec-refresh { margin: 0; }
+.sec-demo { margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--text-dim); }
+.sec-group { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.sec-group .card-sub { margin: 0 0 6px; }
+.sec-item { padding: 6px 8px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, 0.02); }
+.sec-item-critical { border-color: rgba(217, 107, 107, 0.45); }
+.sec-item-warning { border-color: rgba(217, 168, 107, 0.4); }
+.sec-item-head { display: flex; align-items: flex-start; gap: 8px; }
+.sec-badge { flex: 0 0 auto; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 600; }
+.sec-badge-critical { background: rgba(217, 107, 107, 0.18); color: #e88989; }
+.sec-badge-warning { background: rgba(217, 168, 107, 0.18); color: var(--warn); }
+.sec-badge-ok { background: rgba(110, 194, 134, 0.16); color: var(--ok); }
+.sec-text { overflow-wrap: anywhere; }
+.sec-fix { margin: 4px 0 0; color: var(--text-dim); font-size: 0.78rem; overflow-wrap: anywhere; }
+.sec-action { margin-top: 6px; font-size: 0.78rem; padding: 3px 8px; }
+
 /* ---------- Settings (v0.8.4) ---------- */
 #settings { width: min(460px, calc(100vw - 28px)); }
 #settings-body { font-size: 0.85rem; line-height: 1.4; }

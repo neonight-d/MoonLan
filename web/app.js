@@ -35,6 +35,9 @@ const els = {
   about: document.getElementById("about"),
   aboutBody: document.getElementById("about-body"),
   aboutClose: document.getElementById("about-close"),
+  security: document.getElementById("security"),
+  securityBody: document.getElementById("security-body"),
+  securityClose: document.getElementById("security-close"),
   settings: document.getElementById("settings"),
   settingsBody: document.getElementById("settings-body"),
   settingsClose: document.getElementById("settings-close"),
@@ -1426,6 +1429,10 @@ function applyRole() {
   if (!els.users.classList.contains("hidden") && accountsReason()) {
     els.users.classList.add("hidden");
   }
+  if (!els.security.classList.contains("hidden") && needRole("admin")) {
+    els.security.classList.add("hidden");
+  }
+  if (needRole("admin")) securityData = null;
   // the name in the header may be longer or shorter than before
   fitHeader();
 }
@@ -1437,6 +1444,7 @@ function hideAccountPanels() {
   els.account.classList.add("hidden");
   els.users.classList.add("hidden");
   els.about.classList.add("hidden");
+  els.security.classList.add("hidden");
   els.settings.classList.add("hidden");
   panelAsked = null;
 }
@@ -1461,7 +1469,7 @@ function askPanel() {
 function hidePanelsFor(panel) {
   panelAsked = null;
   for (const other of [els.details, els.journal, els.alarms, els.stp,
-    els.account, els.users, els.notesPanel, els.about, els.settings]) {
+    els.account, els.users, els.notesPanel, els.about, els.security, els.settings]) {
     if (other !== panel) other.classList.add("hidden");
   }
   if (panel !== els.details) shownDetails = null;
@@ -2816,6 +2824,11 @@ function moreItems() {
     },
     // last, on their own, for everybody — sign-in off included; what a
     // role may not change is greyed inside, with the reason
+    {
+      key: "security", group: "about", label: t("menuSecurity"), needs: "admin",
+      disabled: needRole("admin"),
+      run: openSecurity,
+    },
     { key: "settings", group: "about", label: t("menuSettings"), run: openSettings },
     { key: "about", group: "about", label: t("menuAbout"), run: openAbout },
   ];
@@ -2845,6 +2858,8 @@ const MORE_ICONS = {
   export: ["M12 4v15", "M6 13l6 6 6-6"],
   // back the other way round
   reset: ["M4 12a8 8 0 1 0 2.4-5.7", "M4 4v5h5"],
+  // a shield with a checkmark: Security overview
+  security: ["M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z", "M9.5 12l1.8 1.8L15 10"],
   // a gear
   settings: ["M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
              "M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"],
@@ -7903,6 +7918,148 @@ function aboutReport(data) {
 
 els.aboutClose.addEventListener("click", () => els.about.classList.add("hidden"));
 
+/* ---------- Security & setup overview (v0.8.22) ----------
+
+   Read-only zero-leak checks requested strictly on demand (opening the
+   panel or pressing Refresh — never polled in the background). */
+
+let securityData = null;
+let securityLoading = false;
+
+function openUsersFromSecurity() {
+  if (accountsReason()) return;
+  if (els.users.classList.contains("hidden")) toggleUsers();
+}
+
+async function openSecurity() {
+  if (securityLoading) return;
+  const stillAsked = askPanel();
+  securityLoading = true;
+  let response;
+  try {
+    response = await api("/api/security");
+  } catch (e) {
+    securityLoading = false;
+    if (!stillAsked()) return;
+    serviceLost("security overview");
+    return;
+  }
+  if (!stillAsked()) {
+    securityLoading = false;
+    return;
+  }
+  if (!response.ok) {
+    securityLoading = false;
+    if (response.status === 403) {
+      securityData = null;
+      els.security.classList.add("hidden");
+    }
+    return;
+  }
+  let data;
+  try {
+    data = await response.json();
+  } catch (e) {
+    securityLoading = false;
+    return;
+  }
+  securityLoading = false;
+  if (!stillAsked()) return;
+  securityData = data;
+  hidePanelsFor(els.security);
+  els.security.classList.remove("hidden");
+  renderSecurity();
+}
+
+function securityCheckText(item) {
+  const raw = item.params || {};
+  const params = { ...raw };
+  if (Array.isArray(raw.hosts)) params.hosts = raw.hosts.join(", ");
+  if (Array.isArray(raw.keys)) params.keys = raw.keys.join(", ");
+  if (item.code === "passkeys_unavailable" && raw.reason) {
+    const rKey = "secReason_" + raw.reason;
+    const translated = t(rKey);
+    params.reason = translated === rKey ? raw.reason : translated;
+  }
+  if (item.code === "tools_missing") {
+    const missing = [];
+    if (!raw.ping) missing.push("ping");
+    if (!raw.traceroute) missing.push("traceroute");
+    params.missing = missing.join(", ");
+  }
+  const key = "secCheck_" + item.code;
+  const template = t(key);
+  return template === key ? item.code : fmt(key, params);
+}
+
+function renderSecurity() {
+  const data = securityData;
+  if (!data) return;
+  const summary = data.summary || { critical: 0, warning: 0, ok: 0 };
+  const refreshBtn = h("button", {
+    type: "button", class: "panel-btn sec-refresh",
+    disabled: securityLoading, text: t("securityRefresh"),
+    onclick: () => openSecurity(),
+  });
+  const top = h("div", { class: "sec-summary" },
+    h("div", { class: "sec-pills" },
+      h("span", { class: "sec-pill sec-pill-critical",
+                  text: fmt("secSummaryCritical", { n: summary.critical || 0 }) }),
+      h("span", { class: "sec-pill sec-pill-warning",
+                  text: fmt("secSummaryWarning", { n: summary.warning || 0 }) }),
+      h("span", { class: "sec-pill sec-pill-ok",
+                  text: fmt("secSummaryOk", { n: summary.ok || 0 }) })),
+    refreshBtn);
+
+  const parts = [top];
+  if (data.demo) {
+    parts.push(h("p", { class: "hint sec-demo", text: t("securityDemoNote") }));
+  }
+
+  for (const cat of data.categories || []) {
+    const items = (data.checks || []).filter((c) => c.category === cat);
+    if (!items.length) continue;
+    const rows = items.map((item) => {
+      const fixParts = [];
+      if (item.remediation) {
+        const fKey = "secFix_" + item.remediation;
+        const fixText = t(fKey);
+        if (fixText !== fKey) {
+          fixParts.push(h("p", { class: "sec-fix", text: fixText }));
+        }
+      }
+      if (item.action === "settings") {
+        fixParts.push(h("button", {
+          type: "button", class: "panel-btn sec-action",
+          text: t("menuSettings"),
+          onclick: () => openSettings(),
+        }));
+      } else if (item.action === "users" && !accountsReason()) {
+        fixParts.push(h("button", {
+          type: "button", class: "panel-btn sec-action",
+          text: t("usersBtn"),
+          onclick: () => openUsersFromSecurity(),
+        }));
+      }
+      return h("div", { class: "sec-item sec-item-" + item.status },
+        h("div", { class: "sec-item-head" },
+          h("span", { class: "sec-badge sec-badge-" + item.status,
+                      text: t("secStatus_" + item.status) }),
+          h("span", { class: "sec-text", text: securityCheckText(item) })),
+        ...fixParts);
+    });
+    parts.push(h("section", { class: "sec-group" },
+      h("h4", { class: "card-sub", text: t("secCat_" + cat) }),
+      ...rows));
+  }
+  els.securityBody.replaceChildren(...parts);
+}
+
+els.securityClose.addEventListener("click", () => {
+  panelAsked = null;
+  els.security.classList.add("hidden");
+});
+
 /* ---------- Settings (v0.8.4) ----------
 
    What the map shows and how alarms rise, out of config.yaml and into
@@ -11534,7 +11691,7 @@ let phoneAsked = false;  // a panel was asked for and has not shown yet
 // panel found open is put on the stack in
 const PHONE_PANELS = [
   els.details, els.alarms, els.journal, els.ports, els.stp, els.notesPanel,
-  els.account, els.users, els.settings, els.about, els.actions,
+  els.account, els.users, els.settings, els.security, els.about, els.actions,
 ];
 
 /* The views that are not panels: the list, More, the status card */
@@ -11933,6 +12090,7 @@ redrawOnLanguage(els.actions, renderAction);
 redrawOnLanguage(els.account, renderAccount);
 redrawOnLanguage(els.users, refreshUsers);
 redrawOnLanguage(els.about, renderAbout);
+redrawOnLanguage(els.security, renderSecurity);
 redrawOnLanguage(els.settings, renderSettings);
 redrawOnLanguage(els.exportDialog, redrawExportDialog);
 redrawOnLanguage(els.moreView, renderMoreView);
