@@ -10,9 +10,11 @@ from unittest import mock
 
 import service_fixture  # noqa: F401  (sets MOONLAN_CONFIG first)
 from asgi_client import call
+from web_source import NODE, run_page
+
 from moonlan import __version__, about, server, signin
-from moonlan.routes import system
 from moonlan.access import Principal
+from moonlan.routes import system
 
 ROOT = Path(__file__).resolve().parent.parent
 SHA = "317bd0c2f5a1e9d0c4b7a8e6f3d2c1b0a9e8d7c6"
@@ -213,6 +215,76 @@ class LicenceTableTest(unittest.TestCase):
         self.assertEqual(about.copyright_line("MIT License\n\nCopyright (c) 2026 neonight-d\n"),
                          "2026 neonight-d")
         self.assertIsNone(about.copyright_line("no such line"))
+
+
+@unittest.skipUnless(NODE, "node is not installed")
+class AboutThanksWebTest(unittest.TestCase):
+    def test_about_panel_credits_claude_gemini_and_antigravity(self):
+        script = r"""
+const fakeEl = (tag) => {
+  const el = {
+    tag, attrs: {}, children: [], textContent: "",
+    className: "",
+    classList: {
+      add() {}, remove() {}, toggle() { return false; },
+      contains() { return true; },
+    },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k]; },
+    addEventListener() {},
+    replaceChildren(...items) { this.children = items; },
+    append(...items) { this.children.push(...items); },
+    appendChild(item) { this.children.push(item); return item; },
+  };
+  return el;
+};
+document = {
+  createElement: fakeEl,
+  createTextNode: (t) => String(t),
+  getElementById: () => fakeEl("div"),
+};
+els.aboutBody = fakeEl("div");
+els.about = fakeEl("div");
+els.aboutClose = fakeEl("button");
+me = { sign_in: true, role: "viewer" };
+aboutData = {
+  version: "0.8.21", build: "abc1234", copyright: "2026 neonight-d",
+  components: [], ieee: { loaded: false, date: null, command: "cmd" },
+};
+const flatten = (node) => {
+  if (node == null) return [];
+  if (typeof node === "string") return [node];
+  if (Array.isArray(node)) return node.flatMap(flatten);
+  return [node, ...(node.children || []).flatMap(flatten)];
+};
+const inspect = (language) => {
+  lang = language;
+  renderAbout();
+  const thanks = els.aboutBody.children.find((c) => c && c.className === "about-thanks");
+  const all = flatten(thanks);
+  const text = all.map((n) => (typeof n === "string" ? n : n.textContent || "")).join("");
+  const links = all
+    .filter((n) => n && typeof n === "object" && n.tag === "a")
+    .map((a) => ({ text: a.textContent, href: a.href || a.attrs.href, target: a.target || a.attrs.target, rel: a.rel || a.attrs.rel }));
+  return { text, links };
+};
+__done({ en: inspect("en"), ru: inspect("ru") });
+"""
+        out = run_page(script)
+        expected_urls = {
+            "https://github.com/anthropics/claude-code",
+            "https://www.anthropic.com/",
+            "https://gemini.google.com",
+            "https://about.google",
+        }
+        for language in ("en", "ru"):
+            with self.subTest(lang=language):
+                self.assertIn("Google Antigravity", out[language]["text"])
+                links = out[language]["links"]
+                self.assertEqual({lnk["href"] for lnk in links}, expected_urls)
+                for lnk in links:
+                    self.assertEqual(lnk["target"], "_blank")
+                    self.assertEqual(lnk["rel"], "noopener noreferrer")
 
 
 if __name__ == "__main__":

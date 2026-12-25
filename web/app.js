@@ -7868,6 +7868,8 @@ function renderAbout() {
     h("p", { class: "about-thanks" }, ...withLinks(t("aboutThanks"), {
       claude: ["Claude Code", "https://github.com/anthropics/claude-code"],
       anthropic: ["Anthropic", "https://www.anthropic.com/"],
+      gemini: ["Gemini", "https://gemini.google.com"],
+      google: ["Google", "https://about.google"],
     })),
     h("h4", { class: "card-sub", text: t("aboutComponents") }),
     components,
