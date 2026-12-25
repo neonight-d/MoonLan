@@ -2339,6 +2339,16 @@ class Database:
             ).fetchall()
         return {row[0]: row[1] for row in rows}
 
+    def unconfirmed_passkey_counts(self) -> dict[int, int]:
+        """user id -> passwordless passkeys not confirmed discoverable (pre-v0.7.7)."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT user_id, COUNT(*) FROM passkeys "
+                "WHERE passwordless AND (discoverable IS NULL OR discoverable <> 1) "
+                "GROUP BY user_id"
+            ).fetchall()
+        return {row[0]: row[1] for row in rows}
+
     def add_passkey(
         self, user_id: int, key: dict, recovery: str | None = None,
         keep_session: str = "", ts: float | None = None,

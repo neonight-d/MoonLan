@@ -19,11 +19,10 @@ from pathlib import Path
 
 from . import https, oui, passkeys, settings, snmp_collector
 from .runtime import rt
+from .security_audit import CERT_WARN_DAYS
 from .textio import use_utf8
 
 log = logging.getLogger("moonlan")
-
-CERT_WARN_DAYS = 30
 
 
 def config_missing() -> dict | None:

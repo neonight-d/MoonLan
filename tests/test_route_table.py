@@ -83,6 +83,7 @@ POST   /api/notes/{node_id:path}/move       api_move_note
 GET    /api/polling                         api_polling
 POST   /api/scan                            api_scan
 GET    /api/search                          api_search
+GET    /api/security                        api_security
 GET    /api/settings                        api_settings
 PUT    /api/settings                        api_settings_save
 POST   /api/settings/test/{channel}         api_settings_test
@@ -130,7 +131,7 @@ def sample(path: str) -> str:
 class RouteTableTest(unittest.TestCase):
     def test_the_same_routes_as_before(self):
         frozen = {tuple(line.split()) for line in FROZEN.strip().splitlines()}
-        self.assertEqual(len(frozen), 76)
+        self.assertEqual(len(frozen), 77)
         self.assertEqual(table(), frozen)
 
     def test_each_route_is_its_own_entry(self):

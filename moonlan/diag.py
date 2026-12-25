@@ -59,7 +59,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import (
-    counters, https, loopdetect, oui, passkeys, pinger, probes, settings, stp,
+    counters, https, loopdetect, oui, passkeys, pinger, probes,
+    security_audit, settings, stp,
 )
 from . import lag_ids as lag_ids_mod
 from .anonymize import Anonymizer, AnonymizingWriter
@@ -1353,7 +1354,8 @@ def _print_certificate(cfg, public) -> None:
         print(f"    valid until:   {until} — ENDED {-left:.0f} day(s) ago")
     else:
         print(f"    valid until:   {until} — in {left:.0f} day(s)"
-              + (" — replace it soon" if left < 30 else ""))
+              + (" — replace it soon"
+                 if left < security_audit.CERT_WARN_DAYS else ""))
     if public is not None:
         print("    names the host: " + (
             "yes" if https.covers(info.names, public.host)
@@ -1406,9 +1408,10 @@ def _print_sign_in(cfg) -> None:
         )
         return
     now = time.time()
+    snapshot = security_audit.summarize_accounts(users, keys, unconfirmed, now)
     enabled = [u for u in users if not u["disabled"]]
     admins = [u for u in enabled if u["role"] == "admin"]
-    if not admins:
+    if not snapshot.sign_in_on:
         print(
             "  state:       OFF — the map is open to everyone who can reach "
             "it.\n               Create the first administrator: "

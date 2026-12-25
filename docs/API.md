@@ -112,6 +112,7 @@ tests.
 | PUT | `/api/settings` | admin |
 | DELETE | `/api/settings/{key}` | admin |
 | POST | `/api/settings/test/{channel}` | admin |
+| GET | `/api/security` | admin |
 | GET | `/api/users` | accounts |
 | POST | `/api/users` | accounts |
 | PATCH | `/api/users/{name}` | accounts |
@@ -188,6 +189,34 @@ is `own` (MoonLan serves it), `proxy` (a trusted proxy in front) or
 The `LICENSE` file as `text/plain`: MIT asks for the text to go with
 every copy. `404 {"error": "no_license"}` when the service runs without
 it.
+
+## Security overview
+
+### GET /api/security
+
+Administrator only (open while sign-in is off, so the missing
+administrator warning stays visible). Returns aggregate zero-leak
+security and setup checks — no SNMP communities, passphrases, keys,
+SNMPv3 usernames, login names, filesystem paths, or raw helper errors:
+
+~~~json
+{
+  "demo": false,
+  "summary": {"critical": 0, "warning": 1, "ok": 12},
+  "categories": ["access", "transport", "snmp", "setup"],
+  "checks": [
+    {
+      "id": "snmp_mode",
+      "category": "snmp",
+      "status": "ok",
+      "code": "snmp_mixed",
+      "params": {"v3": 1, "v2c": 4},
+      "remediation": null,
+      "action": null
+    }
+  ]
+}
+~~~
 
 ## Settings (v0.8.4)
 

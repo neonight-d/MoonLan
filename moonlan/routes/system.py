@@ -12,13 +12,14 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import time
 from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .. import __version__, about, oui, signin
+from .. import __version__, about, oui, security_audit, signin
 from ..about import STARTED_AT
 from ..runtime import rt
 from .common import refuse
@@ -65,6 +66,27 @@ async def api_about() -> dict:
     if not on or (who is not None and who.role == "admin"):
         body["server"] = about.server(STARTED_AT, on, rt.transport)
     return body
+
+
+@router.get("/api/security")
+async def api_security() -> dict:
+    """Zero-leak security & setup overview for administrators (or everyone
+    while sign-in is off, so the disabled sign-in warning is visible)."""
+    now = time.time()
+
+    def build() -> dict:
+        accounts = security_audit.accounts_from_db(rt.accounts, now)
+        return security_audit.evaluate_security(
+            rt.config,
+            accounts=accounts,
+            vendors=rt.vendors,
+            tools=rt.tools,
+            settings_loaded=rt.settings_loaded,
+            demo=rt.config.demo,
+            now=now,
+        )
+
+    return await asyncio.to_thread(build)
 
 
 @router.get("/api/about/license")

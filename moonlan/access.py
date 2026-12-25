@@ -113,10 +113,12 @@ RULES: dict[str, str] = {
     "DELETE /api/layout": ADMIN,
     # names and notes from a file, for the whole map at once
     "POST /api/notes/import": ADMIN,
-    # what everybody's map shows and whom alarms wake
+    # What everybody's map shows and whom alarms wake
     "PUT /api/settings": ADMIN,
     "DELETE /api/settings/{key}": ADMIN,
     "POST /api/settings/test/{channel}": ADMIN,
+    # Security & setup overview (v0.8.22): zero-leak aggregate checks
+    "GET /api/security": ADMIN,
 
     # accounts: administrators, and only once sign-in is on
     "GET /api/users": ACCOUNTS,
