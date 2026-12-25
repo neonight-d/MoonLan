@@ -1573,6 +1573,7 @@ body.gated .toolbar > button { display: none; }
 .sec-badge-ok { background: rgba(110, 194, 134, 0.16); color: var(--ok); }
 .sec-text { overflow-wrap: anywhere; }
 .sec-fix { margin: 4px 0 0; color: var(--text-dim); font-size: 0.78rem; overflow-wrap: anywhere; }
+.sec-fix code { font-family: var(--font-mono); color: var(--text); user-select: all; overflow-wrap: anywhere; }
 .sec-action { margin-top: 6px; font-size: 0.78rem; padding: 3px 8px; }
 
 /* ---------- Settings (v0.8.4) ---------- */

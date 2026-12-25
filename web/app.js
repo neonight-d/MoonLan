@@ -7992,6 +7992,18 @@ function securityCheckText(item) {
   return template === key ? item.code : fmt(key, params);
 }
 
+function securityFixNodes(text) {
+  const nodes = [];
+  let last = 0;
+  for (const m of text.matchAll(/`([^`]+)`/g)) {
+    if (m.index > last) nodes.push(text.slice(last, m.index));
+    nodes.push(h("code", { text: m[1] }));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
 function renderSecurity() {
   const data = securityData;
   if (!data) return;
@@ -8025,7 +8037,7 @@ function renderSecurity() {
         const fKey = "secFix_" + item.remediation;
         const fixText = t(fKey);
         if (fixText !== fKey) {
-          fixParts.push(h("p", { class: "sec-fix", text: fixText }));
+          fixParts.push(h("p", { class: "sec-fix" }, ...securityFixNodes(fixText)));
         }
       }
       if (item.action === "settings") {

@@ -398,6 +398,7 @@ renderSecurity();
 const enOn = flatten(els.securityBody);
 const enButtonsOn = enOn.filter((n) => n && n.tag === "button").map((b) => b.textContent);
 const enText = enOn.map((n) => (typeof n === "string" ? n : n.textContent || "")).join(" ");
+const enCodes = enOn.filter((n) => n && n.tag === "code").map((c) => c.textContent);
 
 // Role drop closes #security
 els.security.classList.remove("hidden");
@@ -412,6 +413,7 @@ __done({
   ruButtonsOff,
   enButtonsOn,
   enText,
+  enCodes,
   hiddenAfterDrop,
   secNeeds: secItem && secItem.needs,
   hasIcon: !!MORE_ICONS.security,
@@ -423,6 +425,8 @@ __done({
         self.assertIn("Mixed SNMP mode: 1 host(s) on SNMPv3, 4 on SNMPv2c.", out["enText"])
         self.assertIn("Legacy SNMPv3 auth_protocol SHA-1 active on (1): 192.0.2.10.", out["enText"])
         self.assertNotIn("secCheck_", out["enText"])
+        self.assertNotIn("`", out["enText"])
+        self.assertIn("python -m moonlan.users totp <name>", out["enCodes"])
         self.assertTrue(out["hiddenAfterDrop"])
         self.assertEqual(out["secNeeds"], "admin")
         self.assertTrue(out["hasIcon"])
