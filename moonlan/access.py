@@ -90,6 +90,9 @@ RULES: dict[str, str] = {
     # Settings (v0.8.4): every role reads them — read-only, with the
     # reason, not hidden; the shared recipients' addresses for admins only
     "GET /api/settings": VIEWER,
+    # Traffic history (v0.9.0): read-only time-series and uplink sparklines
+    "GET /api/traffic/history": VIEWER,
+    "GET /api/traffic/sparklines": VIEWER,
 
     # doing: the server runs something, or the shared picture changes.
     # Even a ping is the server acting on somebody's request, so a

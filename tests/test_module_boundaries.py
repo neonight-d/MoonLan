@@ -43,7 +43,7 @@ NEW_MODULES = [
     "startup", "housekeeping",
     "runtime", "derived", "routes", "routes.common", "routes.system",
     "routes.settings", "routes.notes", "routes.layout", "routes.actions",
-    "routes.alarms", "routes.topology", "routes.polling",
+    "routes.alarms", "routes.topology", "routes.polling", "routes.traffic",
     "journal", "poller", "lifecycle", "mapping", "mapping.hosts",
     "mapping.switches", "mapping.bridges", "mapping.router_nodes",
     "mapping.upkeep", "mapping.build", "alarm_names",

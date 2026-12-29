@@ -147,6 +147,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import random
 import time
 
@@ -1549,6 +1550,181 @@ MASS_RECOVER_AT = 20 # most of them answer again -> port_hosts_down clears
 MASS_PORT = ("10.0.0.22", "Gi0/5")  # the port with the unmanaged switch
 
 
+def demo_router_ports() -> dict[str, dict[int, PortInfo]]:
+    """Virtual router interfaces for demo traffic history and sparklines."""
+    return {
+        LAG_ROUTER_IP: {
+            1: PortInfo(if_index=1, name="ether1", oper_up=False, speed_mbps=1000, is_physical=True),
+            4: PortInfo(if_index=4, name="ether4", oper_up=True, speed_mbps=1000, is_physical=True),
+            5: PortInfo(if_index=5, name="ether5", oper_up=True, speed_mbps=1000, is_physical=True),
+            10: PortInfo(if_index=10, name="bond1", oper_up=True, speed_mbps=2000, is_physical=False),
+        },
+        ROUTER_IPS[0]: {
+            1: PortInfo(if_index=1, name="ether1", oper_up=True, speed_mbps=1000, is_physical=True),
+            2: PortInfo(if_index=2, name="ether2", oper_up=True, speed_mbps=1000, is_physical=True),
+        },
+    }
+
+
+def seed_traffic_history(db: Database, now: float | None = None) -> None:
+    """Populate deterministic 30d/7d/24h traffic history for demo mode.
+
+    Includes an intentional 15-minute gap on core-sw Po1 / Gi0/2 (~2h ago)
+    and single-direction `tx=None` samples on NO_OUT_OCTETS_SWITCH so charts
+    demonstrate honest gaps and independent directions out of the box.
+    """
+    if db.traffic_extent()["raw"] > 0:
+        return
+    ts_now = int(time.time() if now is None else now)
+    ts_now = (ts_now // 60) * 60
+    rng = random.Random(901)
+
+    switches = demo_network(advance=False)
+    routers = demo_router_ports()
+    series_meta: list[tuple[str, str, int, float, float, bool]] = []
+    # (device_ip, port_name, speed_mbps, base_rx_mbps, base_tx_mbps, tx_silent)
+    for sw in switches:
+        tx_silent = sw.ip == DemoCounters.NO_OUT_OCTETS_SWITCH
+        # Real and synthetic LAG aggregates
+        if LAG_IFINDEX in sw.ports:
+            series_meta.append((sw.ip, sw.ports[LAG_IFINDEX].name, 2000, 420.0, 260.0, tx_silent))
+        for bp in sw.lag_groups:
+            agg_p = sw.ports.get(-bp)
+            if agg_p is not None:
+                series_meta.append((sw.ip, agg_p.name, 2000, 280.0, 170.0, tx_silent))
+        # Representative active physical ports (uplinks + first few active)
+        picked = 0
+        for p in sorted(sw.ports.values(), key=lambda item: item.if_index):
+            if not p.is_physical or not p.oper_up:
+                continue
+            if picked < 4 or p.if_index in (2, 3, 21, 22, 24, 25, 26):
+                scale = 180.0 if p.if_index in (2, 21, 22, 24, 25, 26) else 35.0
+                series_meta.append((
+                    sw.ip,
+                    p.name or str(p.if_index),
+                    p.speed_mbps or 1000,
+                    scale * rng.uniform(0.5, 1.3),
+                    scale * rng.uniform(0.3, 0.9),
+                    tx_silent,
+                ))
+                picked += 1
+    for r_ip, r_ports in routers.items():
+        for p in r_ports.values():
+            if not p.oper_up:
+                continue
+            scale = 520.0 if not p.is_physical else 240.0
+            series_meta.append((
+                r_ip, p.name, p.speed_mbps or 1000,
+                scale * rng.uniform(0.6, 1.2),
+                scale * rng.uniform(0.4, 0.9),
+                False,
+            ))
+
+    # Deduplicate (device_ip, port)
+    seen_pairs: set[tuple[str, str]] = set()
+    targets = []
+    for item in series_meta:
+        pair = (item[0], item[1])
+        if pair not in seen_pairs:
+            seen_pairs.add(pair)
+            targets.append(item)
+
+    gap_targets = {
+        ("10.0.0.10", "Po1"),
+        ("10.0.0.10", "Gi0/2"),
+        ("10.0.0.21", "Po1"),
+    }
+    gap_start = ts_now - 2 * 3600
+    gap_end = gap_start + 15 * 60
+
+    def _wave(ts_val: int, base_rx: float, base_tx: float, jitter: float) -> tuple[int, int]:
+        hour = ((ts_val // 3600) % 24)
+        diurnal = 0.35 + 0.65 * max(0.0, math.sin((hour - 6) / 14.0 * math.pi))
+        rx_m = max(0.2, base_rx * diurnal * (1.0 + jitter))
+        tx_m = max(0.2, base_tx * diurnal * (1.0 - jitter * 0.6))
+        return int(rx_m * 1_000_000), int(tx_m * 1_000_000)
+
+    raw_rows = []
+    m5_rows = []
+    h1_rows = []
+
+    raw_since_fine = ts_now - 2 * 3600
+    raw_since = ts_now - 24 * 3600
+    m5_since = ((ts_now - 7 * 86400) // 300) * 300
+    h1_since = ((ts_now - 30 * 86400) // 3600) * 3600
+
+    for dev_ip, p_name, speed_mbps, base_rx, base_tx, tx_silent in targets:
+        cap = int(speed_mbps * 1_000_000 * 0.95)
+        in_gap_set = (dev_ip, p_name) in gap_targets
+
+        # Raw 24h: 300s step for 2..24h ago, 60s step for last 2h
+        ts = (raw_since // 300) * 300
+        while ts < raw_since_fine:
+            if not (in_gap_set and gap_start <= ts < gap_end):
+                rx, tx = _wave(ts, base_rx, base_tx, rng.gauss(0.0, 0.14))
+                rx = min(rx, cap)
+                tx_v = None if tx_silent else min(tx, cap)
+                raw_rows.append((dev_ip, p_name, ts, rx, tx_v))
+            ts += 300
+        ts = (raw_since_fine // 60) * 60
+        while ts <= ts_now:
+            if not (in_gap_set and gap_start <= ts < gap_end):
+                rx, tx = _wave(ts, base_rx, base_tx, rng.gauss(0.0, 0.12))
+                rx = min(rx, cap)
+                tx_v = None if tx_silent else min(tx, cap)
+                raw_rows.append((dev_ip, p_name, ts, rx, tx_v))
+            ts += 60
+
+        # 5-minute rollups for 7d
+        ts = m5_since
+        while ts <= ts_now:
+            if not (in_gap_set and gap_start <= ts < gap_end):
+                rx, tx = _wave(ts, base_rx, base_tx, rng.gauss(0.0, 0.15))
+                rx = min(rx, cap)
+                rx_peak = min(int(rx * rng.uniform(1.12, 1.48)), cap)
+                cnt = 5
+                if tx_silent:
+                    tx_sum = tx_cnt = 0
+                    tx_peak = None
+                else:
+                    tx = min(tx, cap)
+                    tx_sum = tx * cnt
+                    tx_cnt = cnt
+                    tx_peak = min(int(tx * rng.uniform(1.1, 1.45)), cap)
+                m5_rows.append((
+                    300, dev_ip, p_name, ts,
+                    rx * cnt, cnt, rx_peak,
+                    tx_sum, tx_cnt, tx_peak,
+                ))
+            ts += 300
+
+        # 1-hour rollups for 30d
+        ts = h1_since
+        while ts <= ts_now:
+            rx, tx = _wave(ts, base_rx, base_tx, rng.gauss(0.0, 0.18))
+            rx = min(rx, cap)
+            rx_peak = min(int(rx * rng.uniform(1.22, 1.65)), cap)
+            cnt = 60
+            if tx_silent:
+                tx_sum = tx_cnt = 0
+                tx_peak = None
+            else:
+                tx = min(tx, cap)
+                tx_sum = tx * cnt
+                tx_cnt = cnt
+                tx_peak = min(int(tx * rng.uniform(1.2, 1.6)), cap)
+            h1_rows.append((
+                3600, dev_ip, p_name, ts,
+                rx * cnt, cnt, rx_peak,
+                tx_sum, tx_cnt, tx_peak,
+            ))
+            ts += 3600
+
+    db.seed_traffic_raw_batch(raw_rows)
+    db.seed_traffic_rollup_batch(m5_rows)
+    db.seed_traffic_rollup_batch(h1_rows)
+
+
 def ping_results(db: Database) -> dict[str, bool]:
     """One demo ping cycle: mac -> replied.
 
@@ -1654,6 +1830,7 @@ class DemoCounters:
         self._rates: dict[tuple[str, int], list[float]] = {}   # [in, out] Mbit/s
         self._totals: dict[tuple[str, int], list[int]] = {}    # running counters
         self._last_ts: float | None = None
+        self._last_router_ts: float | None = None
         self._cycle = 0
 
     def sample(self, switches: list[SwitchData]) -> dict[str, dict[int, Sample]]:
@@ -1724,6 +1901,43 @@ class DemoCounters:
                     last_change=p.last_change,
                 )
             out[sw.ip] = samples
+        return out
+
+    def sample_routers(
+        self, router_ports: dict[str, dict[int, PortInfo]]
+    ) -> dict[str, dict[int, Sample]]:
+        """Synthetic octet counter samples for virtual demo routers."""
+        now = time.time()
+        dt = (
+            max(now - self._last_router_ts, 1.0)
+            if self._last_router_ts is not None
+            else 60.0
+        )
+        self._last_router_ts = now
+        out: dict[str, dict[int, Sample]] = {}
+        for r_ip, ports in router_ports.items():
+            samples: dict[int, Sample] = {}
+            for p in ports.values():
+                if not p.oper_up:
+                    continue
+                key = (r_ip, p.if_index)
+                base = 350.0 if not p.is_physical else 180.0
+                rate = self._rates.setdefault(
+                    key, [base * self._rng.uniform(0.6, 1.2), base * self._rng.uniform(0.4, 0.9)]
+                )
+                for i in (0, 1):
+                    step = self._rng.gauss(0, rate[i] * 0.1 + 1.0)
+                    cap = (p.speed_mbps or 1000) * 0.9
+                    rate[i] = min(max(rate[i] + step, 1.0), cap)
+                tot = self._totals.setdefault(key, [0.0, 0.0])
+                tot[0] += rate[0] * 1e6 / 8 * dt
+                tot[1] += rate[1] * 1e6 / 8 * dt
+                samples[p.if_index] = Sample(
+                    ts=now,
+                    in_octets=int(tot[0]),
+                    out_octets=int(tot[1]),
+                )
+            out[r_ip] = samples
         return out
 
     def loop_detection(self, sw: SwitchData) -> LoopDetectionData:

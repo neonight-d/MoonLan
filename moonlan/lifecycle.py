@@ -32,6 +32,7 @@ from .housekeeping import (
     purge_invalid_macs,
     purge_journal,
     purge_old_hosts,
+    purge_traffic,
     resource_usage,
 )
 from .mapping.hosts import DNSPYTHON, DNSPYTHON_MISSING, load_held_names, recheck_names
@@ -120,6 +121,7 @@ async def periodic_cleanup() -> None:
             await purge_old_hosts()
             await purge_journal()
             await purge_copies()
+            await purge_traffic()
             await rt.alarm_engine.clear_missing_hosts(
                 set(await asyncio.to_thread(rt.db.hosts_by_mac))
             )
@@ -200,6 +202,8 @@ async def lifespan(app: FastAPI):
         await asyncio.to_thread(demo.seed_notes, rt.db)
         await asyncio.to_thread(demo.seed_reading, rt.db)
         await asyncio.to_thread(demo.seed_stale_alarm, rt.db)
+        rt.router_ports.update(demo.demo_router_ports())
+        await asyncio.to_thread(demo.seed_traffic_history, rt.db)
     elif not rt.config.switches:
         log.warning(
             "No switches are configured in config.yaml. Add addresses to "
@@ -213,6 +217,7 @@ async def lifespan(app: FastAPI):
     await purge_old_hosts()
     await purge_journal()
     await purge_copies()
+    await purge_traffic()
     await hide_confirmed_copies()
     await drop_unpinned_positions()
     # names the recheck took off lately stay off after a restart (v0.8.20)

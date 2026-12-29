@@ -95,6 +95,8 @@ tests.
 | GET | `/api/about` | viewer |
 | GET | `/api/about/license` | viewer |
 | GET | `/api/settings` | viewer |
+| GET | `/api/traffic/history` | viewer |
+| GET | `/api/traffic/sparklines` | viewer |
 | POST | `/api/actions` | user |
 | GET | `/api/actions/{job_id}` | user |
 | POST | `/api/alarms/{alarm_id}/clear` | user |
@@ -968,6 +970,24 @@ excessive target counts, unavailable tools and unsupported actions.
 
 The state and results of a job — for whoever started it and for
 administrators; to anybody else it does not exist (**404**).
+
+## Traffic history (v0.9.0)
+
+### GET /api/traffic/history
+
+Query parameters: `device` (IP, 1–128 chars), `port` (port name such as
+`Gi0/15` or `LAG Gi0/15+Gi0/16`, 1–128 chars), `range` (`1h` | `24h` |
+`7d` | `30d`, default `24h`). Selects the finest configured retention
+tier covering the requested window (`raw`, `5m`, or `1h`). Returns
+`enabled: false` with empty `points` when `traffic_history.enabled` is
+false.
+
+### GET /api/traffic/sparklines
+
+Query parameters: `range` (`1h` | `24h`, default `1h`), `buckets`
+(clamped to `2..120`, default `30`). Returns compact bucketed uplink
+sparklines keyed by map node id (`sw:<ip>`, router node id) with
+honest `null` gaps and `speed_bps` scale.
 
 ## Compatibility
 

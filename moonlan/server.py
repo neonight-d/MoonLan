@@ -33,6 +33,7 @@ from .notify import Notifier
 # settings are moonlan's own modules here
 from .routes import actions, alarms, layout, polling, system, topology  # noqa: F401
 from .routes import notes as notes_routes, settings as settings_routes  # noqa: F401
+from .routes import traffic as traffic_routes  # noqa: F401
 from .routes.system import WEB_DIR, RevalidatedStaticFiles
 from .runtime import FIELDS, rt
 from .snmp_collector import SnmpCollector, SwitchData
@@ -286,6 +287,12 @@ rt.interval_changed = {
 # repeated every minute for a network where nothing is happening
 rt._loop_logged: dict[str, str] = {}
 
+# Cached router interface metadata (TTL-refreshed in poller) and
+# last hourly traffic history purge timestamp (v0.9.0)
+rt.router_ports: dict[str, dict] = {}
+rt.router_ports_at: dict[str, float] = {}
+rt._last_traffic_purge = 0.0
+
 
 # a key that looks copied raises an alarm like anything on the network
 rt.sign_in.raise_alarm = lambda alarm_type, subject, message: (
@@ -312,6 +319,7 @@ routes.include(app, routes.actions.router)
 routes.include(app, routes.alarms.router)
 routes.include(app, routes.topology.router)
 routes.include(app, routes.polling.router)
+routes.include(app, routes.traffic.router)
 
 
 # The static web UI comes last so it does not shadow /api/*

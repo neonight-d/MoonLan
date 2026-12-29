@@ -93,6 +93,8 @@ GET    /api/status                          api_status
 GET    /api/stp                             api_stp
 GET    /api/switch/{ip}/ports               api_switch_ports
 GET    /api/topology                        api_topology
+GET    /api/traffic/history                 api_traffic_history
+GET    /api/traffic/sparklines              api_traffic_sparklines
 GET    /api/users                           users_list
 POST   /api/users                           users_add
 DELETE /api/users/{name}                    users_delete
@@ -131,7 +133,7 @@ def sample(path: str) -> str:
 class RouteTableTest(unittest.TestCase):
     def test_the_same_routes_as_before(self):
         frozen = {tuple(line.split()) for line in FROZEN.strip().splitlines()}
-        self.assertEqual(len(frozen), 77)
+        self.assertEqual(len(frozen), 79)
         self.assertEqual(table(), frozen)
 
     def test_each_route_is_its_own_entry(self):
@@ -173,7 +175,7 @@ class RouteTableTest(unittest.TestCase):
                 for route in module.router.routes:
                     self.assertIn(id(route), served, route.path)
                     self.assertEqual(route.endpoint.__module__, module.__name__)
-        self.assertEqual(modules, 8)
+        self.assertEqual(modules, 9)
 
     def test_the_order_between_modules_decides_nothing(self):
         """No path a route of one module answers is matched by a route

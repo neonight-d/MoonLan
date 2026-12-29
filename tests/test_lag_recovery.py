@@ -168,7 +168,10 @@ class LagRecoveryCountersTest(unittest.TestCase):
             self.assertTrue(sw_a.ports[16].oper_up)
             self.assertEqual(sw_a.ports[16].speed_mbps, 1000)
             # Only recovered port 16 was queried — never steady port 15 or synthetic -15
-            self.assertEqual(collector.gets, [f"{OID_IF_HIGH_SPEED}.16"])
+            self.assertEqual(
+                [g for g in collector.gets if g != counters.OID_SYS_UPTIME],
+                [f"{OID_IF_HIGH_SPEED}.16"],
+            )
 
             ports_resp = call(server.app, "GET", f"/api/switch/{SW_A}/ports")
             self.assertEqual(ports_resp.status, 200)
@@ -222,7 +225,9 @@ class LagRecoveryCountersTest(unittest.TestCase):
             mock.patch.object(server.rt.config.loop_detection, "enabled", False),
         ):
             asyncio.run(poller.run_counters())
-        self.assertEqual(collector.gets, [])
+        self.assertEqual(
+            [g for g in collector.gets if g != counters.OID_SYS_UPTIME], []
+        )
 
     def test_up_port_with_zero_speed_refreshes_with_ifspeed_fallback(self):
         sw = _make_lag_switch(SW_A, p16_up=True, p16_speed=0)
@@ -241,7 +246,7 @@ class LagRecoveryCountersTest(unittest.TestCase):
             asyncio.run(poller.run_counters())
         self.assertEqual(sw.ports[16].speed_mbps, 1000)
         self.assertEqual(
-            collector.gets,
+            [g for g in collector.gets if g != counters.OID_SYS_UPTIME],
             [f"{OID_IF_HIGH_SPEED}.16", f"{OID_IF_SPEED}.16"],
         )
 
@@ -267,7 +272,10 @@ class LagRecoveryCountersTest(unittest.TestCase):
             counters.collect_samples(collector, SW_A, {15, 16, -15})
         )
         self.assertEqual(oper, {15: True, 16: True})
-        self.assertEqual(collector.gets, [f"{OID_IF_OPER_STATUS}.16"])
+        self.assertEqual(
+            [g for g in collector.gets if g != counters.OID_SYS_UPTIME],
+            [f"{OID_IF_OPER_STATUS}.16"],
+        )
 
 
 if __name__ == "__main__":

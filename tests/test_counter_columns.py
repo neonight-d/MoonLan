@@ -95,7 +95,8 @@ class GapFillTest(unittest.TestCase):
         self.assertEqual(columns["in_octets"].gaps_filled, 4)
         self.assertEqual(columns["in_octets"].filled_by, IN32)
         self.assertEqual(
-            collector.gets, [f"{IN32}.{i}" for i in range(25, 29)]
+            [g for g in collector.gets if g != counters.OID_SYS_UPTIME],
+            [f"{IN32}.{i}" for i in range(25, 29)],
         )
         # the rescued ports carry 32-bit values and are marked as such
         for if_index in range(25, 29):
@@ -133,7 +134,10 @@ class GapFillTest(unittest.TestCase):
             all("-" not in oid.rsplit(".", 1)[1] for oid in collector.gets),
             collector.gets,
         )
-        self.assertEqual(collector.gets, [f"{IN32}.25", f"{IN32}.26"])
+        self.assertEqual(
+            [g for g in collector.gets if g != counters.OID_SYS_UPTIME],
+            [f"{IN32}.25", f"{IN32}.26"],
+        )
         self.assertEqual(columns["in_octets"].gaps_filled, 2)
         self.assertNotIn(-25, samples)
         # and the real ports still have their rates
@@ -148,7 +152,9 @@ class GapFillTest(unittest.TestCase):
         asyncio.run(
             collect_samples(collector, "10.0.0.21", set(range(1, 29)))
         )
-        self.assertEqual(collector.gets, [])
+        self.assertEqual(
+            [g for g in collector.gets if g != counters.OID_SYS_UPTIME], []
+        )
 
 
 class UnfilledPacketColumnTest(unittest.TestCase):

@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from .https import CertInfo, PublicUrl
     from .notify import Notifier
     from .settings import LoadReport
-    from .snmp_collector import SnmpCollector, SwitchData
+    from .snmp_collector import PortInfo, SnmpCollector, SwitchData
     from .topology import FdbStability, TopologyState
 
 
@@ -92,6 +92,9 @@ class Runtime:
     dns_held: dict[str, dict[str, float]] = field(default_factory=dict)
     interval_changed: dict[str, asyncio.Event] = field(default_factory=dict)
     _loop_logged: dict[str, str] = field(default_factory=dict)
+    router_ports: dict[str, dict[int, PortInfo]] = field(default_factory=dict)
+    router_ports_at: dict[str, float] = field(default_factory=dict)
+    _last_traffic_purge: float = 0.0
 
 
 # The names of the fields, the one list of what moved here: server.py

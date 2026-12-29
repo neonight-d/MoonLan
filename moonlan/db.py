@@ -2696,14 +2696,11 @@ class Database:
         """
         step = max(int(batch), 1)
 
-        def _delete_batched(sql_select: str, table: str, params: tuple) -> int:
+        def _delete_batched(sql_delete: str, params: tuple) -> int:
             deleted = 0
             while True:
                 with self._lock, self._conn:
-                    cur = self._conn.execute(
-                        f"DELETE FROM {table} WHERE rowid IN ({sql_select})",
-                        (*params, step),
-                    )
+                    cur = self._conn.execute(sql_delete, (*params, step))
                     done = cur.rowcount
                 if not done:
                     break
@@ -2713,20 +2710,20 @@ class Database:
             return deleted
 
         raw_del = _delete_batched(
-            "SELECT rowid FROM traffic_raw WHERE ts < ? LIMIT ?",
-            "traffic_raw",
+            "DELETE FROM traffic_raw WHERE rowid IN ("
+            "SELECT rowid FROM traffic_raw WHERE ts < ? LIMIT ?)",
             (int(raw_cutoff),),
         )
         m5_del = _delete_batched(
+            "DELETE FROM traffic_rollup WHERE rowid IN ("
             "SELECT rowid FROM traffic_rollup "
-            "WHERE tier = 300 AND bucket_ts < ? LIMIT ?",
-            "traffic_rollup",
+            "WHERE tier = 300 AND bucket_ts < ? LIMIT ?)",
             (int(agg_5m_cutoff),),
         )
         h1_del = _delete_batched(
+            "DELETE FROM traffic_rollup WHERE rowid IN ("
             "SELECT rowid FROM traffic_rollup "
-            "WHERE tier = 3600 AND bucket_ts < ? LIMIT ?",
-            "traffic_rollup",
+            "WHERE tier = 3600 AND bucket_ts < ? LIMIT ?)",
             (int(agg_1h_cutoff),),
         )
         return raw_del, m5_del, h1_del

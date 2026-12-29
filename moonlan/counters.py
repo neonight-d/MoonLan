@@ -20,15 +20,21 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from .snmp_collector import (
+    OID_IF_DESCR,
     OID_IF_HIGH_SPEED,
     OID_IF_LAST_CHANGE,
+    OID_IF_NAME,
     OID_IF_OPER_STATUS,
     OID_IF_SPEED,
+    OID_IF_TYPE,
+    PHYSICAL_IF_TYPES,
+    PortInfo,
     SnmpCollector,
 )
 
 log = logging.getLogger(__name__)
 
+OID_SYS_UPTIME = "1.3.6.1.2.1.1.3.0"           # sysUpTimeInstance
 OID_HC_IN_OCTETS = "1.3.6.1.2.1.31.1.1.1.6"    # ifHCInOctets (64-bit)
 OID_HC_OUT_OCTETS = "1.3.6.1.2.1.31.1.1.1.10"  # ifHCOutOctets (64-bit)
 OID_IN_OCTETS = "1.3.6.1.2.1.2.2.1.10"         # ifInOctets (32-bit fallback)
@@ -44,6 +50,8 @@ OID_OUT_PKTS = "1.3.6.1.2.1.2.2.1.17"          # ifOutUcastPkts (32-bit)
 
 HISTORY_POINTS = 60  # ring buffer length per port
 WRAP32 = 2 ** 32
+UPTIME_WRAP32 = 2 ** 32
+UPTIME_WRAP_MARGIN = 360_000  # 1 hour in TimeTicks (centiseconds)
 # Sanity caps: a rate above 1.2x the known link speed is an artifact
 # (usually a Counter32 wraparound misread as traffic); with no known
 # speed the absolute ceiling applies. Same idea for error counters.
@@ -80,6 +88,8 @@ class Sample:
     # show the same oper status but a moved ifLastChange mean the link
     # bounced in between — which is exactly what a flapping port does.
     last_change: int = 0
+    # sysUpTimeInstance (TimeTicks) read once per poll to detect reboots.
+    sys_uptime: int | None = None
 
 
 @dataclass
@@ -325,6 +335,11 @@ async def collect_samples(
     async for suffix, value in collector._walk(host, OID_IF_LAST_CHANGE):
         sample(suffix[0]).last_change = int(value)
 
+    uptime = await _read_sys_uptime(collector, host)
+    if uptime is not None:
+        for s in samples.values():
+            s.sys_uptime = uptime
+
     silent = [c for c, st in columns.items() if not st.answered]
     partial = [c for c, st in columns.items() if st.truncated]
     if silent:
@@ -351,6 +366,144 @@ def _parse_positive_int(raw) -> int:
     except (TypeError, ValueError):
         return 0
     return max(0, value)
+
+
+async def _read_sys_uptime(collector: SnmpCollector, host: str) -> int | None:
+    """Single GET of sysUpTimeInstance; returns None when unavailable."""
+    is_paused = getattr(collector, "is_oid_paused", None)
+    if callable(is_paused) and is_paused(host, OID_SYS_UPTIME):
+        return None
+    raw = await collector._get(host, OID_SYS_UPTIME)
+    if raw is None:
+        return None
+    try:
+        val = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return val if val >= 0 else None
+
+
+IF_TYPE_LAG = 161  # ieee8023adLag
+
+
+async def collect_router_ports(
+    collector: SnmpCollector, host: str
+) -> dict[int, PortInfo]:
+    """Read physical and LAG interface metadata from a router."""
+    types: dict[int, int] = {}
+    async for suffix, value in collector._walk(host, OID_IF_TYPE):
+        try:
+            if_type = int(value)
+        except (TypeError, ValueError):
+            continue
+        if suffix[0] > 0 and if_type in (PHYSICAL_IF_TYPES | {IF_TYPE_LAG}):
+            types[suffix[0]] = if_type
+    if not types:
+        return {}
+    names: dict[int, str] = {}
+    async for suffix, value in collector._walk(host, OID_IF_NAME):
+        if suffix[0] in types:
+            name = str(value).strip()
+            if name:
+                names[suffix[0]] = name
+    if any(idx not in names for idx in types):
+        async for suffix, value in collector._walk(host, OID_IF_DESCR):
+            if suffix[0] in types and suffix[0] not in names:
+                name = str(value).strip()
+                if name:
+                    names[suffix[0]] = name
+    oper: dict[int, bool] = {}
+    async for suffix, value in collector._walk(host, OID_IF_OPER_STATUS):
+        if suffix[0] in types:
+            try:
+                oper[suffix[0]] = int(value) == 1
+            except (TypeError, ValueError):
+                continue
+    speeds: dict[int, int] = {}
+    async for suffix, value in collector._walk(host, OID_IF_HIGH_SPEED):
+        if suffix[0] in types:
+            sp = _parse_positive_int(value)
+            if sp > 0:
+                speeds[suffix[0]] = sp
+    missing_speed = [idx for idx in types if idx not in speeds]
+    if missing_speed:
+        async for suffix, value in collector._walk(host, OID_IF_SPEED):
+            if suffix[0] in types and suffix[0] not in speeds:
+                bps = _parse_positive_int(value)
+                if bps >= 1_000_000:
+                    speeds[suffix[0]] = bps // 1_000_000
+    return {
+        idx: PortInfo(
+            if_index=idx,
+            name=names.get(idx, str(idx)),
+            oper_up=oper.get(idx, False),
+            speed_mbps=speeds.get(idx, 0),
+            is_physical=if_type in PHYSICAL_IF_TYPES,
+        )
+        for idx, if_type in types.items()
+    }
+
+
+async def collect_router_counters(
+    collector: SnmpCollector, host: str, expected: set[int] | None = None
+) -> tuple[dict[int, Sample], dict[int, bool]]:
+    """Lightweight octet/oper/uptime counter poll for a router."""
+    ts = time.time()
+    samples: dict[int, Sample] = {}
+    oper: dict[int, bool] = {}
+
+    def sample(if_index: int) -> Sample:
+        return samples.setdefault(if_index, Sample(ts=ts))
+
+    async def walk_octets(hc_oid: str, oid32: str, attr: str, hc_flag: str) -> None:
+        covered: set[int] = set()
+        async for suffix, value in collector._walk(host, hc_oid):
+            if suffix[0] <= 0:
+                continue
+            try:
+                setattr(sample(suffix[0]), attr, int(value))
+                covered.add(suffix[0])
+            except (TypeError, ValueError):
+                continue
+        walk = collector.last_walk_status(host, hc_oid)
+        if not covered:
+            async for suffix, value in collector._walk(host, oid32):
+                if suffix[0] <= 0:
+                    continue
+                try:
+                    setattr(sample(suffix[0]), attr, int(value))
+                    setattr(samples[suffix[0]], hc_flag, False)
+                    covered.add(suffix[0])
+                except (TypeError, ValueError):
+                    continue
+        elif expected and walk.truncated:
+            missing = sorted(i for i in expected - covered if i > 0)
+            for if_index in missing[:MAX_GAP_GETS]:
+                value = await collector._get(host, f"{oid32}.{if_index}")
+                if value is None:
+                    continue
+                try:
+                    setattr(sample(if_index), attr, int(value))
+                    setattr(samples[if_index], hc_flag, False)
+                except (TypeError, ValueError):
+                    continue
+
+    await walk_octets(OID_HC_IN_OCTETS, OID_IN_OCTETS, "in_octets", "hc_in")
+    await walk_octets(OID_HC_OUT_OCTETS, OID_OUT_OCTETS, "out_octets", "hc_out")
+
+    async for suffix, value in collector._walk(host, OID_IF_OPER_STATUS):
+        if suffix[0] <= 0:
+            continue
+        try:
+            oper[suffix[0]] = int(value) == 1
+        except (TypeError, ValueError):
+            continue
+
+    uptime = await _read_sys_uptime(collector, host)
+    if uptime is not None:
+        for s in samples.values():
+            s.sys_uptime = uptime
+    return samples, oper
 
 
 async def collect_port_speeds(
@@ -474,6 +627,7 @@ class CounterStore:
     def __init__(self, history: int = HISTORY_POINTS):
         self._history = history
         self._last: dict[tuple[str, int], Sample] = {}
+        self._last_uptime: dict[str, int] = {}
         self._rates: dict[tuple[str, int], deque[PortRates]] = {}
 
     def update(
@@ -481,6 +635,9 @@ class CounterStore:
         ip: str,
         samples: dict[int, Sample],
         speeds: dict[int, int] | None = None,
+        *,
+        sys_uptime: int | None = None,
+        max_dt: float | None = None,
     ) -> dict[int, PortRates]:
         """Applies a fresh poll; returns the rates computed this cycle.
 
@@ -491,8 +648,38 @@ class CounterStore:
         Columns are independent: a switch that answers ifHCInOctets and
         not ifHCOutOctets gets an inbound rate and None outbound, not a
         zero that reads as "no traffic".
+
+        If `sys_uptime` drops below the previous value (and is not a
+        32-bit TimeTicks wraparound), ALL baselines for `ip` are cleared
+        so ports absent from this poll cannot produce post-reboot spikes.
+        If `max_dt` is given and `dt > max_dt`, the sample becomes a new
+        baseline without emitting a stretched rate across the gap.
         """
         speeds = speeds or {}
+        uptime = sys_uptime
+        if uptime is None:
+            for s in samples.values():
+                if s.sys_uptime is not None:
+                    uptime = s.sys_uptime
+                    break
+        if uptime is not None:
+            prev_uptime = self._last_uptime.get(ip)
+            self._last_uptime[ip] = uptime
+            if prev_uptime is not None and uptime < prev_uptime:
+                wrapped = (
+                    prev_uptime > UPTIME_WRAP32 - UPTIME_WRAP_MARGIN
+                    and uptime < UPTIME_WRAP_MARGIN
+                )
+                if not wrapped:
+                    log.info(
+                        "%s: sysUpTime reset (%d -> %d) — clearing all counter baselines",
+                        ip, prev_uptime, uptime,
+                    )
+                    for key in [k for k in self._last if k[0] == ip]:
+                        del self._last[key]
+                    for if_index, cur in samples.items():
+                        self._last[(ip, if_index)] = cur
+                    return {}
         fresh: dict[int, PortRates] = {}
         for if_index, cur in samples.items():
             key = (ip, if_index)
@@ -503,6 +690,8 @@ class CounterStore:
             dt = cur.ts - prev.ts
             if dt <= 0:
                 continue
+            if max_dt is not None and dt > max_dt:
+                continue  # gap too wide: keep baseline fresh, emit nothing
             d_in = _octet_delta(prev.in_octets, cur.in_octets, cur.hc_in)
             d_out = _octet_delta(prev.out_octets, cur.out_octets, cur.hc_out)
             in_mbps = None if d_in is None else d_in * 8 / dt / 1e6

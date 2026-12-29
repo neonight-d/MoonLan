@@ -18,13 +18,14 @@ import json
 import logging
 import time
 
-from . import counters, demo, loopdetect, pinger
+from . import counters, demo, loopdetect, pinger, traffic
 from .derived import (
     effective_monitored,
     lag_groups,
     sum_known,
     configured_switches,
 )
+from .housekeeping import TRAFFIC_PURGE_SECONDS, purge_traffic
 from .mapping import build
 from .routers import RouterIdentity
 from .runtime import rt
@@ -663,12 +664,159 @@ def _port_metrics(
     return metrics
 
 
+ROUTER_PORTS_TTL = 3600.0
+
+
+async def _router_counters_locked(collector: SnmpCollector, ip: str):
+    """Lightweight counters poll for a router-only device, serialized with scan."""
+    lock = host_lock(ip)
+    wait = _counters_wait_budget()
+    try:
+        await asyncio.wait_for(lock.acquire(), wait)
+    except asyncio.TimeoutError:
+        log.info(
+            "Router %s is still busy with the topology scan after %.0f s — "
+            "skipping this counters cycle.", ip, wait,
+        )
+        return {}, {}
+    try:
+        now = time.time()
+        ports = rt.router_ports.get(ip)
+        last_at = rt.router_ports_at.get(ip, 0.0)
+        if not ports or now - last_at >= ROUTER_PORTS_TTL:
+            ports = await counters.collect_router_ports(collector, ip)
+            if ports:
+                rt.router_ports[ip] = ports
+                rt.router_ports_at[ip] = now
+        if not ports:
+            return {}, {}
+        expected = {idx for idx in ports if idx > 0}
+        samples, oper = await counters.collect_router_counters(
+            collector, ip, expected
+        )
+        need_speed = [
+            idx for idx, up in oper.items()
+            if up and idx in ports and (not ports[idx].oper_up or ports[idx].speed_mbps <= 0)
+        ]
+        if need_speed:
+            refreshed = await counters.collect_port_speeds(
+                collector, ip, need_speed
+            )
+            for idx, speed in refreshed.items():
+                if idx in ports and speed > 0:
+                    ports[idx].speed_mbps = speed
+        for idx, up in oper.items():
+            if idx in ports:
+                ports[idx].oper_up = up
+        return samples, oper
+    finally:
+        lock.release()
+
+
+def _record_switch_traffic(
+    sw: SwitchData,
+    rates: dict[int, counters.PortRates],
+    ts: int,
+) -> list[tuple[str, str, int, int | None, int | None]]:
+    """Collect validated traffic samples for active physical ports and LAGs.
+
+    Physical ports and LAG aggregates run in disjoint passes so no real
+    LAG (`aggregate > 0`) is ever emitted twice under `port_name(sw, aggregate)`.
+    For degraded LAGs (some members down, some up), rates are summed over
+    active (`oper_up`) members only; if any active member lacks a rate, the
+    LAG point is skipped rather than recording a synthetic zero.
+    """
+    rows: list[tuple[str, str, int, int | None, int | None]] = []
+    groups = lag_groups(sw)
+    agg_indexes = set(groups)
+
+    # Pass 1: physical ports not themselves an aggregate key
+    for if_index, r in rates.items():
+        if if_index in agg_indexes:
+            continue
+        port = sw.ports.get(if_index)
+        if port is None or not port.is_physical or not port.oper_up:
+            continue
+        rx = traffic.validate_rate_bps(r.in_mbps, port.speed_mbps)
+        tx = traffic.validate_rate_bps(r.out_mbps, port.speed_mbps)
+        if rx is not None or tx is not None:
+            rows.append((sw.ip, port.name or str(if_index), ts, rx, tx))
+
+    # Pass 2: LAG aggregates (emitted at most once per aggregate)
+    emitted_agg_names: set[str] = set()
+    for aggregate, members in groups.items():
+        active_members = [
+            m for m in members if m in sw.ports and sw.ports[m].oper_up
+        ]
+        if not active_members:
+            continue
+        agg_name = port_name(sw, aggregate)
+        if not agg_name or agg_name == "?" or agg_name in emitted_agg_names:
+            continue
+        active_speed = sum(
+            sw.ports[m].speed_mbps
+            for m in active_members
+            if sw.ports[m].speed_mbps > 0
+        )
+        if aggregate > 0 and aggregate in rates:
+            direct = rates[aggregate]
+            if direct.in_mbps is not None or direct.out_mbps is not None:
+                cap_speed = active_speed or (
+                    sw.ports[aggregate].speed_mbps
+                    if aggregate in sw.ports else 0
+                )
+                rx = traffic.validate_rate_bps(direct.in_mbps, cap_speed)
+                tx = traffic.validate_rate_bps(direct.out_mbps, cap_speed)
+                if rx is not None or tx is not None:
+                    rows.append((sw.ip, agg_name, ts, rx, tx))
+                    emitted_agg_names.add(agg_name)
+                continue
+        # Fallback for synthetic LAGs (< 0) or real LAGs without direct counters:
+        # require every live (oper_up) member to have a valid rate entry.
+        if any(m not in rates for m in active_members):
+            continue
+        in_vals = [rates[m].in_mbps for m in active_members]
+        out_vals = [rates[m].out_mbps for m in active_members]
+        rx_mbps = sum(in_vals) if all(v is not None for v in in_vals) else None
+        tx_mbps = sum(out_vals) if all(v is not None for v in out_vals) else None
+        rx = traffic.validate_rate_bps(rx_mbps, active_speed)
+        tx = traffic.validate_rate_bps(tx_mbps, active_speed)
+        if rx is not None or tx is not None:
+            rows.append((sw.ip, agg_name, ts, rx, tx))
+            emitted_agg_names.add(agg_name)
+    return rows
+
+
+def _record_router_traffic(
+    ip: str,
+    ports: dict,
+    rates: dict[int, counters.PortRates],
+    ts: int,
+) -> list[tuple[str, str, int, int | None, int | None]]:
+    """Collect validated traffic samples for active router physical/LAG ports."""
+    rows: list[tuple[str, str, int, int | None, int | None]] = []
+    for if_index, r in rates.items():
+        port = ports.get(if_index)
+        if port is None or not port.oper_up:
+            continue
+        rx = traffic.validate_rate_bps(r.in_mbps, port.speed_mbps)
+        tx = traffic.validate_rate_bps(r.out_mbps, port.speed_mbps)
+        if rx is not None or tx is not None:
+            rows.append((ip, port.name or str(if_index), ts, rx, tx))
+    return rows
+
+
 async def run_counters() -> None:
-    """One light counters poll of every switch (no topology rebuild)."""
-    if not rt.switch_data:
+    """One light counters poll of every switch and router (no topology rebuild)."""
+    if not rt.switch_data and not rt.config.routers:
         return  # port lists are unknown until the first scan
     oper_by_ip: dict[str, dict[int, bool]] = {}
     loop_by_ip: dict[str, object] = {}
+    router_samples_by_ip: dict[str, dict[int, counters.Sample]] = {}
+    switch_ip_set = set(rt.config.switches) | set(rt.switch_data)
+    router_only = [
+        ip for ip in rt.config.routers if ip not in switch_ip_set
+    ]
     if rt.config.demo:
         # the demo flips port states directly in switch_data
         samples_by_ip = rt.demo_counters.sample(list(rt.switch_data.values()))
@@ -680,6 +828,9 @@ async def run_counters() -> None:
             ip: rt.demo_counters.loop_detection(rt.switch_data[ip])
             for ip in samples_by_ip if ip in rt.switch_data
         }
+        if not rt.router_ports:
+            rt.router_ports.update(demo.demo_router_ports())
+        router_samples_by_ip = rt.demo_counters.sample_routers(rt.router_ports)
     else:
         collector = get_collector()
         ips = list(rt.config.switches)
@@ -706,6 +857,25 @@ async def run_counters() -> None:
         loop_by_ip = {
             ip: p[3] for ip, p in polls.items() if p[3] is not None
         }
+        if router_only and rt.config.traffic_history.enabled:
+            r_collected = await asyncio.gather(
+                *(_router_counters_locked(collector, ip) for ip in router_only),
+                return_exceptions=True,
+            )
+            for ip, result in zip(router_only, r_collected):
+                if isinstance(result, BaseException):
+                    log.error(
+                        "Counter poll of router %s failed — other devices "
+                        "are unaffected", ip, exc_info=result,
+                    )
+                    continue
+                if result[0]:
+                    router_samples_by_ip[ip] = result[0]
+    ts_now = int(time.time())
+    max_dt = max(rt.config.counters_interval_seconds * 3, 600)
+    record_enabled = rt.config.traffic_history.enabled
+    traffic_batch: list[tuple[str, str, int, int | None, int | None]] = []
+
     for ip in dict.fromkeys((*samples_by_ip, *oper_by_ip)):
         sw = rt.switch_data.get(ip)
         oper = oper_by_ip.get(ip) or {}
@@ -724,10 +894,26 @@ async def run_counters() -> None:
             {p.if_index: p.speed_mbps for p in sw.ports.values()}
             if sw is not None else None
         )
-        rates = rt.counter_store.update(ip, samples, speeds)
+        rates = rt.counter_store.update(ip, samples, speeds, max_dt=max_dt)
         if sw is not None:
+            if record_enabled:
+                traffic_batch.extend(_record_switch_traffic(sw, rates, ts_now))
             await rt.alarm_engine.on_counters(ip, _port_metrics(sw, rates))
             await _check_flaps(sw, oper, samples)
+    for ip, r_samples in router_samples_by_ip.items():
+        r_ports = rt.router_ports.get(ip) or {}
+        speeds = {idx: p.speed_mbps for idx, p in r_ports.items()}
+        rates = rt.counter_store.update(ip, r_samples, speeds, max_dt=max_dt)
+        if record_enabled and r_ports:
+            traffic_batch.extend(_record_router_traffic(ip, r_ports, rates, ts_now))
+    if record_enabled and traffic_batch:
+        await asyncio.to_thread(rt.db.record_traffic_batch, traffic_batch)
+    now_mono = time.monotonic()
+    if rt._last_traffic_purge == 0.0:
+        rt._last_traffic_purge = now_mono
+    elif now_mono - rt._last_traffic_purge >= TRAFFIC_PURGE_SECONDS:
+        rt._last_traffic_purge = now_mono
+        await purge_traffic()
     for ip, loop in loop_by_ip.items():
         sw = rt.switch_data.get(ip)
         if sw is None or loop is None:
