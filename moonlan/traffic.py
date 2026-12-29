@@ -30,6 +30,12 @@ SPARKLINE_RANGES: dict[str, int] = {
 # counter anomalies are excluded from long-term charts.
 TRAFFIC_SPEED_MARGIN = 1.1
 MAX_SANE_BPS = 100_000_000_000  # 100 Gbit/s when link speed is unknown
+# Absolute hard ceiling (1 Tbit/s) even when ifHighSpeed reports higher values,
+# preventing 64-bit SQLite INTEGER overflow in rollup sums.
+ABSOLUTE_MAX_BPS = 1_000_000_000_000
+# Maximum expected points per /api/traffic/history response before promoting
+# to a coarser rollup tier (2100 preserves 5m resolution for 7d = 2016 points).
+MAX_HISTORY_POINTS = 2100
 
 MAX_QUERY_LEN = 128
 MIN_BUCKETS = 2
@@ -66,7 +72,10 @@ def validate_rate_bps(
     if bps < 0:
         return None
     cap_bps = (
-        round(speed_mbps * 1_000_000 * TRAFFIC_SPEED_MARGIN)
+        min(
+            round(speed_mbps * 1_000_000 * TRAFFIC_SPEED_MARGIN),
+            ABSOLUTE_MAX_BPS,
+        )
         if speed_mbps > 0
         else MAX_SANE_BPS
     )
@@ -95,10 +104,10 @@ def resolve_range(
     step = max(int(step_seconds), 5)
     raw_limit = float(cfg.raw_hours) * 3600
     agg_5m_limit = float(cfg.agg_5m_days) * 86400
-    if window_s <= raw_limit:
+    if window_s <= raw_limit and (window_s // step) <= MAX_HISTORY_POINTS:
         gap = max(round(step * 2.5), step + 90)
         return "raw", TIER_RAW, step, gap
-    if window_s <= agg_5m_limit:
+    if window_s <= agg_5m_limit and (window_s // TIER_5M) <= MAX_HISTORY_POINTS:
         return "5m", TIER_5M, TIER_5M, int(TIER_5M * 1.5)
     return "1h", TIER_1H, TIER_1H, int(TIER_1H * 1.5)
 

@@ -212,6 +212,12 @@ class TrafficHelpersAndConfigTest(unittest.TestCase):
         # Unknown speed uses MAX_SANE_BPS (100 Gbit/s)
         self.assertEqual(traffic.validate_rate_bps(500.0, 0), 500_000_000)
         self.assertIsNone(traffic.validate_rate_bps(101_000.0, 0))
+        # Huge/spoofed ifHighSpeed is still capped at ABSOLUTE_MAX_BPS (1 Tbit/s)
+        self.assertEqual(
+            traffic.validate_rate_bps(900_000.0, 2_000_000),
+            900_000_000_000,
+        )
+        self.assertIsNone(traffic.validate_rate_bps(1_050_000.0, 2_000_000))
 
     def test_resolve_range_dynamic_retention_fallback(self):
         default_cfg = TrafficHistoryConfig()
@@ -228,6 +234,13 @@ class TrafficHelpersAndConfigTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             traffic.resolve_range("90d", default_cfg, 60)
+
+        # Extreme retention + short poll interval still escalates off raw
+        extreme_cfg = TrafficHistoryConfig(
+            raw_hours=168, agg_5m_days=90, agg_1h_days=365
+        )
+        self.assertEqual(traffic.resolve_range("7d", extreme_cfg, 5)[0], "5m")
+        self.assertEqual(traffic.resolve_range("24h", extreme_cfg, 5)[0], "5m")
 
     def test_downsample_sparkline_preserves_gaps(self):
         pts = [

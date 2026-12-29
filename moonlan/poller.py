@@ -753,10 +753,10 @@ def _record_switch_traffic(
         agg_name = port_name(sw, aggregate)
         if not agg_name or agg_name == "?" or agg_name in emitted_agg_names:
             continue
-        active_speed = sum(
-            sw.ports[m].speed_mbps
-            for m in active_members
-            if sw.ports[m].speed_mbps > 0
+        active_speed = (
+            sum(sw.ports[m].speed_mbps for m in active_members)
+            if all(sw.ports[m].speed_mbps > 0 for m in active_members)
+            else 0
         )
         if aggregate > 0 and aggregate in rates:
             direct = rates[aggregate]

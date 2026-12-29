@@ -198,7 +198,8 @@ async def api_traffic_sparklines(
             router_ip = node.get("router_ip") or ""
             if not router_ip:
                 continue
-            node_id = node.get("id") or (prefix + node.get("mac", ""))
+            mac = node.get("mac") or ""
+            node_id = node.get("id") or (prefix + mac if mac else "")
             if not node_id:
                 continue
             chosen = _pick_router_port(
@@ -209,13 +210,18 @@ async def api_traffic_sparklines(
 
     def _load_all() -> dict[str, dict]:
         out: dict[str, dict] = {}
+        cache: dict[tuple[str, str], list[dict]] = {}
         for node_id, dev_ip, port_s, speed_bps in targets:
-            if aggregated:
-                pts = rt.db.query_traffic_rollup(
-                    tier, dev_ip, port_s, from_ts, now
-                )
-            else:
-                pts = rt.db.query_traffic_raw(dev_ip, port_s, from_ts, now)
+            key = (dev_ip, port_s)
+            pts = cache.get(key)
+            if pts is None:
+                if aggregated:
+                    pts = rt.db.query_traffic_rollup(
+                        tier, dev_ip, port_s, from_ts, now
+                    )
+                else:
+                    pts = rt.db.query_traffic_raw(dev_ip, port_s, from_ts, now)
+                cache[key] = pts
             bucketed = traffic.downsample_sparkline(
                 pts, from_ts, now, clamped, aggregated=aggregated
             )

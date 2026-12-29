@@ -239,6 +239,34 @@ class SwitchTrafficRecordingTest(unittest.TestCase):
         self.assertEqual(len(po1_fb), 1)
         self.assertEqual(po1_fb[0][3:], (250_000_000, 120_000_000))
 
+    def test_lag_with_unknown_member_speed_does_not_lower_cap(self):
+        ts = 1_800_000_000
+        sw = SwitchData(
+            ip="192.0.2.23",
+            reachable=True,
+            ports={
+                1: _port(1, "Gi0/1", speed_mbps=1000),
+                2: _port(2, "Gi0/2", speed_mbps=0),  # unknown speed
+                -1: _port(
+                    -1, "LAG Gi0/1+Gi0/2",
+                    oper_up=True, speed_mbps=0, is_physical=False,
+                ),
+            },
+            lag_groups={1: [1, 2]},
+        )
+        rows = poller._record_switch_traffic(
+            sw,
+            {
+                1: self._rate(ts, 800.0, 400.0),
+                2: self._rate(ts, 700.0, 300.0),
+            },
+            ts,
+        )
+        lag_rows = [r for r in rows if r[1] == "LAG Gi0/1+Gi0/2"]
+        self.assertEqual(len(lag_rows), 1)
+        # Total 1.5 Gbit/s must NOT be capped against partial 1 Gbit/s speed
+        self.assertEqual(lag_rows[0][3:], (1_500_000_000, 700_000_000))
+
 
 class TrafficApiAndDemoTest(unittest.TestCase):
     def setUp(self):
@@ -389,7 +417,7 @@ class TrafficApiAndDemoTest(unittest.TestCase):
             self.assertTrue(no_out)
             self.assertTrue(all(p["tx_bps"] is None for p in no_out))
 
-            # Intentional 15m gap ~2h ago on core-sw Po1
+            # Intentional 15m gap ~2h ago on core-sw Po1; uniform 60s step elsewhere
             po1_raw = mem.query_traffic_raw(
                 "10.0.0.10", "Po1", int(now - 24 * 3600), int(now)
             )
@@ -397,6 +425,14 @@ class TrafficApiAndDemoTest(unittest.TestCase):
             gap_end = gap_start + 15 * 60
             in_gap = [p for p in po1_raw if gap_start <= p["ts"] < gap_end]
             self.assertEqual(in_gap, [])
+            wide_gaps = [
+                po1_raw[i]["ts"] - po1_raw[i - 1]["ts"]
+                for i in range(1, len(po1_raw))
+                if po1_raw[i]["ts"] - po1_raw[i - 1]["ts"] > 150
+            ]
+            # Exactly one wide gap (the intentional 15m outage) across all 24h
+            self.assertEqual(len(wide_gaps), 1)
+            self.assertGreaterEqual(wide_gaps[0], 15 * 60)
 
             # Sparklines endpoint clamps buckets and returns `points`
             orig_db = server.rt.db
@@ -436,6 +472,49 @@ class TrafficApiAndDemoTest(unittest.TestCase):
                 self.assertEqual(len(item["points"]), 120)
                 self.assertIn("rx_last", item)
                 self.assertIn("rx_peak", item)
+
+                # Deduplication & missing-mac guard in sparklines _load_all()
+                with (
+                    mock.patch.object(
+                        orig_state, "as_dict",
+                        return_value={
+                            "switches": [],
+                            "links": [],
+                            "hosts": [
+                                {
+                                    "mac": "02:00:00:00:00:01",
+                                    "router_ip": "198.51.100.1",
+                                    "switch": "10.0.0.10",
+                                    "port": "Po1",
+                                },
+                                {
+                                    "mac": "02:00:00:00:00:02",
+                                    "router_ip": "198.51.100.2",
+                                    "switch": "10.0.0.10",
+                                    "port": "Po1",
+                                },
+                                {
+                                    "mac": "",
+                                    "router_ip": "198.51.100.3",
+                                    "switch": "10.0.0.10",
+                                    "port": "Po1",
+                                },
+                            ],
+                            "bridges": [],
+                        },
+                    ),
+                    mock.patch.object(
+                        mem, "query_traffic_raw", wraps=mem.query_traffic_raw
+                    ) as spy_raw,
+                ):
+                    res2 = call(
+                        server.app, "GET",
+                        "/api/traffic/sparklines?range=1h&buckets=10",
+                    )
+                self.assertEqual(res2.status, 200)
+                items2 = res2.json()["items"]
+                self.assertNotIn("host:", items2)
+                self.assertEqual(spy_raw.call_count, 1)
             finally:
                 server.rt.db = orig_db
                 server.rt.switch_data = orig_sw

@@ -1648,7 +1648,6 @@ def seed_traffic_history(db: Database, now: float | None = None) -> None:
     m5_rows = []
     h1_rows = []
 
-    raw_since_fine = ts_now - 2 * 3600
     raw_since = ts_now - 24 * 3600
     m5_since = ((ts_now - 7 * 86400) // 300) * 300
     h1_since = ((ts_now - 30 * 86400) // 3600) * 3600
@@ -1657,16 +1656,8 @@ def seed_traffic_history(db: Database, now: float | None = None) -> None:
         cap = int(speed_mbps * 1_000_000 * 0.95)
         in_gap_set = (dev_ip, p_name) in gap_targets
 
-        # Raw 24h: 300s step for 2..24h ago, 60s step for last 2h
-        ts = (raw_since // 300) * 300
-        while ts < raw_since_fine:
-            if not (in_gap_set and gap_start <= ts < gap_end):
-                rx, tx = _wave(ts, base_rx, base_tx, rng.gauss(0.0, 0.14))
-                rx = min(rx, cap)
-                tx_v = None if tx_silent else min(tx, cap)
-                raw_rows.append((dev_ip, p_name, ts, rx, tx_v))
-            ts += 300
-        ts = (raw_since_fine // 60) * 60
+        # Raw 24h at uniform 60s step (below gap_threshold_seconds = 150)
+        ts = (raw_since // 60) * 60
         while ts <= ts_now:
             if not (in_gap_set and gap_start <= ts < gap_end):
                 rx, tx = _wave(ts, base_rx, base_tx, rng.gauss(0.0, 0.12))
