@@ -204,6 +204,7 @@ def assemble_host_lists(
     nodes_on_port: dict[tuple[str, str], dict] | None = None,
     uplink_only: dict[str, list[tuple[str, str]]] | None = None,
     trunk_names: dict[str, list[str]] | None = None,
+    auxiliary_switch_macs: set[str] | None = None,
 ) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
     """Splits the known inventory into map hosts, offline groups and
     off-map devices.
@@ -233,7 +234,12 @@ def assemble_host_lists(
     merged = merged or {}
     grace = rt.config.host_grace_hours * 3600
     uplink_only = uplink_only or {}
-    known = {h["mac"] for h in fresh} | switch_macs() | (unconfirmed or set())
+    known = (
+        {h["mac"] for h in fresh}
+        | switch_macs()
+        | (unconfirmed or set())
+        | (auxiliary_switch_macs or set())
+    )
     pseudo_by_port = {(p["switch"], p["port"]): p["id"] for p in pseudo_switches}
     on_map = list(fresh)
     unlocated: list[dict] = []

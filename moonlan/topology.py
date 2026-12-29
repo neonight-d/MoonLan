@@ -63,6 +63,8 @@ from .snmp_collector import SwitchData, aggregate_port
 log = logging.getLogger(__name__)
 
 UNMANAGED_THRESHOLD = 3  # hosts per port; more — draw a pseudo-switch
+AUX_SWITCH_MAC_MIN_BLOCK = 4  # minimum contiguous own_macs block length
+AUX_SWITCH_MAC_MAX_OFFSET = 8  # max distance above block_max (1..8)
 
 
 @dataclass
@@ -1966,6 +1968,185 @@ def tree_depth(root: str | None, links: list[dict]) -> dict[str, int]:
     return depth
 
 
+def _mac_to_int(mac: str) -> int | None:
+    """Parse canonical 6-octet MAC address into a 48-bit int, else None."""
+    parts = mac.strip().lower().split(":")
+    if len(parts) != 6 or any(len(p) != 2 for p in parts):
+        return None
+    try:
+        return int("".join(parts), 16)
+    except ValueError:
+        return None
+
+
+def switch_mac_blocks(own_macs: Iterable[str]) -> list[tuple[int, int]]:
+    """Return maximal contiguous unicast MAC blocks of length >= 4 within
+    the same 24-bit OUI: list of ``(block_min, block_max)`` integers."""
+    vals = sorted({
+        v for mac in own_macs
+        if (v := _mac_to_int(mac)) is not None and ((v >> 40) & 1) == 0
+    })
+    if not vals:
+        return []
+    blocks: list[tuple[int, int]] = []
+    start = end = vals[0]
+    for v in vals[1:]:
+        if v == end + 1 and (v >> 24) == (end >> 24):
+            end = v
+        else:
+            if end - start + 1 >= AUX_SWITCH_MAC_MIN_BLOCK:
+                blocks.append((start, end))
+            start = end = v
+    if end - start + 1 >= AUX_SWITCH_MAC_MIN_BLOCK:
+        blocks.append((start, end))
+    return blocks
+
+
+def match_auxiliary_switch_mac(
+    mac: str,
+    blocks_by_switch: dict[str, list[tuple[int, int]]],
+) -> list[tuple[str, int, int]]:
+    """Match a candidate unicast MAC against contiguous own_macs blocks.
+
+    Returns at most one ``(switch_ip, offset, block_len)`` tuple per switch,
+    where ``offset = mac_int - block_max`` satisfies ``1 <= offset <= 8`` and
+    the 24-bit OUI matches ``block_max``.
+    """
+    m = _mac_to_int(mac)
+    if m is None or ((m >> 40) & 1) != 0:
+        return []
+    oui_prefix = m >> 24
+    matches: list[tuple[str, int, int]] = []
+    for sw_ip, blocks in sorted(blocks_by_switch.items()):
+        best: tuple[int, int] | None = None
+        for start, end in blocks:
+            if (end >> 24) != oui_prefix:
+                continue
+            offset = m - end
+            if 1 <= offset <= AUX_SWITCH_MAC_MAX_OFFSET:
+                cand = (offset, end - start + 1)
+                if best is None or cand[0] < best[0] or (
+                    cand[0] == best[0] and cand[1] > best[1]
+                ):
+                    best = cand
+        if best is not None:
+            matches.append((sw_ip, best[0], best[1]))
+    return matches
+
+
+def infer_auxiliary_switch_macs(
+    collected: Iterable[SwitchData],
+    switches: list[SwitchData],
+    fdb: dict[str, dict[str, int]],
+    links: list[dict],
+    parallel: list[dict],
+    switches_on_port: dict[str, dict[int, set[str]]],
+    arp_macs: set[str] | None = None,
+) -> dict[str, str]:
+    """Identify phantom auxiliary/LAG MACs belonging to polled switches.
+
+    A candidate MAC is mapped to switch ``S`` only when ALL hold:
+    (a) ``S`` is reachable and has a contiguous unicast ``own_macs`` block
+        of length >= 4; the candidate has the same 24-bit OUI and lies
+        ``1..8`` above ``block_max`` (unique single owner ``S``).
+    (b) The candidate is not in ``own_macs``/``bridge_mac`` of any switch
+        in ``collected`` and is not in ``arp_macs`` (router ARP / confirmed IP).
+    (c) The candidate appears at least once in FDB, is absent from ``S``'s
+        own FDB, and every sighting ``(X, if_index)`` is on a confirmed
+        inter-switch link port (``links + parallel``) leading to ``S``.
+    """
+    all_switch_macs: set[str] = set()
+    for sw in collected:
+        all_switch_macs |= sw.own_macs
+        if sw.bridge_mac:
+            all_switch_macs.add(sw.bridge_mac)
+    excluded = all_switch_macs | set(arp_macs or ())
+
+    blocks_by_switch: dict[str, list[tuple[int, int]]] = {}
+    for sw in switches:
+        macs = sw.own_macs | ({sw.bridge_mac} if sw.bridge_mac else set())
+        blocks = switch_mac_blocks(macs)
+        if blocks:
+            blocks_by_switch[sw.ip] = blocks
+    if not blocks_by_switch:
+        return {}
+
+    port_index_by_name: dict[str, dict[str, int]] = {}
+    for sw in switches:
+        name_map: dict[str, int] = {}
+        for idx in set(sw.ports) | set(fdb.get(sw.ip, {}).values()):
+            name = port_name(sw, idx)
+            if name and name != "?":
+                name_map.setdefault(name, idx)
+        port_index_by_name[sw.ip] = name_map
+
+    confirmed_link_peers: dict[tuple[str, int], set[str]] = {}
+    for link in (*links, *parallel):
+        a_ip, b_ip = link["a"], link["b"]
+        a_idx = port_index_by_name.get(a_ip, {}).get(link["a_port"])
+        b_idx = port_index_by_name.get(b_ip, {}).get(link["b_port"])
+        if a_idx is not None:
+            confirmed_link_peers.setdefault((a_ip, a_idx), set()).add(b_ip)
+        if b_idx is not None:
+            confirmed_link_peers.setdefault((b_ip, b_idx), set()).add(a_ip)
+
+    active_tree_adj: dict[str, set[str]] = {}
+    for link in links:
+        if link.get("stp_blocking"):
+            continue
+        a_ip, b_ip = link["a"], link["b"]
+        active_tree_adj.setdefault(a_ip, set()).add(b_ip)
+        active_tree_adj.setdefault(b_ip, set()).add(a_ip)
+
+    def _port_leads_to(sw_ip: str, if_index: int, target_ip: str) -> bool:
+        peers = confirmed_link_peers.get((sw_ip, if_index))
+        if not peers:
+            return False
+        if target_ip in peers:
+            return True
+        if target_ip in switches_on_port.get(sw_ip, {}).get(if_index, ()):
+            return True
+        visited = {sw_ip}
+        queue = list(peers)
+        while queue:
+            cur = queue.pop(0)
+            if cur == target_ip:
+                return True
+            if cur in visited:
+                continue
+            visited.add(cur)
+            for nxt in active_tree_adj.get(cur, ()):
+                if nxt not in visited:
+                    queue.append(nxt)
+        return False
+
+    sightings: dict[str, list[tuple[str, int]]] = {}
+    for sw in switches:
+        for mac, if_index in fdb.get(sw.ip, {}).items():
+            if mac in excluded:
+                continue
+            sightings.setdefault(mac, []).append((sw.ip, if_index))
+
+    inferred: dict[str, str] = {}
+    for mac in sorted(sightings):
+        candidates = match_auxiliary_switch_mac(mac, blocks_by_switch)
+        if not candidates:
+            continue
+        where = sightings[mac]
+        valid_owners = [
+            sw_ip
+            for sw_ip, _offset, _block_len in candidates
+            if mac not in fdb.get(sw_ip, {})
+            and all(
+                x_ip != sw_ip and _port_leads_to(x_ip, idx, sw_ip)
+                for x_ip, idx in where
+            )
+        ]
+        if len(valid_owners) == 1:
+            inferred[mac] = valid_owners[0]
+    return inferred
+
+
 def build_topology(
     collected: Iterable[SwitchData],
     unmanaged_threshold: int = UNMANAGED_THRESHOLD,
@@ -1976,6 +2157,7 @@ def build_topology(
     place_trunk_only: bool = True,
     uplink_ports: set[tuple[str, str]] | None = None,
     remembered_locations: dict[str, tuple[str, str]] | None = None,
+    arp_macs: set[str] | None = None,
 ) -> tuple[
     list[dict], list[dict], list[dict], list[dict], dict[int, str],
     list[dict], dict,
@@ -2095,7 +2277,19 @@ def build_topology(
         for mac in sw.own_macs | ({sw.bridge_mac} if sw.bridge_mac else set()):
             mac_to_switch.setdefault(mac, sw)
     best_location: dict[str, tuple[int, str, int]] = {}  # mac -> (macs_on_port, sw_ip, ifIndex)
-    switch_macs = set(mac_to_switch)
+    aux_macs = infer_auxiliary_switch_macs(
+        collected, switches, fdb, links, parallel, switches_on_port,
+        arp_macs=arp_macs,
+    )
+    if aux_macs:
+        log.info(
+            "Ignored %d auxiliary switch MAC(s) seen only on confirmed "
+            "trunks: %s",
+            len(aux_macs),
+            ", ".join(f"{mac}->{ip}" for mac, ip in sorted(aux_macs.items())),
+        )
+    info["auxiliary_switch_macs"] = aux_macs
+    switch_macs = set(mac_to_switch) | set(aux_macs)
     for sw in switches:
         macs_per_port = Counter(fdb[sw.ip].values())
         for mac, if_index in fdb[sw.ip].items():

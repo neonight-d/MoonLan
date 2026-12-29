@@ -263,6 +263,9 @@ def infer_topology(p: MapPass) -> None:
         place_trunk_only=rt.config.place_trunk_only_hosts,
         uplink_ports=uplink_ports(),
         remembered_locations=remembered_locations(p.db_rows),
+        arp_macs=p.with_ip | {
+            mac for mac, row in p.db_rows.items() if row.get("ip")
+        },
     )
 
 
@@ -379,7 +382,9 @@ async def record_sightings(p: MapPass) -> None:
             # with an empty switch_ip. Switches and routers
             # themselves are map nodes, not hosts.
             infra_ips = set(rt.config.switches) | set(rt.config.routers)
-            own_macs = switch_macs()
+            own_macs = switch_macs() | set(
+                p.topo_info.get("auxiliary_switch_macs", ())
+            )
             arp_hosts = {
                 mac: ip for mac, ip in p.arp.items()
                 if mac not in own_macs and ip not in infra_ips
@@ -462,6 +467,7 @@ def assemble_hosts(p: MapPass) -> None:
         nodes_on_port(p.bridges, p.pseudo_switches),
         p.uplink_only,
         p.topo_info.get("trunk_names", {}),
+        set(p.topo_info.get("auxiliary_switch_macs", ())),
     )
     # A group that sits on a trunk was never seen there as devices:
     # its location is inherited guesswork, and the card should not

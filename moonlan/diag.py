@@ -86,6 +86,7 @@ from .topology import (
     port_up,
     detect_bridges,
     drop_impossible_links,
+    match_auxiliary_switch_mac,
     suspect_uplink_ports,
     infer_tree,
     lldp_link_candidates,
@@ -93,6 +94,7 @@ from .topology import (
     merge_lldp_links,
     normalized_fdb,
     resolve_cycles,
+    switch_mac_blocks,
     switch_sightings,
     trunk_ports,
 )
@@ -2108,13 +2110,23 @@ async def run_host_diag(
     # Which MACs identify a switch: a port carrying one is a trunk, and
     # a device seen only on trunks is behind equipment nobody polls
     switch_macs: set[str] = set()
+    per_switch_name: dict[str, str] = {}
+    per_switch_own: dict[str, set[str]] = {}
+    mac_to_switches: dict[str, set[str]] = {}
     for switch in cfg.switches:
-        _name, macs = await _own_macs_light(collector, switch)
+        name, macs = await _own_macs_light(collector, switch)
+        per_switch_name[switch] = name or switch
+        per_switch_own[switch] = set(macs)
         switch_macs |= macs
+        for m in macs:
+            mac_to_switches.setdefault(m, set()).add(switch)
 
     print("\nMAC tables of the switches:")
     seen_on: list[str] = []
     seen_switches: set[str] = set()
+    reachable_switches: set[str] = set()
+    peers_on_bport: dict[tuple[str, int], set[str]] = {}
+    saw_mac_on: list[tuple[str, int]] = []
     trunk_only = True
     for switch in cfg.switches:
         if not mac:
@@ -2124,11 +2136,20 @@ async def run_host_diag(
         if not names:
             print(f"  {switch}: does not respond to SNMP")
             continue
+        reachable_switches.add(switch)
         rows_here = await _fdb_rows(collector, switch)
         trunks = {
             r["bridge_port"] for r in rows_here
             if not r["reason"] and r["mac"] in switch_macs
         }
+        for r in rows_here:
+            if r["reason"]:
+                continue
+            for peer in mac_to_switches.get(r["mac"], ()):
+                if peer != switch:
+                    peers_on_bport.setdefault(
+                        (switch, r["bridge_port"]), set()
+                    ).add(peer)
         found = [r for r in rows_here if r["mac"] == mac]
         if not found:
             print(f"  {switch}: not in the MAC table")
@@ -2140,6 +2161,7 @@ async def run_host_diag(
             trunk = row["bridge_port"] in trunks
             if not row["reason"]:
                 seen_switches.add(switch)
+                saw_mac_on.append((switch, row["bridge_port"]))
                 seen_on.append(
                     f"{switch} port {name}" + (" (a trunk)" if trunk else "")
                 )
@@ -2185,11 +2207,71 @@ async def run_host_diag(
         replied = await pinger.ping(ip)
         print("  replies" if replied else "  no reply")
 
+    auxiliary_owner = auxiliary_switch_match(
+        mac=mac,
+        record=record,
+        switch_macs=switch_macs,
+        vouched=vouched,
+        arp_says_ip=arp_says_ip,
+        per_switch_own=per_switch_own,
+        per_switch_name=per_switch_name,
+        reachable_switches=reachable_switches,
+        seen_switches=seen_switches,
+        saw_mac_on=saw_mac_on,
+        peers_on_bport=peers_on_bport,
+    ) if mac else None
+    if auxiliary_owner:
+        owner_ip, owner_name, offset, block_len = auxiliary_owner
+        label = f"{owner_ip} ({owner_name})" if owner_name != owner_ip else owner_ip
+        print(
+            f"\nauxiliary MAC of switch {label} "
+            f"(+{offset} above a contiguous own_macs block of {block_len})"
+        )
+
     print("\nsummary:")
     print("  " + _host_summary(
         record, mac, ip, seen_on, arp_says_mac, replied,
         trunk_only and bool(seen_on),
+        auxiliary_owner=auxiliary_owner,
     ))
+
+
+def auxiliary_switch_match(
+    mac: str,
+    record: dict | None,
+    switch_macs: set[str],
+    vouched: set[str],
+    arp_says_ip: str,
+    per_switch_own: dict[str, set[str]],
+    per_switch_name: dict[str, str],
+    reachable_switches: set[str],
+    seen_switches: set[str],
+    saw_mac_on: list[tuple[str, int]],
+    peers_on_bport: dict[tuple[str, int], set[str]],
+) -> tuple[str, str, int, int] | None:
+    """Return ``(owner_ip, owner_name, offset, block_len)`` if ``mac`` looks
+    like an auxiliary/LAG MAC of a single reachable switch, else None."""
+    if not mac or not saw_mac_on:
+        return None
+    if mac in switch_macs or mac in vouched:
+        return None
+    if arp_says_ip or (record and record.get("ip")):
+        return None
+    blocks_by_switch = {
+        sw_ip: blocks
+        for sw_ip, own in per_switch_own.items()
+        if sw_ip in reachable_switches and (blocks := switch_mac_blocks(own))
+    }
+    valid = [
+        (sw_ip, per_switch_name.get(sw_ip, sw_ip), offset, block_len)
+        for sw_ip, offset, block_len in match_auxiliary_switch_mac(mac, blocks_by_switch)
+        if sw_ip not in seen_switches
+        and all(
+            x_ip != sw_ip and sw_ip in peers_on_bport.get((x_ip, bp), ())
+            for x_ip, bp in saw_mac_on
+        )
+    ]
+    return valid[0] if len(valid) == 1 else None
 
 
 def router_interface_line(identities: list[RouterIdentity], mac: str) -> str:
@@ -2250,8 +2332,20 @@ def copy_line(
 def _host_summary(
     record, mac: str, ip: str, seen_on: list[str],
     arp_holder: str, replied: bool | None, trunk_only: bool = False,
+    auxiliary_owner: tuple[str, str, int, int] | None = None,
 ) -> str:
     """One sentence on why the device looks the way it looks."""
+    if auxiliary_owner is not None:
+        owner_ip, owner_name, offset, block_len = auxiliary_owner
+        label = f"{owner_ip} ({owner_name})" if owner_name != owner_ip else owner_ip
+        where = ", ".join(seen_on)
+        return (
+            f"this looks like an auxiliary/LAG MAC of switch {label} "
+            f"(+{offset} above its contiguous own_macs block of {block_len}), "
+            f"seen only on trunks leading to it ({where}), absent from its "
+            f"own FDB and without ARP/IP — MoonLan treats it as part of that "
+            f"switch and hides it from the map"
+        )
     if seen_on:
         where = ", ".join(seen_on)
         if not trunk_only:
