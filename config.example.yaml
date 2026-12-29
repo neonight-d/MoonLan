@@ -398,3 +398,15 @@ notifications:
     enabled: false
     host: 127.0.0.1
     port: 514
+
+# Port and LAG traffic history stored in SQLite (since v0.9.0).
+# Raw cycle samples are rolled up incrementally into 5-minute and
+# 1-hour avg/max buckets; expired rows are pruned hourly in small batches.
+# История трафика портов и агрегатов LAG в SQLite (с v0.9.0).
+# Сырые точки цикла прореживаются инкрементально в 5-минутные и часовые
+# агрегаты (avg/max); устаревшие записи удаляются раз в час пачками.
+# traffic_history:
+#   enabled: true
+#   raw_hours: 24       # 1..168
+#   agg_5m_days: 7      # 1..90
+#   agg_1h_days: 30     # 1..365

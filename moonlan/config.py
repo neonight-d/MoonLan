@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -253,6 +254,16 @@ DEFAULT_ALARM_NOTIFY: dict[str, list[str]] = {
 
 
 @dataclass
+class TrafficHistoryConfig:
+    """Retention and downsampling policy for port traffic history (v0.9.0)."""
+
+    enabled: bool = True
+    raw_hours: float = 24.0
+    agg_5m_days: float = 7.0
+    agg_1h_days: float = 30.0
+
+
+@dataclass
 class Config:
     listen_host: str = "0.0.0.0"
     listen_port: int = 8080
@@ -361,6 +372,9 @@ class Config:
     # The folder with the IEEE register of MAC blocks (v0.7.8); "" —
     # `oui/` next to the database (see oui_folder)
     oui_path: str = ""
+    traffic_history: TrafficHistoryConfig = field(
+        default_factory=TrafficHistoryConfig
+    )
     demo: bool = False
     # filled in by load_config: which settings came from the file
     report: ConfigReport | None = None
@@ -1313,6 +1327,33 @@ def load_config(path: Path | None = None) -> Config:
     )
 
     cfg.oui_path = r.get("oui.path", d.oui_path, str)
+
+    th = d.traffic_history
+
+    def _clamped_retention(
+        key: str, default: float, low: float, high: float
+    ) -> float:
+        value = r.get(key, default, float)
+        if not math.isfinite(value) or value < low or value > high:
+            config_problems.append(
+                f"{key} {value!r} is outside [{low:g}, {high:g}] "
+                f"— using default {default:g}"
+            )
+            return default
+        return value
+
+    cfg.traffic_history = TrafficHistoryConfig(
+        enabled=r.get("traffic_history.enabled", th.enabled, bool),
+        raw_hours=_clamped_retention(
+            "traffic_history.raw_hours", th.raw_hours, 1.0, 168.0
+        ),
+        agg_5m_days=_clamped_retention(
+            "traffic_history.agg_5m_days", th.agg_5m_days, 1.0, 90.0
+        ),
+        agg_1h_days=_clamped_retention(
+            "traffic_history.agg_1h_days", th.agg_1h_days, 1.0, 365.0
+        ),
+    )
 
     cfg.auth = AuthConfig(
         session_idle_hours=r.get(

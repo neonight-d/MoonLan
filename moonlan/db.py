@@ -12,6 +12,7 @@ import os
 import sqlite3
 import threading
 import time
+from collections.abc import Iterable
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -243,6 +244,32 @@ CREATE TABLE IF NOT EXISTS subscription_codes (
     refused    TEXT DEFAULT '',            -- "group": the link was opened in a group
     PRIMARY KEY (user_id, channel)
 );
+-- Port traffic history (v0.9.0): raw samples at the counters cycle step
+-- plus 5-minute (tier=300) and 1-hour (tier=3600) avg/max rollups.
+CREATE TABLE IF NOT EXISTS traffic_raw (
+    device_ip TEXT NOT NULL,
+    port      TEXT NOT NULL,
+    ts        INTEGER NOT NULL,
+    rx_bps    INTEGER,
+    tx_bps    INTEGER,
+    PRIMARY KEY (device_ip, port, ts)
+);
+CREATE INDEX IF NOT EXISTS idx_traffic_raw_ts ON traffic_raw (ts);
+CREATE TABLE IF NOT EXISTS traffic_rollup (
+    tier      INTEGER NOT NULL,
+    device_ip TEXT NOT NULL,
+    port      TEXT NOT NULL,
+    bucket_ts INTEGER NOT NULL,
+    rx_sum    INTEGER NOT NULL DEFAULT 0,
+    rx_count  INTEGER NOT NULL DEFAULT 0,
+    rx_max    INTEGER,
+    tx_sum    INTEGER NOT NULL DEFAULT 0,
+    tx_count  INTEGER NOT NULL DEFAULT 0,
+    tx_max    INTEGER,
+    PRIMARY KEY (tier, device_ip, port, bucket_ts)
+);
+CREATE INDEX IF NOT EXISTS idx_traffic_rollup_tier_ts
+    ON traffic_rollup (tier, bucket_ts);
 """
 
 
@@ -414,6 +441,51 @@ class Database:
                 " data      TEXT)"
             )
             say("DB migration: added the switch_readings table")
+        if "traffic_raw" not in tables:
+            self._conn.execute(
+                "CREATE TABLE traffic_raw ("
+                " device_ip TEXT NOT NULL,"
+                " port      TEXT NOT NULL,"
+                " ts        INTEGER NOT NULL,"
+                " rx_bps    INTEGER,"
+                " tx_bps    INTEGER,"
+                " PRIMARY KEY (device_ip, port, ts))"
+            )
+            say("DB migration: added the traffic_raw table")
+        raw_indexes = {
+            row[1] for row in self._conn.execute("PRAGMA index_list(traffic_raw)")
+        }
+        if "idx_traffic_raw_ts" not in raw_indexes:
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_traffic_raw_ts "
+                "ON traffic_raw (ts)"
+            )
+            say("DB migration: added idx_traffic_raw_ts index")
+        if "traffic_rollup" not in tables:
+            self._conn.execute(
+                "CREATE TABLE traffic_rollup ("
+                " tier      INTEGER NOT NULL,"
+                " device_ip TEXT NOT NULL,"
+                " port      TEXT NOT NULL,"
+                " bucket_ts INTEGER NOT NULL,"
+                " rx_sum    INTEGER NOT NULL DEFAULT 0,"
+                " rx_count  INTEGER NOT NULL DEFAULT 0,"
+                " rx_max    INTEGER,"
+                " tx_sum    INTEGER NOT NULL DEFAULT 0,"
+                " tx_count  INTEGER NOT NULL DEFAULT 0,"
+                " tx_max    INTEGER,"
+                " PRIMARY KEY (tier, device_ip, port, bucket_ts))"
+            )
+            say("DB migration: added the traffic_rollup table")
+        rollup_indexes = {
+            row[1] for row in self._conn.execute("PRAGMA index_list(traffic_rollup)")
+        }
+        if "idx_traffic_rollup_tier_ts" not in rollup_indexes:
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_traffic_rollup_tier_ts "
+                "ON traffic_rollup (tier, bucket_ts)"
+            )
+            say("DB migration: added idx_traffic_rollup_tier_ts index")
         user_columns = {
             row[1] for row in self._conn.execute("PRAGMA table_info(users)")
         }
@@ -2444,3 +2516,231 @@ class Database:
                 "UPDATE passkeys SET sign_count = ?, last_used = ? "
                 "WHERE id = ?", (sign_count, ts, key_id),
             )
+
+    # ---------- traffic history (v0.9.0) ----------
+
+    def record_traffic_batch(
+        self,
+        samples: Iterable[tuple[str, str, int, int | None, int | None]],
+    ) -> int:
+        """Persist raw traffic samples and incrementally update 5m/1h rollups.
+
+        Runs in one short write transaction. Duplicate `(device_ip, port, ts)`
+        rows are ignored via `INSERT OR IGNORE` and never double-counted in
+        `traffic_rollup`. `rx_max`/`tx_max` updates use NULL-safe `CASE` so an
+        independent NULL direction never wipes an existing maximum.
+        """
+        inserted = 0
+        rollup_sql = (
+            "INSERT INTO traffic_rollup ("
+            "  tier, device_ip, port, bucket_ts,"
+            "  rx_sum, rx_count, rx_max, tx_sum, tx_count, tx_max"
+            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (tier, device_ip, port, bucket_ts) DO UPDATE SET "
+            "  rx_sum = traffic_rollup.rx_sum + excluded.rx_sum,"
+            "  rx_count = traffic_rollup.rx_count + excluded.rx_count,"
+            "  rx_max = CASE"
+            "    WHEN traffic_rollup.rx_max IS NULL THEN excluded.rx_max"
+            "    WHEN excluded.rx_max IS NULL THEN traffic_rollup.rx_max"
+            "    ELSE MAX(traffic_rollup.rx_max, excluded.rx_max) END,"
+            "  tx_sum = traffic_rollup.tx_sum + excluded.tx_sum,"
+            "  tx_count = traffic_rollup.tx_count + excluded.tx_count,"
+            "  tx_max = CASE"
+            "    WHEN traffic_rollup.tx_max IS NULL THEN excluded.tx_max"
+            "    WHEN excluded.tx_max IS NULL THEN traffic_rollup.tx_max"
+            "    ELSE MAX(traffic_rollup.tx_max, excluded.tx_max) END"
+        )
+        with self._lock, self._conn:
+            for device_ip, port, ts, rx_bps, tx_bps in samples:
+                if rx_bps is None and tx_bps is None:
+                    continue
+                ts_i = int(ts)
+                cur = self._conn.execute(
+                    "INSERT OR IGNORE INTO traffic_raw "
+                    "(device_ip, port, ts, rx_bps, tx_bps) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (device_ip, port, ts_i, rx_bps, tx_bps),
+                )
+                if cur.rowcount != 1:
+                    continue
+                inserted += 1
+                rx_sum = rx_bps if rx_bps is not None else 0
+                rx_cnt = 1 if rx_bps is not None else 0
+                tx_sum = tx_bps if tx_bps is not None else 0
+                tx_cnt = 1 if tx_bps is not None else 0
+                for tier in (300, 3600):
+                    b_ts = (ts_i // tier) * tier
+                    self._conn.execute(
+                        rollup_sql,
+                        (
+                            tier, device_ip, port, b_ts,
+                            rx_sum, rx_cnt, rx_bps,
+                            tx_sum, tx_cnt, tx_bps,
+                        ),
+                    )
+        return inserted
+
+    def seed_traffic_raw_batch(
+        self,
+        rows: Iterable[tuple[str, str, int, int | None, int | None]],
+    ) -> int:
+        """Insert prebuilt raw rows idempotently (demo seeding)."""
+        with self._lock, self._conn:
+            cur = self._conn.executemany(
+                "INSERT OR IGNORE INTO traffic_raw "
+                "(device_ip, port, ts, rx_bps, tx_bps) "
+                "VALUES (?, ?, ?, ?, ?)",
+                rows,
+            )
+            return max(cur.rowcount, 0)
+
+    def seed_traffic_rollup_batch(
+        self,
+        rows: Iterable[
+            tuple[
+                int, str, str, int,
+                int, int, int | None,
+                int, int, int | None,
+            ]
+        ],
+    ) -> int:
+        """Insert prebuilt rollup rows idempotently (demo seeding)."""
+        with self._lock, self._conn:
+            cur = self._conn.executemany(
+                "INSERT OR IGNORE INTO traffic_rollup ("
+                "  tier, device_ip, port, bucket_ts,"
+                "  rx_sum, rx_count, rx_max, tx_sum, tx_count, tx_max"
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+            return max(cur.rowcount, 0)
+
+    def query_traffic_raw(
+        self,
+        device_ip: str,
+        port: str,
+        since_ts: int,
+        until_ts: int | None = None,
+    ) -> list[dict]:
+        """Raw points ordered by ascending timestamp."""
+        with self._lock:
+            if until_ts is not None:
+                rows = self._conn.execute(
+                    "SELECT ts, rx_bps, tx_bps FROM traffic_raw "
+                    "WHERE device_ip = ? AND port = ? "
+                    "AND ts >= ? AND ts <= ? ORDER BY ts",
+                    (device_ip, port, int(since_ts), int(until_ts)),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT ts, rx_bps, tx_bps FROM traffic_raw "
+                    "WHERE device_ip = ? AND port = ? "
+                    "AND ts >= ? ORDER BY ts",
+                    (device_ip, port, int(since_ts)),
+                ).fetchall()
+        return [
+            {"ts": r[0], "rx_bps": r[1], "tx_bps": r[2]} for r in rows
+        ]
+
+    def query_traffic_rollup(
+        self,
+        tier: int,
+        device_ip: str,
+        port: str,
+        since_ts: int,
+        until_ts: int | None = None,
+    ) -> list[dict]:
+        """Aggregated avg/max points for `tier` (300 or 3600)."""
+        with self._lock:
+            if until_ts is not None:
+                rows = self._conn.execute(
+                    "SELECT bucket_ts, rx_sum, rx_count, rx_max, "
+                    "tx_sum, tx_count, tx_max FROM traffic_rollup "
+                    "WHERE tier = ? AND device_ip = ? AND port = ? "
+                    "AND bucket_ts >= ? AND bucket_ts <= ? "
+                    "ORDER BY bucket_ts",
+                    (int(tier), device_ip, port, int(since_ts), int(until_ts)),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT bucket_ts, rx_sum, rx_count, rx_max, "
+                    "tx_sum, tx_count, tx_max FROM traffic_rollup "
+                    "WHERE tier = ? AND device_ip = ? AND port = ? "
+                    "AND bucket_ts >= ? ORDER BY bucket_ts",
+                    (int(tier), device_ip, port, int(since_ts)),
+                ).fetchall()
+        return [
+            {
+                "ts": r[0],
+                "rx_avg": (r[1] // r[2]) if r[2] > 0 else None,
+                "rx_max": r[3],
+                "tx_avg": (r[4] // r[5]) if r[5] > 0 else None,
+                "tx_max": r[6],
+                "samples": max(r[2], r[5]),
+            }
+            for r in rows
+        ]
+
+    def purge_traffic(
+        self,
+        raw_cutoff: int,
+        agg_5m_cutoff: int,
+        agg_1h_cutoff: int,
+        batch: int = 5000,
+    ) -> tuple[int, int, int]:
+        """Delete expired traffic rows in bounded batches.
+
+        Each batch is its own short transaction and releases `self._lock`
+        between iterations so polling and HTTP reads never stall behind
+        cleanup. No VACUUM is run: SQLite reuses freed pages in WAL mode.
+        """
+        step = max(int(batch), 1)
+
+        def _delete_batched(sql_select: str, table: str, params: tuple) -> int:
+            deleted = 0
+            while True:
+                with self._lock, self._conn:
+                    cur = self._conn.execute(
+                        f"DELETE FROM {table} WHERE rowid IN ({sql_select})",
+                        (*params, step),
+                    )
+                    done = cur.rowcount
+                if not done:
+                    break
+                deleted += done
+                if done < step:
+                    break
+            return deleted
+
+        raw_del = _delete_batched(
+            "SELECT rowid FROM traffic_raw WHERE ts < ? LIMIT ?",
+            "traffic_raw",
+            (int(raw_cutoff),),
+        )
+        m5_del = _delete_batched(
+            "SELECT rowid FROM traffic_rollup "
+            "WHERE tier = 300 AND bucket_ts < ? LIMIT ?",
+            "traffic_rollup",
+            (int(agg_5m_cutoff),),
+        )
+        h1_del = _delete_batched(
+            "SELECT rowid FROM traffic_rollup "
+            "WHERE tier = 3600 AND bucket_ts < ? LIMIT ?",
+            "traffic_rollup",
+            (int(agg_1h_cutoff),),
+        )
+        return raw_del, m5_del, h1_del
+
+    def traffic_extent(self) -> dict[str, int]:
+        """Row counts per traffic history tier."""
+        with self._lock:
+            raw_n = self._conn.execute(
+                "SELECT COUNT(*) FROM traffic_raw"
+            ).fetchone()[0]
+            m5_n = self._conn.execute(
+                "SELECT COUNT(*) FROM traffic_rollup WHERE tier = 300"
+            ).fetchone()[0]
+            h1_n = self._conn.execute(
+                "SELECT COUNT(*) FROM traffic_rollup WHERE tier = 3600"
+            ).fetchone()[0]
+        return {"raw": int(raw_n), "agg_5m": int(m5_n), "agg_1h": int(h1_n)}

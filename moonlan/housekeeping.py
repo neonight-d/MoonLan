@@ -50,6 +50,9 @@ RESOURCE_LOG_SECONDS = 600
 # layout_keep_days. At the start, and once a day after it (v0.8.4):
 # before, only a restart applied a changed retention.
 CLEANUP_SECONDS = 86400
+# Traffic history retention runs hourly (throttled from periodic_counters)
+# so raw rows never double between daily cleanups (v0.9.0).
+TRAFFIC_PURGE_SECONDS = 3600
 
 
 async def check_certificate_end() -> None:
@@ -232,3 +235,22 @@ async def purge_copies() -> None:
     removed = await asyncio.to_thread(rt.db.delete_copies)
     if removed:
         log.info("Removed %d records of damaged MAC copies", removed)
+
+
+async def purge_traffic() -> None:
+    """Delete expired traffic history rows across raw, 5m, and 1h tiers."""
+    cfg = rt.config.traffic_history
+    now = int(time.time())
+    raw_cutoff = int(now - cfg.raw_hours * 3600)
+    m5_cutoff = int(now - cfg.agg_5m_days * 86400)
+    h1_cutoff = int(now - cfg.agg_1h_days * 86400)
+    raw_del, m5_del, h1_del = await asyncio.to_thread(
+        rt.db.purge_traffic, raw_cutoff, m5_cutoff, h1_cutoff
+    )
+    if raw_del or m5_del or h1_del:
+        log.info(
+            "Traffic history cleanup: removed %d raw, %d 5m, %d 1h row(s)",
+            raw_del, m5_del, h1_del,
+        )
+    else:
+        log.debug("Traffic history cleanup: nothing expired")

@@ -265,6 +265,19 @@ on the same config level:
 | `notifications.syslog.host` | `127.0.0.1` | Syslog server. |
 | `notifications.syslog.port` | `514` | Its port. |
 
+### traffic_history
+
+Optional retention and downsampling settings for port and LAG traffic
+history stored in SQLite (since v0.9.0). Values outside the allowed
+range fall back to the default with a warning at startup.
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `traffic_history.enabled` | `true` | true / false | Enable recording and serving port traffic history. |
+| `traffic_history.raw_hours` | `24` | 1…168 | Hours to keep raw per-cycle counter samples (`traffic_raw`). |
+| `traffic_history.agg_5m_days` | `7` | 1…90 | Days to keep 5-minute `avg`/`max` rollups (`traffic_rollup`, tier `300`). |
+| `traffic_history.agg_1h_days` | `30` | 1…365 | Days to keep 1-hour `avg`/`max` rollups (`traffic_rollup`, tier `3600`). |
+
 ## In Settings since v0.8.4
 
 These keys were `config.yaml` keys until v0.8.3. They are changed in the
