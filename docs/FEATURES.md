@@ -732,6 +732,15 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   with the focus left on the row for the next one. Tab goes on to the
   next list. Every close button and the search have names a screen
   reader can say.
+- Security & setup overview (v0.8.22), in Actions / mobile More for
+  administrators (and open when sign-in is off, zero-leak): reuses the
+  same Layer-0 checks (`moonlan/security_audit.py`) as startup logs and
+  `diag --config` to show `ok` / `warning` / `critical` status with
+  remediation hints across access, HTTPS & passkeys, SNMP (mixed
+  SNMPv3 + v2c reports `ok`, legacy `SHA-1` warns), and setup. Fetches
+  `GET /api/security` strictly on demand (no background polling) and
+  never leaks communities, keys, usernames, logins, paths, or raw
+  errors.
 - About, the last item of Actions, for everybody: the version and the
   build — the commit the service was started from, read out of `.git`
   without running git — the MIT licence and its text, links to the

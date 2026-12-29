@@ -6,6 +6,60 @@ for before the next one started.
 
 Русская версия — [CHANGELOG_RU.md](CHANGELOG_RU.md).
 
+## v0.8.22 — 2026-12-29
+
+Security & setup overview (`#security`), SNMPv3 `SHA-384` / `SHA-512` /
+opt-in legacy `SHA-1`, auxiliary/LAG switch MAC filtering on confirmed
+trunks, stale-host and stub-switch LAG propagation, About credits, and
+sanitized diagnostics example.
+
+**Security & setup overview (`#security`).** A shared Layer-0
+`moonlan/security_audit.py` module now powers `startup.py`,
+`diag --config`, and the admin-only `GET /api/security` endpoint
+(`moonlan/access.py`, open when sign-in is off with zero-leak output,
+demo-safe via `rt.accounts`). The API and UI never expose SNMP
+communities, keys, SNMPv3 usernames, MoonLan logins, filesystem paths,
+or raw errors; mixed SNMPv3 + SNMPv2c mode reports `ok` (`snmp_mixed`)
+without false criticals. A dedicated RU/EN slide-over panel
+(`#security`) opens from Actions / mobile More (shield icon) and fetches
+strictly on demand with no background polling, renders CLI hints as
+inline `<code>`, and groups passkey checks under `transport` ("HTTPS &
+passkeys").
+
+**SNMPv3 `auth_protocol` expansion.** Added `SHA-384`
+(`usmHMAC256SHA384AuthProtocol`), `SHA-512`
+(`usmHMAC384SHA512AuthProtocol`), and opt-in legacy `SHA-1`
+(`usmHMACSHAAuthProtocol`) with uniform hyphenated and hyphenless
+normalization (`SHA-1`/`SHA1`, `SHA-256`/`SHA256`, `SHA-384`/`SHA384`,
+`SHA-512`/`SHA512`, `AES-128`/`AES128`, `AES-256`/`AES256`) across
+`config.py` and `diag.py`. Default remains `SHA-256`; fail-closed rules
+are unchanged (`MD5`, `DES`, `noAuthNoPriv`, `authNoPriv`, and plaintext
+keys remain rejected). Explicit legacy `SHA-1` emits a `WARNING` in
+startup logs, `diag --config`, and `diag` CLI `stderr`.
+
+**Auxiliary/LAG switch MAC filtering on confirmed trunks.** Layer-0
+`switch_mac_blocks()`, `match_auxiliary_switch_mac()`, and
+`infer_auxiliary_switch_macs()` in `moonlan/topology.py` identify a
+phantom service/LAG MAC immediately above a switch's contiguous unicast
+`own_macs` block (`>= 4` MACs, same 24-bit OUI, offset `1..8`, unique
+single owner) when it is absent from all switches'/routers' `own_macs`,
+has no ARP/IP entry, is absent from `S`'s own FDB, and appears only on
+confirmed inter-switch trunks leading to `S`. Pre-existing IP-less
+SQLite `hosts` rows are also hidden from the map and groups
+(`assemble_host_lists`), and `diag --host <mac>` explains the match as
+an auxiliary/LAG MAC of switch `S` instead of an unpolled switch.
+
+**Stale-host and stub-switch LAG propagation.**
+`moonlan/routes/topology.py` and `web/app.js` propagate live LAG member
+states from inter-switch links to `stale` hosts, narrowed `lag_members`,
+and `stubedge` attachments so degraded aggregates stay synchronously
+amber with struck-through down members and recover cleanly.
+
+**About panel & diagnostics example.** Added Gemini and Google
+Antigravity by Google credits in the RU/EN About panel, matching
+`README.md` / `README_RU.md`; sanitized a local user path in
+`docs/diag_example/config.txt` to `/opt/moonlan/config.yaml`.
+
 ## v0.8.21 — 2026-12-14
 
 SNMPv3 (`authPriv` SHA-256 + AES-128 / AES-256), LAG member labels and

@@ -319,6 +319,7 @@ See **[CONTRIBUTING.md](CONTRIBUTING.md)**.
 | v0.8.19 ✓ | The journal's row in the mobile version, the page's own drop-down lists, GNOME's fonts and a pair of one's own, names from DNS checked again daily |
 | v0.8.20 ✓ | Journal filters wrap on a computer, centred drop-down items in the mobile version, steadier names from DNS (a week's hold, several PTR records) |
 | v0.8.21 ✓ | SNMPv3 `authPriv` (SHA-256 + AES-128/256), LAG member labels and degradation on device/router links, separate `lag_alarm_cycles` threshold |
+| v0.8.22 ✓ | Security & setup overview (`#security`), SNMPv3 `SHA-384`/`SHA-512`/opt-in `SHA-1`, auxiliary/LAG switch MAC filter on trunks, stale-host LAG fix |
 | v0.9 | Traffic graphs of switches and routers |
 | v0.10 | AI advisor: diagnosis and answers from the telemetry, read-only |
 | v0.11 | Windows computer inventory (WMI/WinRM) |
