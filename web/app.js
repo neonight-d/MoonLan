@@ -131,6 +131,19 @@ const portsUnfolded = new Set();
 let portsHighlightUnfolded = null; // the highlight its aggregate was opened for
 let selectedNodeId = null; // its caption gets a backdrop and brighter text
 let hoveredNodeId = null; // the same, weaker, while the mouse is over it
+// Traffic history & uplink sparklines (v0.9.0)
+let trafficSparklines = null;
+let trafficHistoryEnabled = true;
+let trafficRange = (() => {
+  try {
+    const saved = localStorage.getItem("moonlan-traffic-range");
+    if (["1h", "24h", "7d", "30d"].includes(saved)) return saved;
+  } catch (e) { /* storage unavailable */ }
+  return "24h";
+})();
+let trafficReqSeq = 0;
+let activeTrafficWidget = null; // { container, opts, lastPayload }
+let portsChartKey = null; // "ip|portName" for expanded inline chart in #ports
 
 const REFRESH_MS = 30000;
 
@@ -4583,13 +4596,20 @@ async function loadTopologyOnce() {
   let alarms;
   let layout;
   let noteList;
+  let sparks = null;
   const askedAt = performance.now();
   try {
-    [topo, alarms, layout, noteList] = await Promise.all([
+    const sparkPromise = trafficHistoryEnabled !== false
+      ? api("/api/traffic/sparklines?range=1h&buckets=30")
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      : Promise.resolve(null);
+    [topo, alarms, layout, noteList, sparks] = await Promise.all([
       api("/api/topology").then((r) => r.json()),
       fetchAlarms("active=1"),
       api("/api/layout").then((r) => r.json()),
       api("/api/notes").then((r) => r.json()),
+      sparkPromise,
     ]);
   } catch (e) {
     // Whatever is on screen stays there. This is the moment somebody
@@ -4598,6 +4618,15 @@ async function loadTopologyOnce() {
     return;
   }
   serviceBack();
+  if (sparks) {
+    if (sparks.enabled === false) {
+      trafficHistoryEnabled = false;
+      trafficSparklines = null;
+    } else {
+      trafficHistoryEnabled = true;
+      trafficSparklines = sparks;
+    }
+  }
   // the map's first drawing in the fonts it will keep (v0.8.18), not
   // in a fallback it then has to be drawn again from — a few seconds
   // at most: a font that does not come must not hold the map up
@@ -4728,7 +4757,7 @@ function switchHasAlarm(ip) {
    a screen reader. Each list takes one Tab (listTabStop); the arrows go
    through the rest of it. `key` is the node, to keep the focus on its
    row when the list is drawn again. */
-function li(main, sub, dotClass, onClick, searchText, cssClass, title, key) {
+function li(main, sub, dotClass, onClick, searchText, cssClass, title, key, trailing) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
@@ -4752,6 +4781,7 @@ function li(main, sub, dotClass, onClick, searchText, cssClass, title, key) {
     text.append(extra);
   }
   button.append(text);
+  if (trailing) button.append(trailing);
   button.addEventListener("click", onClick);
   item.append(button);
   item.dataset.search = (searchText || main + " " + sub).toLowerCase();
@@ -4847,7 +4877,8 @@ function renderSidebar() {
               " · " + t("dataFrom") + " " + fmtTime(sw.polled_at)
             : ""
           : switchStateMark(sw),
-        "sw:" + sw.ip
+        "sw:" + sw.ip,
+        buildSparklineEl("sw:" + sw.ip)
       )
     )
   );
@@ -9561,6 +9592,7 @@ function showDetails(nodeId) {
           loop.status === "loop" ? raw(' class="loop-alarm"') : ""
         } title="${loopCardTitle(loop)}">${loopCardLine(loop)}</dd>
         <dt>${t("descr")}</dt><dd>${sw.descr || "—"}</dd></dl>
+        <div id="traffic-slot"></div>
         ${switchLinksHtml(sw.ip)}
         <button type="button" id="ports-btn" class="panel-btn">${t("portsBtn")}</button>`;
     }
@@ -9657,7 +9689,8 @@ function showDetails(nodeId) {
         : html`<dt>${t("devicesBehindPort")}</dt><dd>${bridge.host_count ?? 0}</dd>`}
       <dt>${t("firstSeen")}</dt><dd>${timeHtml(bridge.first_seen)}</dd>
       <dt>${t("lastSeenLabel")}</dt><dd>${timeHtml(bridge.last_seen)}</dd>
-      </dl>`;
+      </dl>
+      ${bridge.router_ip ? html`<div id="traffic-slot"></div>` : ""}`;
   } else if (nodeId.startsWith("external:")) {
     const external = (topology.external_networks || []).find(
       (e) => e.id === nodeId
@@ -9776,6 +9809,7 @@ function showDetails(nodeId) {
         : ""}
       ${offMap ? html`<dt>${t("lastArpLabel")}</dt><dd>${timeHtml(host.last_arp)}</dd>` : ""}
       <dt>${t("firstSeen")}</dt><dd>${fmtDate(host.first_seen)}</dd></dl>
+      ${host.router_ip ? html`<div id="traffic-slot"></div>` : ""}
       <button type="button" id="monitor-btn" class="panel-btn${host.monitored ? " active" : ""}">
         ${host.monitored ? "★" : "☆"} ${t("monitorBtn")}</button>`;
   }
@@ -9797,6 +9831,8 @@ function showDetails(nodeId) {
   els.stp.classList.add("hidden");
   closePorts();
   renderNoteSlot(nodeId, draft);
+  const trafficSlot = document.getElementById("traffic-slot");
+  if (trafficSlot) mountNodeTrafficWidget(trafficSlot, nodeId);
   const unpinBtn = document.getElementById("unpin-btn");
   if (unpinBtn) {
     roleButton(unpinBtn, "user");
@@ -9917,6 +9953,565 @@ async function toggleMonitor(nodeId) {
 function hideDetails() {
   els.details.classList.add("hidden");
   shownDetails = null;
+  activeTrafficWidget = null;
+}
+
+/* ---------- traffic charts & uplink sparklines (v0.9.0) ---------- */
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const TRAFFIC_RANGES = ["1h", "24h", "7d", "30d"];
+
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(SVG_NS, tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v !== null && v !== undefined) el.setAttribute(k, String(v));
+    }
+  }
+  return el;
+}
+
+function fmtBps(bps) {
+  if (bps === null || bps === undefined || !isFinite(bps)) return "—";
+  const v = Math.max(0, Number(bps));
+  if (v >= 1e9) return (v / 1e9).toFixed(v >= 10e9 ? 1 : 2) + " " + t("trafficUnitGbps");
+  if (v >= 1e6) return (v / 1e6).toFixed(v >= 100e6 ? 0 : v >= 10e6 ? 1 : 2) + " " + t("trafficUnitMbps");
+  if (v >= 1e3) return (v / 1e3).toFixed(v >= 100e3 ? 0 : 1) + " " + t("trafficUnitKbps");
+  return Math.round(v) + " " + t("trafficUnitBps");
+}
+
+function fmtSpeedBadge(speedBps) {
+  if (!speedBps || !isFinite(speedBps) || speedBps <= 0) return "";
+  const mbps = speedBps / 1e6;
+  if (mbps >= 1000) {
+    const g = mbps / 1000;
+    return (Number.isInteger(g) ? g : g.toFixed(1)) + "G";
+  }
+  return Math.round(mbps) + "M";
+}
+
+function fmtShortTrafficTime(ts, rangeKey) {
+  if (!ts) return "";
+  const d = new Date(ts * 1000);
+  if (rangeKey === "7d" || rangeKey === "30d") {
+    return d.toLocaleDateString(locale(), { month: "2-digit", day: "2-digit" });
+  }
+  return d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+/* Split a time series into contiguous SVG path segments.
+   Any null value or interval larger than gapThresholdSec starts a new
+   segment so missing polls never appear connected. */
+function buildSvgLinePaths(points, getX, getY, valueKey, gapThresholdSec) {
+  const segments = [];
+  let current = [];
+  let prevTs = null;
+  for (let i = 0; i < points.length; i++) {
+    const pt = points[i];
+    const val = pt ? pt[valueKey] : null;
+    const isGap = prevTs !== null && gapThresholdSec > 0 && (pt.ts - prevTs) > gapThresholdSec;
+    if (val === null || val === undefined || !isFinite(val)) {
+      if (current.length) segments.push(current);
+      current = [];
+      prevTs = pt ? pt.ts : null;
+      continue;
+    }
+    if (isGap && current.length) {
+      segments.push(current);
+      current = [];
+    }
+    current.push({ x: getX(pt.ts), y: getY(val), ts: pt.ts, val });
+    prevTs = pt.ts;
+  }
+  if (current.length) segments.push(current);
+  return segments.map((seg) => {
+    if (seg.length === 1) {
+      const p = seg[0];
+      return `M${p.x.toFixed(1)},${p.y.toFixed(1)}L${(p.x + 0.5).toFixed(1)},${p.y.toFixed(1)}`;
+    }
+    return seg.map((p, idx) => `${idx === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
+  });
+}
+
+function buildSparklineMarkup(item, width = 60, height = 18) {
+  if (!item || !Array.isArray(item.points) || !item.points.length) return "";
+  const pts = item.points;
+  const maxVal = item.speed_bps && item.speed_bps > 0
+    ? item.speed_bps
+    : Math.max(
+        1,
+        ...pts.map((p) => Math.max(p.rx || 0, p.tx || 0))
+      );
+  const pad = 1.5;
+  const innerW = width - pad * 2;
+  const innerH = height - pad * 2;
+  const n = Math.max(pts.length - 1, 1);
+  const indexed = pts.map((p, i) => ({ ts: i, rx: p.rx, tx: p.tx }));
+  const getX = (idx) => pad + (idx / n) * innerW;
+  const getY = (val) => pad + innerH - Math.min(Math.max(val / maxVal, 0), 1) * innerH;
+  const rxPaths = buildSvgLinePaths(indexed, getX, getY, "rx", 1.5);
+  const txPaths = buildSvgLinePaths(indexed, getX, getY, "tx", 1.5);
+  const rxD = rxPaths.map((d) => `<path class="sp-rx" d="${d}"/>`).join("");
+  const txD = txPaths.map((d) => `<path class="sp-tx" d="${d}"/>`).join("");
+  return `<svg class="sparkline-svg" viewBox="0 0 ${width} ${height}" aria-hidden="true">${rxD}${txD}</svg>`;
+}
+
+function buildSparklineEl(nodeId) {
+  if (!trafficHistoryEnabled || !trafficSparklines || !trafficSparklines.items) return null;
+  const item = trafficSparklines.items[nodeId];
+  if (!item) return null;
+  const wrap = document.createElement("span");
+  wrap.className = "li-spark";
+  const speed = fmtSpeedBadge(item.speed_bps) || "—";
+  const hasData = (item.points || []).some((p) => p.rx != null || p.tx != null);
+  wrap.title = hasData
+    ? fmt("trafficSparkTooltip", {
+        port: item.port,
+        speed,
+        rx: fmtBps(item.rx_last),
+        tx: fmtBps(item.tx_last),
+      })
+    : fmt("trafficSparkNoData", { port: item.port, speed });
+  const svg = svgEl("svg", {
+    class: "sparkline-svg",
+    viewBox: "0 0 60 18",
+    "aria-hidden": "true",
+  });
+  const pts = item.points || [];
+  if (pts.length) {
+    const maxVal = item.speed_bps && item.speed_bps > 0
+      ? item.speed_bps
+      : Math.max(1, ...pts.map((p) => Math.max(p.rx || 0, p.tx || 0)));
+    const pad = 1.5;
+    const innerW = 60 - pad * 2;
+    const innerH = 18 - pad * 2;
+    const n = Math.max(pts.length - 1, 1);
+    const indexed = pts.map((p, i) => ({ ts: i, rx: p.rx, tx: p.tx }));
+    const getX = (idx) => pad + (idx / n) * innerW;
+    const getY = (val) => pad + innerH - Math.min(Math.max(val / maxVal, 0), 1) * innerH;
+    for (const d of buildSvgLinePaths(indexed, getX, getY, "rx", 1.5)) {
+      svg.append(svgEl("path", { class: "sp-rx", d }));
+    }
+    for (const d of buildSvgLinePaths(indexed, getX, getY, "tx", 1.5)) {
+      svg.append(svgEl("path", { class: "sp-tx", d }));
+    }
+  }
+  const badge = document.createElement("span");
+  badge.className = "spark-speed";
+  badge.textContent = speed;
+  wrap.append(svg, badge);
+  return wrap;
+}
+
+function niceCeilBps(maxVal) {
+  if (!maxVal || maxVal <= 0) return 1_000_000;
+  const pow = Math.pow(10, Math.floor(Math.log10(maxVal)));
+  const norm = maxVal / pow;
+  const mult = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+  return mult * pow;
+}
+
+function renderTrafficChart(area, payload) {
+  area.replaceChildren();
+  if (!payload || payload.enabled === false) {
+    const msg = document.createElement("div");
+    msg.className = "traffic-msg";
+    msg.textContent = t("trafficDisabled");
+    area.append(msg);
+    return;
+  }
+  const pts = payload.points || [];
+  if (!pts.length) {
+    const msg = document.createElement("div");
+    msg.className = "traffic-msg";
+    msg.textContent = t("trafficEmpty");
+    area.append(msg);
+    return;
+  }
+  const agg = payload.resolution === "5m" || payload.resolution === "1h";
+  const rxKey = agg ? "rx_avg" : "rx_bps";
+  const txKey = agg ? "tx_avg" : "tx_bps";
+  const rxMaxKey = agg ? "rx_max" : "rx_bps";
+  const txMaxKey = agg ? "tx_max" : "tx_bps";
+  const gapSec = payload.gap_threshold_seconds || 0;
+  const fromTs = payload.from_ts || pts[0].ts;
+  const toTs = payload.to_ts || pts[pts.length - 1].ts;
+  const spanTs = Math.max(toTs - fromTs, 1);
+
+  let rawMax = 0;
+  for (const p of pts) {
+    if (p[rxMaxKey] != null && p[rxMaxKey] > rawMax) rawMax = p[rxMaxKey];
+    if (p[txMaxKey] != null && p[txMaxKey] > rawMax) rawMax = p[txMaxKey];
+    if (p[rxKey] != null && p[rxKey] > rawMax) rawMax = p[rxKey];
+    if (p[txKey] != null && p[txKey] > rawMax) rawMax = p[txKey];
+  }
+  const yMax = niceCeilBps(rawMax * 1.12);
+
+  const W = 420;
+  const H = 152;
+  const padL = 54;
+  const padR = 10;
+  const padT = 10;
+  const padB = 22;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const getX = (ts) => padL + Math.min(Math.max((ts - fromTs) / spanTs, 0), 1) * plotW;
+  const getY = (val) => padT + plotH - Math.min(Math.max(val / yMax, 0), 1) * plotH;
+  const baseY = padT + plotH;
+
+  const svg = svgEl("svg", {
+    class: "traffic-svg",
+    viewBox: `0 0 ${W} ${H}`,
+    role: "img",
+    "aria-label": `${payload.port} ${t("trafficTitle")}`,
+  });
+
+  // Y gridlines + labels
+  for (let i = 0; i <= 2; i++) {
+    const val = (yMax * i) / 2;
+    const y = getY(val);
+    svg.append(svgEl("line", { class: "traffic-grid", x1: padL, y1: y, x2: W - padR, y2: y }));
+    const label = svgEl("text", {
+      class: "traffic-axis-text",
+      x: padL - 5,
+      y: y + 3,
+      "text-anchor": "end",
+    });
+    label.textContent = fmtBps(val);
+    svg.append(label);
+  }
+
+  // X time ticks (start, mid, end)
+  for (let i = 0; i <= 2; i++) {
+    const tsTick = Math.round(fromTs + (spanTs * i) / 2);
+    const x = getX(tsTick);
+    const anchor = i === 0 ? "start" : i === 2 ? "end" : "middle";
+    const lbl = svgEl("text", {
+      class: "traffic-axis-text",
+      x,
+      y: H - 5,
+      "text-anchor": anchor,
+    });
+    lbl.textContent = fmtShortTrafficTime(tsTick, payload.range);
+    svg.append(lbl);
+  }
+
+  // Translucent areas for RX/TX contiguous segments
+  const appendArea = (valueKey, cls) => {
+    let seg = [];
+    let prevTs = null;
+    const flush = () => {
+      if (seg.length >= 2) {
+        const line = seg.map((p, idx) => `${idx === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
+        const d = `${line}L${seg[seg.length - 1].x.toFixed(1)},${baseY.toFixed(1)}L${seg[0].x.toFixed(1)},${baseY.toFixed(1)}Z`;
+        svg.append(svgEl("path", { class: cls, d }));
+      }
+      seg = [];
+    };
+    for (const pt of pts) {
+      const val = pt[valueKey];
+      const isGap = prevTs !== null && gapSec > 0 && (pt.ts - prevTs) > gapSec;
+      if (val == null || !isFinite(val)) {
+        flush();
+      } else {
+        if (isGap) flush();
+        seg.push({ x: getX(pt.ts), y: getY(val) });
+      }
+      prevTs = pt.ts;
+    }
+    flush();
+  };
+  appendArea(rxKey, "traffic-rx-area");
+  appendArea(txKey, "traffic-tx-area");
+
+  // Dashed peak lines on aggregated windows
+  if (agg) {
+    for (const d of buildSvgLinePaths(pts, getX, getY, rxMaxKey, gapSec)) {
+      svg.append(svgEl("path", { class: "traffic-rx-max", d }));
+    }
+    for (const d of buildSvgLinePaths(pts, getX, getY, txMaxKey, gapSec)) {
+      svg.append(svgEl("path", { class: "traffic-tx-max", d }));
+    }
+  }
+  for (const d of buildSvgLinePaths(pts, getX, getY, rxKey, gapSec)) {
+    svg.append(svgEl("path", { class: "traffic-rx-line", d }));
+  }
+  for (const d of buildSvgLinePaths(pts, getX, getY, txKey, gapSec)) {
+    svg.append(svgEl("path", { class: "traffic-tx-line", d }));
+  }
+
+  // Interactive hover crosshair + dots
+  const crosshair = svgEl("line", {
+    class: "traffic-crosshair hidden",
+    x1: 0, y1: padT, x2: 0, y2: baseY,
+  });
+  const dotRx = svgEl("circle", { class: "traffic-dot-rx hidden", r: 3.5, cx: 0, cy: 0 });
+  const dotTx = svgEl("circle", { class: "traffic-dot-tx hidden", r: 3.5, cx: 0, cy: 0 });
+  svg.append(crosshair, dotRx, dotTx);
+
+  const tooltip = document.createElement("div");
+  tooltip.className = "traffic-tooltip hidden";
+
+  const hideTip = () => {
+    crosshair.classList.add("hidden");
+    dotRx.classList.add("hidden");
+    dotTx.classList.add("hidden");
+    tooltip.classList.add("hidden");
+  };
+
+  const showAtClientX = (clientX) => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const svgX = ((clientX - rect.left) / rect.width) * W;
+    const clampedX = Math.min(Math.max(svgX, padL), W - padR);
+    const targetTs = fromTs + ((clampedX - padL) / plotW) * spanTs;
+    let best = pts[0];
+    let bestDist = Math.abs(pts[0].ts - targetTs);
+    for (let i = 1; i < pts.length; i++) {
+      const dist = Math.abs(pts[i].ts - targetTs);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = pts[i];
+      }
+    }
+    const px = getX(best.ts);
+    crosshair.setAttribute("x1", px.toFixed(1));
+    crosshair.setAttribute("x2", px.toFixed(1));
+    crosshair.classList.remove("hidden");
+
+    const rxVal = best[rxKey];
+    const txVal = best[txKey];
+    if (rxVal != null) {
+      dotRx.setAttribute("cx", px.toFixed(1));
+      dotRx.setAttribute("cy", getY(rxVal).toFixed(1));
+      dotRx.classList.remove("hidden");
+    } else {
+      dotRx.classList.add("hidden");
+    }
+    if (txVal != null) {
+      dotTx.setAttribute("cx", px.toFixed(1));
+      dotTx.setAttribute("cy", getY(txVal).toFixed(1));
+      dotTx.classList.remove("hidden");
+    } else {
+      dotTx.classList.add("hidden");
+    }
+
+    const d = new Date(best.ts * 1000);
+    const tsStr = d.toLocaleString(locale(), {
+      month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
+    });
+    const speed = payload.speed_bps;
+    const pct = (v) => (speed && speed > 0 && v != null ? ` (${((v / speed) * 100).toFixed(1)}%)` : "");
+    const rxText = agg
+      ? `${t("trafficRx")}: ${fmtBps(rxVal)} (${t("trafficMax")} ${fmtBps(best[rxMaxKey])})${pct(rxVal)}`
+      : `${t("trafficRx")}: ${fmtBps(rxVal)}${pct(rxVal)}`;
+    const txText = agg
+      ? `${t("trafficTx")}: ${fmtBps(txVal)} (${t("trafficMax")} ${fmtBps(best[txMaxKey])})${pct(txVal)}`
+      : `${t("trafficTx")}: ${fmtBps(txVal)}${pct(txVal)}`;
+
+    tooltip.replaceChildren();
+    const tsEl = document.createElement("div");
+    tsEl.className = "traffic-tooltip-ts";
+    tsEl.textContent = tsStr;
+    const rxEl = document.createElement("div");
+    rxEl.textContent = rxText;
+    const txEl = document.createElement("div");
+    txEl.textContent = txText;
+    tooltip.append(tsEl, rxEl, txEl);
+    tooltip.classList.remove("hidden");
+
+    const tipW = tooltip.offsetWidth || 150;
+    const relX = (px / W) * rect.width;
+    const leftPx = relX > rect.width * 0.55
+      ? Math.max(4, relX - tipW - 10)
+      : Math.min(Math.max(4, relX + 10), Math.max(4, rect.width - tipW - 4));
+    tooltip.style.left = leftPx + "px";
+  };
+
+  svg.addEventListener("pointermove", (ev) => showAtClientX(ev.clientX));
+  svg.addEventListener("pointerdown", (ev) => showAtClientX(ev.clientX));
+  svg.addEventListener("pointerleave", hideTip);
+
+  area.append(svg, tooltip);
+
+  // Legend + summary row
+  const sum = payload.summary || {};
+  const legend = document.createElement("div");
+  legend.className = "traffic-legend";
+  const addLegend = (cls, label, val) => {
+    const span = document.createElement("span");
+    span.className = "traffic-legend-item";
+    const sw = document.createElement("span");
+    sw.className = "traffic-swatch " + cls;
+    span.append(sw, document.createTextNode(label + " " + val));
+    legend.append(span);
+  };
+  addLegend("rx", t("trafficRx"), `${t("trafficAvg")} ${fmtBps(sum.rx_avg)} · ${t("trafficMax")} ${fmtBps(sum.rx_max)}`);
+  addLegend("tx", t("trafficTx"), `${t("trafficAvg")} ${fmtBps(sum.tx_avg)} · ${t("trafficMax")} ${fmtBps(sum.tx_max)}`);
+  const badge = fmtSpeedBadge(payload.speed_bps);
+  if (badge) {
+    const cap = document.createElement("span");
+    cap.textContent = fmt("trafficSpeedCap", { speed: badge });
+    legend.append(cap);
+  }
+  if (agg) {
+    const hint = document.createElement("span");
+    hint.textContent = t("trafficAggHint");
+    legend.append(hint);
+  }
+  area.append(legend);
+}
+
+function mountTrafficWidget(container, opts) {
+  if (!container || typeof container.replaceChildren !== "function") return;
+  const targets = (opts.targets || []).filter((it) => it && it.device && it.port);
+  if (!targets.length) {
+    container.replaceChildren();
+    return;
+  }
+  let current = targets[0];
+  if (opts.defaultKey) {
+    const match = targets.find((it) => (it.device + "|" + it.port) === opts.defaultKey);
+    if (match) current = match;
+  }
+
+  const box = document.createElement("div");
+  box.className = "traffic-widget";
+
+  const head = document.createElement("div");
+  head.className = "traffic-head";
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "traffic-title-wrap";
+  const title = document.createElement("span");
+  title.className = "traffic-title";
+  title.textContent = t("trafficTitle");
+  titleWrap.append(title);
+
+  let select = null;
+  if (targets.length > 1) {
+    select = document.createElement("select");
+    select.className = "traffic-port-select";
+    for (let i = 0; i < targets.length; i++) {
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = targets[i].label || targets[i].port;
+      if (targets[i] === current) opt.selected = true;
+      select.append(opt);
+    }
+    titleWrap.append(select);
+  }
+
+  const rangeBar = document.createElement("div");
+  rangeBar.className = "traffic-ranges";
+  rangeBar.setAttribute("role", "group");
+  const rangeBtns = [];
+  for (const rk of TRAFFIC_RANGES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "traffic-range-btn" + (rk === trafficRange ? " active" : "");
+    btn.textContent = t("trafficRange_" + rk);
+    btn.dataset.range = rk;
+    rangeBtns.push(btn);
+    rangeBar.append(btn);
+  }
+
+  head.append(titleWrap, rangeBar);
+  const area = document.createElement("div");
+  area.className = "traffic-chart-area";
+  box.append(head, area);
+  container.replaceChildren(box);
+
+  const widgetState = { container, opts, area, current, lastPayload: null };
+  activeTrafficWidget = widgetState;
+
+  const load = async () => {
+    if (trafficHistoryEnabled === false) {
+      renderTrafficChart(area, { enabled: false });
+      return;
+    }
+    const seq = ++trafficReqSeq;
+    area.replaceChildren();
+    const loading = document.createElement("div");
+    loading.className = "traffic-msg";
+    loading.textContent = t("trafficLoading");
+    area.append(loading);
+    try {
+      const url = "/api/traffic/history?device=" + encodeURIComponent(current.device)
+        + "&port=" + encodeURIComponent(current.port)
+        + "&range=" + encodeURIComponent(trafficRange);
+      const res = await api(url);
+      if (seq !== trafficReqSeq) return;
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const payload = await res.json();
+      if (seq !== trafficReqSeq) return;
+      if (payload.enabled === false) {
+        trafficHistoryEnabled = false;
+        trafficSparklines = null;
+      }
+      widgetState.lastPayload = payload;
+      renderTrafficChart(area, payload);
+    } catch (e) {
+      if (seq !== trafficReqSeq) return;
+      area.replaceChildren();
+      const err = document.createElement("div");
+      err.className = "traffic-msg";
+      err.textContent = t("trafficError");
+      area.append(err);
+    }
+  };
+
+  if (select) {
+    select.addEventListener("change", () => {
+      current = targets[Number(select.value)] || targets[0];
+      widgetState.current = current;
+      load();
+    });
+  }
+  for (const btn of rangeBtns) {
+    btn.addEventListener("click", () => {
+      trafficRange = btn.dataset.range;
+      try { localStorage.setItem("moonlan-traffic-range", trafficRange); } catch (e) {}
+      for (const other of rangeBtns) other.classList.toggle("active", other === btn);
+      load();
+    });
+  }
+
+  load();
+}
+
+function mountNodeTrafficWidget(slot, nodeId) {
+  const targets = [];
+  const seen = new Set();
+  const push = (device, port, label) => {
+    if (!device || !port) return;
+    const key = device + "|" + port;
+    if (seen.has(key)) return;
+    seen.add(key);
+    targets.push({ device, port, label: label || port });
+  };
+  if (nodeId.startsWith("sw:")) {
+    const ip = nodeId.slice(3);
+    const sp = trafficSparklines && trafficSparklines.items && trafficSparklines.items[nodeId];
+    if (sp && sp.port) push(ip, sp.port, sp.port);
+    for (const lk of topology.links || []) {
+      if (lk.a === ip && lk.a_port && lk.a_port !== "?") push(ip, lk.a_port, lk.a_port);
+      if (lk.b === ip && lk.b_port && lk.b_port !== "?") push(ip, lk.b_port, lk.b_port);
+    }
+    mountTrafficWidget(slot, { targets, defaultKey: sp ? ip + "|" + sp.port : "" });
+    return;
+  }
+  const node = nodeId.startsWith("bridge:")
+    ? (topology.bridges || []).find((b) => b.id === nodeId)
+    : (topology.hosts || []).find((h) => "host:" + h.mac === nodeId);
+  if (!node || !node.router_ip) return;
+  const r = node.router || {};
+  for (const it of [...(r.interfaces || []), ...(r.unmet || [])]) {
+    if (it && it.name) push(node.router_ip, it.name, fmt("trafficRouterIface", { name: it.name }));
+  }
+  if (node.switch && node.port) {
+    push(node.switch, node.port, fmt("trafficSwitchPort", { name: switchName(node.switch), port: node.port }));
+  }
+  mountTrafficWidget(slot, { targets });
 }
 
 /* ---------- ports panel ---------- */
@@ -10206,7 +10801,26 @@ function renderPorts(data) {
       nameText.textContent = name;
       const marks = document.createElement("span");
       marks.className = "port-marks";
-      nameCell.append(nameText, marks);
+      nameCell.append(nameText);
+      const chartKey = data.switch + "|" + p.name;
+      if ((p.oper_up || p.aggregate) && trafficHistoryEnabled !== false) {
+        const chartBtn = document.createElement("button");
+        chartBtn.type = "button";
+        chartBtn.className = "port-chart-btn";
+        chartBtn.title = t("trafficChartBtn");
+        chartBtn.setAttribute("aria-label", t("trafficChartBtn") + ": " + p.name);
+        chartBtn.setAttribute("aria-expanded", String(portsChartKey === chartKey));
+        const icon = svgEl("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" });
+        icon.append(svgEl("path", { d: "M2 12L5.5 7.5L8.5 9.5L14 3.5" }));
+        chartBtn.append(icon);
+        chartBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          portsChartKey = portsChartKey === chartKey ? null : chartKey;
+          renderPorts(data);
+        });
+        nameCell.append(chartBtn);
+      }
+      nameCell.append(marks);
       if (member) {
         nameCell.title = fmt("portMemberOf", {
           lag: lagLabel(p.lag, p.lag_id),
@@ -10370,13 +10984,30 @@ function renderPorts(data) {
       return tr;
     };
   const rows = [];
+  const pushPortRow = (p, member) => {
+    rows.push(portRow(p, member));
+    const chartKey = data.switch + "|" + p.name;
+    if (portsChartKey === chartKey) {
+      const trChart = document.createElement("tr");
+      trChart.className = "port-chart-row";
+      const cell = document.createElement("td");
+      cell.colSpan = 8;
+      const wrap = document.createElement("div");
+      cell.append(wrap);
+      trChart.append(cell);
+      rows.push(trChart);
+      mountTrafficWidget(wrap, {
+        targets: [{ device: data.switch, port: p.name, label: p.name }],
+      });
+    }
+  };
   for (const p of sortPorts(shown.filter((p) => !memberOf(p)))) {
-    rows.push(portRow(p, false));
+    pushPortRow(p, false);
     if (!p.aggregate || !portsUnfolded.has(foldKey(p.name))) continue;
     // its members under it, in the aggregate's own order
     for (const name of p.members || []) {
       const m = byName.get(name);
-      if (m && memberOf(m) === p.name) rows.push(portRow(m, true));
+      if (m && memberOf(m) === p.name) pushPortRow(m, true);
     }
   }
   els.portsBody.replaceChildren(...rows);
@@ -10429,13 +11060,24 @@ function showLinkDetails(edgeId) {
   if (link.order_unknown) hints.push(hintKey("linkOrderUnknown"));
   if (link.cycle_unresolved) hints.push(hintKey("linkCycleUnresolved"));
   shownDetails = { type: "link", id: edgeId };
-  setDetails(html`<h3>${swName(link.a)} — ${swName(link.b)}</h3><dl>${rows}</dl>${hints}`);
+  setDetails(html`<h3>${swName(link.a)} — ${swName(link.b)}</h3><dl>${rows}</dl><div id="traffic-slot"></div>${hints}`);
   els.details.classList.remove("hidden");
   els.journal.classList.add("hidden");
   hideAccountPanels();
   els.alarms.classList.add("hidden");
   els.stp.classList.add("hidden");
   closePorts();
+  const linkTrafficSlot = document.getElementById("traffic-slot");
+  if (linkTrafficSlot) {
+    const targets = [];
+    if (link.a && link.a_port && link.a_port !== "?") {
+      targets.push({ device: link.a, port: link.a_port, label: fmt("trafficLinkSide", { name: swName(link.a), port: link.a_port }) });
+    }
+    if (link.b && link.b_port && link.b_port !== "?") {
+      targets.push({ device: link.b, port: link.b_port, label: fmt("trafficLinkSide", { name: swName(link.b), port: link.b_port }) });
+    }
+    mountTrafficWidget(linkTrafficSlot, { targets });
+  }
 }
 
 /* ---------- alarms ---------- */

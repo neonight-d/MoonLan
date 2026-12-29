@@ -1649,6 +1649,185 @@ body.gated .toolbar > button { display: none; }
   .set-input input[type="text"], .set-input input[type="email"] { font-size: max(16px, 1rem); }
 }
 
+/* ---------- traffic charts & uplink sparklines (v0.9.0) ---------- */
+:root {
+  --traffic-rx: #58b4f0;
+  --traffic-tx: #d9a86b;
+  --traffic-grid: rgba(133, 147, 168, 0.22);
+}
+.li-spark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 6px;
+}
+.sparkline-svg {
+  width: 60px;
+  height: 18px;
+  display: block;
+  overflow: visible;
+  background: rgba(14, 20, 32, 0.55);
+  border: 1px solid rgba(38, 50, 74, 0.9);
+  border-radius: 3px;
+}
+.sparkline-svg .sp-rx { fill: none; stroke: var(--traffic-rx); stroke-width: 1.3; stroke-linejoin: round; }
+.sparkline-svg .sp-tx { fill: none; stroke: var(--traffic-tx); stroke-width: 1.2; stroke-linejoin: round; opacity: 0.92; }
+.spark-speed {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  min-width: 28px;
+  text-align: right;
+  white-space: nowrap;
+}
+.traffic-widget {
+  margin: 12px 0 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(14, 20, 32, 0.48);
+}
+.traffic-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.traffic-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.traffic-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.traffic-port-select {
+  max-width: 180px;
+  min-width: 0;
+  padding: 2px 6px;
+  font-size: 0.78rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg-panel);
+  color: var(--text);
+}
+.traffic-ranges {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.traffic-range-btn {
+  padding: 2px 7px;
+  border: none;
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.traffic-range-btn:last-child { border-right: none; }
+.traffic-range-btn:hover { background: var(--bg-hover); color: var(--text); }
+.traffic-range-btn.active {
+  background: rgba(88, 180, 240, 0.2);
+  color: var(--text);
+  font-weight: 600;
+}
+.traffic-chart-area {
+  position: relative;
+  width: 100%;
+  min-height: 112px;
+}
+.traffic-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: pan-y;
+}
+.traffic-grid { stroke: var(--traffic-grid); stroke-width: 1; }
+.traffic-axis-text {
+  fill: var(--text-dim);
+  font-size: 9px;
+  font-family: var(--font-mono);
+}
+.traffic-rx-area { fill: rgba(88, 180, 240, 0.14); stroke: none; }
+.traffic-tx-area { fill: rgba(217, 168, 107, 0.10); stroke: none; }
+.traffic-rx-line { fill: none; stroke: var(--traffic-rx); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.traffic-tx-line { fill: none; stroke: var(--traffic-tx); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.traffic-rx-max { fill: none; stroke: var(--traffic-rx); stroke-width: 1; stroke-dasharray: 3 2; opacity: 0.75; }
+.traffic-tx-max { fill: none; stroke: var(--traffic-tx); stroke-width: 1; stroke-dasharray: 3 2; opacity: 0.75; }
+.traffic-crosshair { stroke: rgba(215, 222, 233, 0.45); stroke-width: 1; stroke-dasharray: 2 2; }
+.traffic-dot-rx { fill: var(--traffic-rx); stroke: var(--bg); stroke-width: 1.5; }
+.traffic-dot-tx { fill: var(--traffic-tx); stroke: var(--bg); stroke-width: 1.5; }
+.traffic-tooltip {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  z-index: 6;
+  pointer-events: none;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(14, 20, 32, 0.96);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--text);
+  white-space: nowrap;
+}
+.traffic-tooltip-ts { color: var(--text-dim); margin-bottom: 2px; font-family: var(--font-mono); }
+.traffic-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: var(--text-dim);
+}
+.traffic-legend-item { display: inline-flex; align-items: center; gap: 4px; }
+.traffic-swatch { width: 10px; height: 2px; border-radius: 1px; display: inline-block; }
+.traffic-swatch.rx { background: var(--traffic-rx); }
+.traffic-swatch.tx { background: var(--traffic-tx); }
+.traffic-msg {
+  padding: 18px 8px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+.port-chart-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 4px;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.port-chart-btn:hover,
+.port-chart-btn[aria-expanded="true"] {
+  color: var(--traffic-rx);
+  border-color: var(--line);
+  background: var(--bg-hover);
+}
+.port-chart-btn svg { width: 13px; height: 13px; display: block; stroke: currentColor; fill: none; stroke-width: 1.8; }
+.port-chart-row td { padding: 4px 8px 8px !important; background: rgba(14, 20, 32, 0.3); }
+.port-chart-row .traffic-widget { margin: 2px 0; }
+
 /* ---------- a phone: one row on top, the sections at the bottom (v0.8.6) ----------
 
    720 px and narrower, the width at which the list used to stand over
@@ -1977,6 +2156,12 @@ body.gated .toolbar > button { display: none; }
   .more-switch.on { border-color: #d9b26b; background: rgba(217, 178, 107, 0.2); }
   .more-switch.on::after { left: 18px; background: #d9b26b; }
   .more-sep { height: 1px; margin: 6px 4px; background: var(--line); }
+  .sparkline-svg { width: 48px; height: 16px; }
+  .spark-speed { font-size: 0.64rem; min-width: 24px; }
+  .traffic-widget { padding: 8px; }
+  .traffic-port-select { max-width: 100%; font-size: max(14px, 0.82rem); }
+  .traffic-range-btn { min-height: 28px; padding: 2px 8px; }
+  .traffic-tooltip { white-space: normal; max-width: calc(100% - 12px); }
 }
 
 /* An aggregate's members, folded under its row (v0.8.15): the button
