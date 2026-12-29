@@ -2154,9 +2154,29 @@ async def run_host_diag(
         if not found:
             print(f"  {switch}: not in the MAC table")
             continue
+        lag_names: dict[int, str] = {}
+        if any(
+            r["bridge_port"] != 0 and r["bridge_port"] not in port_to_ifindex
+            for r in found
+        ):
+            physical = await _physical_ports(collector, switch)
+            groups = _reject_unknown_bridge_ports(
+                rows_here, port_to_ifindex, physical
+            )
+            lag_names = {
+                bp: "LAG " + "+".join(
+                    names.get(m, str(m)) for m in sorted(members)
+                )
+                for bp, members in groups.items()
+            }
         for row in found:
             if_index = port_to_ifindex.get(row["bridge_port"])
-            name = names.get(if_index, str(if_index))
+            if if_index is not None:
+                name = names.get(if_index, str(if_index))
+            else:
+                name = lag_names.get(
+                    row["bridge_port"], f"bridge-port {row['bridge_port']}"
+                )
             state = f"REJECTED ({row['reason']})" if row["reason"] else "accepted"
             trunk = row["bridge_port"] in trunks
             if not row["reason"]:

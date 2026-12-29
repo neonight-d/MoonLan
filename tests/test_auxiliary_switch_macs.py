@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -14,7 +17,13 @@ from moonlan import diag
 from moonlan.config import Config
 from moonlan.lldp import LldpNeighbor
 from moonlan.mapping import hosts as mapping_hosts
-from moonlan.snmp_collector import PortInfo, SwitchData
+from moonlan.snmp_collector import (
+    STATE_OVER_BUDGET,
+    STATE_RESTORED,
+    STATE_UNREACHABLE,
+    PortInfo,
+    SwitchData,
+)
 from moonlan.topology import (
     AUX_SWITCH_MAC_MAX_OFFSET,
     build_topology,
@@ -298,6 +307,78 @@ class AuxiliarySwitchMacTopologyTest(unittest.TestCase):
         self.assertEqual(unlocated, [])
         self.assertEqual(trunk_groups, [])
 
+    def test_aged_ip_less_remembered_location_on_trunk_is_inferred(self):
+        cand = _mac("02:aa:bb", 0x001000 + 29)
+        switches = _three_switch_chain(
+            candidate_mac=cand,
+            include_on_core_trunk=False,
+            include_on_mid_trunk=False,
+        )
+        # Aged out of current FDB, remembered as an IP-less row on confirmed trunk
+        _s, _l, hosts, _p, _v, _b, info = build_topology(
+            switches,
+            remembered_locations={cand: ("192.0.2.2", "Gi0/2")},
+        )
+        self.assertEqual(info["auxiliary_switch_macs"], {cand: "192.0.2.3"})
+        self.assertNotIn(cand, {h["mac"] for h in hosts})
+
+        # Same remembered location on an access port must NOT be inferred
+        _s, _l, _h, _p, _v, _b, info_access = build_topology(
+            switches,
+            remembered_locations={cand: ("192.0.2.2", "Gi0/10")},
+        )
+        self.assertEqual(info_access["auxiliary_switch_macs"], {})
+
+        # IP-bearing MAC in arp_macs must NOT be inferred even on a trunk
+        _s, _l, _h, _p, _v, _b, info_arp = build_topology(
+            switches,
+            arp_macs={cand},
+            remembered_locations={cand: ("192.0.2.2", "Gi0/2")},
+        )
+        self.assertEqual(info_arp["auxiliary_switch_macs"], {})
+
+        # Exclude from assemble_host_lists when passed inferred set
+        now = 1_800_000_000.0
+        db_rows = {
+            cand: {
+                "mac": cand,
+                "ip": "",
+                "switch_ip": "192.0.2.2",
+                "port": "Gi0/2",
+                "vlan": 1,
+                "last_seen": now - 600,
+                "last_arp": 0,
+                "ip_confirmed": 0,
+                "ping_up": 0,
+            }
+        }
+        with (
+            mock.patch.object(mapping_hosts.rt, "config", Config()),
+            mock.patch.object(mapping_hosts, "switch_macs", return_value=set()),
+        ):
+            on_map, offline, unlocated, trunk_groups = mapping_hosts.assemble_host_lists(
+                fresh=[],
+                db_rows=db_rows,
+                pseudo_switches=[],
+                switch_ips={"192.0.2.1", "192.0.2.2", "192.0.2.3"},
+                unconfirmed=set(),
+                auxiliary_switch_macs=set(info["auxiliary_switch_macs"]),
+            )
+        self.assertEqual((on_map, offline, unlocated, trunk_groups), ([], [], [], []))
+
+    def test_blocks_by_switch_skips_unreachable_only(self):
+        cand = _mac("02:aa:bb", 0x001000 + 29)
+        for state, expected in (
+            (STATE_UNREACHABLE, {}),
+            (STATE_RESTORED, {cand: "192.0.2.3"}),
+            (STATE_OVER_BUDGET, {cand: "192.0.2.3"}),
+        ):
+            with self.subTest(state=state):
+                switches = _three_switch_chain(candidate_mac=cand)
+                switches[2].state = state
+                _s, _l, _h, _p, _v, _b, info = build_topology(switches)
+                self.assertEqual(info["auxiliary_switch_macs"], expected)
+
 
 class AuxiliarySwitchMacDiagTest(unittest.TestCase):
     def test_diag_host_explains_auxiliary_mac_and_rejects_negatives(self):
@@ -342,6 +423,64 @@ class AuxiliarySwitchMacDiagTest(unittest.TestCase):
         self.assertIsNone(
             diag.auxiliary_switch_match(**{**kwargs, "peers_on_bport": {("192.0.2.2", 2): {"192.0.2.4"}}})
         )
+
+    def test_diag_host_formats_synthetic_lag_name_instead_of_none(self):
+        cand = _mac("02:aa:bb", 0x001000 + 29)
+        edge_own = {_mac("02:aa:bb", 0x001000 + i) for i in range(29)}
+        cfg = Config(switches=["192.0.2.2", "192.0.2.3"], routers=[], db_path=":memory:")
+
+        class FakeCollector:
+            async def collect_arp(self, _router):
+                return {}
+
+            async def collect_router_identity(self, _router):
+                return None
+
+        async def fake_own_macs(_collector, sw):
+            if sw == "192.0.2.2":
+                return "mid-sw", {"02:22:22:00:00:01"}
+            return "edge-sw", edge_own
+
+        async def fake_port_maps(_collector, sw):
+            # Missing bridge-ports 15 and 16 -> synthetic 15 is LAG Gi0/15+Gi0/16
+            names = {1: "Gi0/1", 15: "Gi0/15", 16: "Gi0/16"}
+            return {1: 1}, names, {1: 1, 15: 1, 16: 1}
+
+        async def fake_fdb_rows(_collector, sw):
+            if sw == "192.0.2.2":
+                return [
+                    {
+                        "table": "dot1q", "oid": "1.3.6.1.2.1.17.7.1.2.2.1.2.1",
+                        "suffix_len": 7, "mac": _mac("02:aa:bb", 0x001000),
+                        "bridge_port": 15, "reason": "",
+                    },
+                    {
+                        "table": "dot1q", "oid": "1.3.6.1.2.1.17.7.1.2.2.1.2.2",
+                        "suffix_len": 7, "mac": cand,
+                        "bridge_port": 15, "reason": "",
+                    },
+                ]
+            return []
+
+        async def fake_physical(_collector, _sw):
+            return {1, 15, 16}
+
+        buf = io.StringIO()
+        with (
+            mock.patch.object(diag, "_db_snapshot", return_value=[]),
+            mock.patch.object(diag, "_make_collector", return_value=FakeCollector()),
+            mock.patch.object(diag, "_own_macs_light", side_effect=fake_own_macs),
+            mock.patch.object(diag, "_port_maps", side_effect=fake_port_maps),
+            mock.patch.object(diag, "_fdb_rows", side_effect=fake_fdb_rows),
+            mock.patch.object(diag, "_physical_ports", side_effect=fake_physical),
+            contextlib.redirect_stdout(buf),
+        ):
+            asyncio.run(diag.run_host_diag(cand, "public", 1, cfg))
+        out = buf.getvalue()
+        self.assertIn("LAG Gi0/15+Gi0/16", out)
+        self.assertNotIn("port None", out)
+        self.assertIn("auxiliary/LAG MAC", out)
+        self.assertIn("192.0.2.2 port LAG Gi0/15+Gi0/16 (a trunk)", out)
 
 
 if __name__ == "__main__":

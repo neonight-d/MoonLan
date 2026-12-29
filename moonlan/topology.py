@@ -58,7 +58,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Iterable
 
-from .snmp_collector import SwitchData, aggregate_port
+from .snmp_collector import STATE_UNREACHABLE, SwitchData, aggregate_port
 
 log = logging.getLogger(__name__)
 
@@ -2042,18 +2042,21 @@ def infer_auxiliary_switch_macs(
     parallel: list[dict],
     switches_on_port: dict[str, dict[int, set[str]]],
     arp_macs: set[str] | None = None,
+    remembered_locations: dict[str, tuple[str, str]] | None = None,
 ) -> dict[str, str]:
     """Identify phantom auxiliary/LAG MACs belonging to polled switches.
 
     A candidate MAC is mapped to switch ``S`` only when ALL hold:
-    (a) ``S`` is reachable and has a contiguous unicast ``own_macs`` block
-        of length >= 4; the candidate has the same 24-bit OUI and lies
-        ``1..8`` above ``block_max`` (unique single owner ``S``).
+    (a) ``S`` is reachable (not ``STATE_UNREACHABLE``) and has a contiguous
+        unicast ``own_macs`` block of length >= 4; the candidate has the same
+        24-bit OUI and lies ``1..8`` above ``block_max`` (unique single owner
+        ``S``).
     (b) The candidate is not in ``own_macs``/``bridge_mac`` of any switch
         in ``collected`` and is not in ``arp_macs`` (router ARP / confirmed IP).
-    (c) The candidate appears at least once in FDB, is absent from ``S``'s
-        own FDB, and every sighting ``(X, if_index)`` is on a confirmed
-        inter-switch link port (``links + parallel``) leading to ``S``.
+    (c) The candidate appears at least once in FDB (or in ``remembered_locations``
+        from an earlier version after FDB aging), is absent from ``S``'s own
+        FDB, and every sighting ``(X, port)`` is on a confirmed inter-switch
+        link port (``links + parallel``) leading to ``S``.
     """
     all_switch_macs: set[str] = set()
     for sw in collected:
@@ -2064,6 +2067,10 @@ def infer_auxiliary_switch_macs(
 
     blocks_by_switch: dict[str, list[tuple[int, int]]] = {}
     for sw in switches:
+        # Skip switches that did not answer this scan; keep STATE_RESTORED
+        # and STATE_OVER_BUDGET so live auxiliary MACs do not blink back.
+        if sw.map_state == STATE_UNREACHABLE:
+            continue
         macs = sw.own_macs | ({sw.bridge_mac} if sw.bridge_mac else set())
         blocks = switch_mac_blocks(macs)
         if blocks:
@@ -2081,10 +2088,16 @@ def infer_auxiliary_switch_macs(
         port_index_by_name[sw.ip] = name_map
 
     confirmed_link_peers: dict[tuple[str, int], set[str]] = {}
+    confirmed_link_peers_by_name: dict[tuple[str, str], set[str]] = {}
     for link in (*links, *parallel):
         a_ip, b_ip = link["a"], link["b"]
-        a_idx = port_index_by_name.get(a_ip, {}).get(link["a_port"])
-        b_idx = port_index_by_name.get(b_ip, {}).get(link["b_port"])
+        a_port, b_port = link["a_port"], link["b_port"]
+        if a_port:
+            confirmed_link_peers_by_name.setdefault((a_ip, a_port), set()).add(b_ip)
+        if b_port:
+            confirmed_link_peers_by_name.setdefault((b_ip, b_port), set()).add(a_ip)
+        a_idx = port_index_by_name.get(a_ip, {}).get(a_port)
+        b_idx = port_index_by_name.get(b_ip, {}).get(b_port)
         if a_idx is not None:
             confirmed_link_peers.setdefault((a_ip, a_idx), set()).add(b_ip)
         if b_idx is not None:
@@ -2098,13 +2111,8 @@ def infer_auxiliary_switch_macs(
         active_tree_adj.setdefault(a_ip, set()).add(b_ip)
         active_tree_adj.setdefault(b_ip, set()).add(a_ip)
 
-    def _port_leads_to(sw_ip: str, if_index: int, target_ip: str) -> bool:
-        peers = confirmed_link_peers.get((sw_ip, if_index))
-        if not peers:
-            return False
+    def _peers_lead_to(sw_ip: str, peers: set[str], target_ip: str) -> bool:
         if target_ip in peers:
-            return True
-        if target_ip in switches_on_port.get(sw_ip, {}).get(if_index, ()):
             return True
         visited = {sw_ip}
         queue = list(peers)
@@ -2119,6 +2127,25 @@ def infer_auxiliary_switch_macs(
                 if nxt not in visited:
                     queue.append(nxt)
         return False
+
+    def _port_leads_to(sw_ip: str, if_index: int, target_ip: str) -> bool:
+        peers = confirmed_link_peers.get((sw_ip, if_index))
+        if not peers:
+            return False
+        if target_ip in peers:
+            return True
+        if target_ip in switches_on_port.get(sw_ip, {}).get(if_index, ()):
+            return True
+        return _peers_lead_to(sw_ip, peers, target_ip)
+
+    def _port_name_leads_to(sw_ip: str, port: str, target_ip: str) -> bool:
+        idx = port_index_by_name.get(sw_ip, {}).get(port)
+        if idx is not None:
+            return _port_leads_to(sw_ip, idx, target_ip)
+        peers = confirmed_link_peers_by_name.get((sw_ip, port))
+        if not peers:
+            return False
+        return _peers_lead_to(sw_ip, peers, target_ip)
 
     sightings: dict[str, list[tuple[str, int]]] = {}
     for sw in switches:
@@ -2141,6 +2168,25 @@ def infer_auxiliary_switch_macs(
                 x_ip != sw_ip and _port_leads_to(x_ip, idx, sw_ip)
                 for x_ip, idx in where
             )
+        ]
+        if len(valid_owners) == 1:
+            inferred[mac] = valid_owners[0]
+
+    for mac, location in sorted((remembered_locations or {}).items()):
+        if mac in excluded or mac in sightings or not location:
+            continue
+        rem_sw, rem_port = location
+        if not rem_sw or not rem_port:
+            continue
+        candidates = match_auxiliary_switch_mac(mac, blocks_by_switch)
+        if not candidates:
+            continue
+        valid_owners = [
+            sw_ip
+            for sw_ip, _offset, _block_len in candidates
+            if sw_ip != rem_sw
+            and mac not in fdb.get(sw_ip, {})
+            and _port_name_leads_to(rem_sw, rem_port, sw_ip)
         ]
         if len(valid_owners) == 1:
             inferred[mac] = valid_owners[0]
@@ -2280,6 +2326,7 @@ def build_topology(
     aux_macs = infer_auxiliary_switch_macs(
         collected, switches, fdb, links, parallel, switches_on_port,
         arp_macs=arp_macs,
+        remembered_locations=remembered_locations,
     )
     if aux_macs:
         log.info(
