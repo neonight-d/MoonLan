@@ -302,22 +302,6 @@ def evaluate_security(
         else:
             checks.append(_check("admin_2fa", "access", "ok", "admin_2fa_ok"))
 
-    if accounts.unconfirmed_passkeys > 0:
-        checks.append(_check(
-            "passkeys", "access", "warning", "passkeys_unconfirmed",
-            params={"count": accounts.unconfirmed_passkeys},
-            remediation="readd_passkeys",
-            action="users",
-        ))
-    elif https_info["passkey_unavailable"] is not None:
-        checks.append(_check(
-            "passkeys", "access", "warning", "passkeys_unavailable",
-            params={"reason": https_info["passkey_unavailable"]},
-            remediation="configure_passkeys",
-        ))
-    else:
-        checks.append(_check("passkeys", "access", "ok", "passkeys_ok"))
-
     if accounts.db_available and accounts.sign_in_on:
         if accounts.locked_accounts > 0:
             checks.append(_check(
@@ -410,6 +394,22 @@ def evaluate_security(
             params={"count": listen_issues},
             remediation="run_diag_config",
         ))
+
+    if accounts.unconfirmed_passkeys > 0:
+        checks.append(_check(
+            "passkeys", "transport", "warning", "passkeys_unconfirmed",
+            params={"count": accounts.unconfirmed_passkeys},
+            remediation="readd_passkeys",
+            action="users",
+        ))
+    elif https_info["passkey_unavailable"] is not None:
+        checks.append(_check(
+            "passkeys", "transport", "warning", "passkeys_unavailable",
+            params={"reason": https_info["passkey_unavailable"]},
+            remediation="configure_passkeys",
+        ))
+    else:
+        checks.append(_check("passkeys", "transport", "ok", "passkeys_ok"))
 
     # ---- snmp ----
     v3_count = snmp_info["v3_count"]

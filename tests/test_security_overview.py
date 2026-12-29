@@ -159,6 +159,7 @@ class SecurityAuditUnitTest(unittest.TestCase):
 
         by_id = {c["id"]: c for c in res["checks"]}
         self.assertEqual(by_id["admin_2fa"]["status"], "critical")
+        self.assertEqual(by_id["passkeys"]["category"], "transport")
         self.assertEqual(by_id["passkeys"]["code"], "passkeys_unconfirmed")
         self.assertEqual(by_id["locked_accounts"]["status"], "warning")
         self.assertEqual(by_id["tls_certificate"]["code"], "cert_unreadable")
