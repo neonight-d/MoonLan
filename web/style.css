@@ -1711,14 +1711,14 @@ body.gated .toolbar > button { display: none; }
   white-space: nowrap;
 }
 .traffic-port-select {
-  max-width: 180px;
+  max-width: 185px;
   min-width: 0;
-  padding: 2px 6px;
   font-size: 0.78rem;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--bg-panel);
-  color: var(--text);
+}
+.traffic-port-select .select-button {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 0.78rem;
 }
 .traffic-ranges {
   display: inline-flex;
@@ -1752,7 +1752,6 @@ body.gated .toolbar > button { display: none; }
   width: 100%;
   height: auto;
   display: block;
-  touch-action: pan-y;
 }
 .traffic-grid { stroke: var(--traffic-grid); stroke-width: 1; }
 .traffic-axis-text {
@@ -1771,7 +1770,7 @@ body.gated .toolbar > button { display: none; }
 .traffic-dot-tx { fill: var(--traffic-tx); stroke: var(--bg); stroke-width: 1.5; }
 .traffic-tooltip {
   position: absolute;
-  top: 4px;
+  bottom: calc(100% + 2px);
   left: 8px;
   z-index: 6;
   pointer-events: none;

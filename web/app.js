@@ -10021,11 +10021,10 @@ function fmtSpeedBadge(speedBps) {
 
 function fmtShortTrafficTime(ts, rangeKey) {
   if (!ts) return "";
-  const d = new Date(ts * 1000);
-  if (rangeKey === "7d" || rangeKey === "30d") {
-    return d.toLocaleDateString(locale(), { month: "2-digit", day: "2-digit" });
-  }
-  return d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (rangeKey === "7d" || rangeKey === "30d") return fmtDay(ts);
+  const full = fmtTime(ts, true);
+  // strip trailing seconds for compact X-axis labels
+  return full.replace(/:\d{2}(?=\s|$)/, "");
 }
 
 /* Split a time series into contiguous SVG path segments.
@@ -10176,9 +10175,9 @@ function renderTrafficChart(area, payload) {
   }
   const yMax = niceCeilBps(rawMax * 1.12);
 
-  const W = 420;
-  const H = 152;
-  const padL = 54;
+  const W = 436;
+  const H = 156;
+  const padL = 72;
   const padR = 10;
   const padT = 10;
   const padB = 22;
@@ -10325,10 +10324,7 @@ function renderTrafficChart(area, payload) {
       dotTx.classList.add("hidden");
     }
 
-    const d = new Date(best.ts * 1000);
-    const tsStr = d.toLocaleString(locale(), {
-      month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
-    });
+    const tsStr = fmtDayTime(best.ts, true);
     const speed = payload.speed_bps;
     const pct = (v) => (speed && speed > 0 && v != null ? ` (${((v / speed) * 100).toFixed(1)}%)` : "");
     const rxText = agg
@@ -10416,18 +10412,21 @@ function mountTrafficWidget(container, opts) {
   title.textContent = t("trafficTitle");
   titleWrap.append(title);
 
-  let select = null;
+  let currentIdx = Math.max(0, targets.indexOf(current));
   if (targets.length > 1) {
-    select = document.createElement("select");
-    select.className = "traffic-port-select";
-    for (let i = 0; i < targets.length; i++) {
-      const opt = document.createElement("option");
-      opt.value = String(i);
-      opt.textContent = targets[i].label || targets[i].port;
-      if (targets[i] === current) opt.selected = true;
-      select.append(opt);
-    }
-    titleWrap.append(select);
+    const picker = selectBox({
+      options: targets.map((it, i) => ({ value: String(i), label: it.label || it.port })),
+      value: String(currentIdx),
+      label: title,
+      className: "traffic-port-select",
+      onChange: (val) => {
+        currentIdx = Number(val) || 0;
+        current = targets[currentIdx] || targets[0];
+        widgetState.current = current;
+        load();
+      },
+    });
+    titleWrap.append(picker);
   }
 
   const rangeBar = document.createElement("div");
@@ -10489,13 +10488,6 @@ function mountTrafficWidget(container, opts) {
     }
   };
 
-  if (select) {
-    select.addEventListener("change", () => {
-      current = targets[Number(select.value)] || targets[0];
-      widgetState.current = current;
-      load();
-    });
-  }
   for (const btn of rangeBtns) {
     btn.addEventListener("click", () => {
       trafficRange = btn.dataset.range;
