@@ -76,6 +76,11 @@
          "Search" in the bar at the bottom (v0.8.6) -->
     <aside id="sidebar">
       <input id="search" type="search" autocomplete="off">
+      <div id="sidebar-view-switch" class="sidebar-view-switch" role="group">
+        <button type="button" id="view-list-btn" class="sv-btn active" aria-pressed="true" data-i18n="sidebarViewList"></button>
+        <button type="button" id="view-tree-btn" class="sv-btn" aria-pressed="false" data-i18n="sidebarViewTree"></button>
+      </div>
+      <div id="sidebar-list-view">
       <!-- Named nodes no other list has: switches without SNMP, bridges,
            external networks, groups behind a trunk (v0.8.0) -->
       <section id="named-section" class="hidden">
@@ -102,6 +107,14 @@
                 data-i18n="goneHeader"></span> · <span id="gone-count" class="count"></span></button></h2>
         <ul id="gone-list" class="device-list hidden"></ul>
       </section>
+      </div>
+      <div id="sidebar-tree-view" class="hidden">
+        <div class="tree-head">
+          <span data-i18n="treeHeader"></span>
+          <span id="tree-count" class="count"></span>
+        </div>
+        <ul id="infra-tree" class="infra-tree" role="tree"></ul>
+      </div>
     </aside>
 
     <section id="map-panel">

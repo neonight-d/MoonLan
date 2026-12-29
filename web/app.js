@@ -18,6 +18,13 @@ const els = {
   hostCount: document.getElementById("host-count"),
   search: document.getElementById("search"),
   sidebar: document.getElementById("sidebar"),
+  sidebarViewSwitch: document.getElementById("sidebar-view-switch"),
+  viewListBtn: document.getElementById("view-list-btn"),
+  viewTreeBtn: document.getElementById("view-tree-btn"),
+  sidebarListView: document.getElementById("sidebar-list-view"),
+  sidebarTreeView: document.getElementById("sidebar-tree-view"),
+  infraTree: document.getElementById("infra-tree"),
+  treeCount: document.getElementById("tree-count"),
   scanStatus: document.getElementById("scan-status"),
   details: document.getElementById("details"),
   detailsBody: document.getElementById("details-body"),
@@ -144,6 +151,25 @@ let trafficRange = (() => {
 let trafficReqSeq = 0;
 let activeTrafficWidget = null; // { container, opts, lastPayload }
 let portsChartKey = null; // "ip|portName" for expanded inline chart in #ports
+// Sidebar List | Tree mode (v0.9.0)
+const SIDEBAR_VIEW_KEY = "moonlan-sidebar-view";
+const TREE_COLLAPSED_KEY = "moonlan-tree-collapsed";
+let sidebarView = (() => {
+  try {
+    return localStorage.getItem(SIDEBAR_VIEW_KEY) === "tree" ? "tree" : "list";
+  } catch (e) {
+    return "list";
+  }
+})();
+let treeCollapsed = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TREE_COLLAPSED_KEY) || "[]");
+    return new Set(Array.isArray(raw) ? raw : []);
+  } catch (e) {
+    return new Set();
+  }
+})();
+let lastInfraTree = [];
 
 const REFRESH_MS = 30000;
 
@@ -203,6 +229,8 @@ function applyStatic() {
   // "×" says nothing — every close button is marked data-close
   els.search.setAttribute("aria-label", t("searchLabel"));
   els.langSwitch.setAttribute("aria-label", t("langSwitch"));
+  if (els.sidebarViewSwitch) els.sidebarViewSwitch.setAttribute("aria-label", t("sidebarViewLabel"));
+  applySidebarView();
   for (const button of document.querySelectorAll("[data-close]")) {
     button.setAttribute("aria-label", t("close"));
     button.title = t("close");
@@ -4944,6 +4972,7 @@ function renderSidebar() {
     )
   );
   els.goneSection.classList.toggle("hidden", gone.length === 0);
+  renderInfraTree();
   applySearchFilter();
   const row = kept && [...kept.list.children].find((item) => item.dataset.key === kept.key);
   if (row) {
@@ -12108,6 +12137,475 @@ function applySearchFilter() {
     // Tab from the search goes to the first row it found
     listTabStop(list);
   }
+  applyTreeSearchFilter(q);
+}
+
+/* ---------- sidebar List | Tree view (v0.9.0) ---------- */
+
+function applySidebarView() {
+  const isTree = sidebarView === "tree";
+  if (els.viewListBtn) {
+    els.viewListBtn.classList.toggle("active", !isTree);
+    els.viewListBtn.setAttribute("aria-pressed", String(!isTree));
+  }
+  if (els.viewTreeBtn) {
+    els.viewTreeBtn.classList.toggle("active", isTree);
+    els.viewTreeBtn.setAttribute("aria-pressed", String(isTree));
+  }
+  if (els.sidebarListView) els.sidebarListView.classList.toggle("hidden", isTree);
+  if (els.sidebarTreeView) els.sidebarTreeView.classList.toggle("hidden", !isTree);
+}
+
+function setSidebarView(mode) {
+  sidebarView = mode === "tree" ? "tree" : "list";
+  try { localStorage.setItem(SIDEBAR_VIEW_KEY, sidebarView); } catch (e) {}
+  applySidebarView();
+  if (sidebarView === "tree") renderInfraTree();
+  applySearchFilter();
+}
+
+function saveTreeCollapsed() {
+  try {
+    localStorage.setItem(TREE_COLLAPSED_KEY, JSON.stringify([...treeCollapsed]));
+  } catch (e) {}
+}
+
+function linkLagSummary(link) {
+  if (!link || !link.lag || !(link.lag.count > 1)) return null;
+  const total = link.lag.count;
+  const active = link.lag.active != null ? link.lag.active : total;
+  return { active, total, degraded: active < total };
+}
+
+function nodeLagSummary(node) {
+  if (!node || !node.lag) return null;
+  const total = node.lag.total || (node.lag.members || []).length || 0;
+  if (total < 2) return null;
+  const active = node.lag.up != null ? node.lag.up : total;
+  return { active, total, degraded: Boolean(node.lag.degraded) || active < total };
+}
+
+/* Build a cycle-free forest of switches and routers from topology data.
+   - Active (non-stp_blocking) inter-switch links define connected components.
+   - Each component roots at its STP root (fallback: highest active degree,
+     then ports_up desc, then IP asc).
+   - Redundant / parallel / STP-blocking links never duplicate subtrees;
+     they are attached as backupLinks badges instead. */
+function buildInfraTree(topo) {
+  const switches = (topo && topo.switches) || [];
+  const links = (topo && topo.links) || [];
+  const swByIp = new Map();
+  for (const sw of switches) {
+    if (sw && sw.ip) swByIp.set(sw.ip, sw);
+  }
+
+  // Router nodes (hosts & bridges with router_ip or kind === "router")
+  const routers = [];
+  const seenRouterIds = new Set();
+  for (const section of ["bridges", "hosts"]) {
+    for (const item of (topo && topo[section]) || []) {
+      const isRouter = Boolean(item.router_ip) || item.kind === "router";
+      if (!isRouter) continue;
+      if (item.router_ip && swByIp.has(item.router_ip)) continue;
+      const id = item.id || (section === "hosts" && item.mac ? "host:" + item.mac : "");
+      if (!id || seenRouterIds.has(id)) continue;
+      seenRouterIds.add(id);
+      routers.push({ item, id });
+    }
+  }
+  const routersBySwitch = new Map();
+  for (const r of routers) {
+    const swIp = r.item.switch || "";
+    if (!swIp || !swByIp.has(swIp)) continue;
+    if (!routersBySwitch.has(swIp)) routersBySwitch.set(swIp, []);
+    routersBySwitch.get(swIp).push(r);
+  }
+
+  // Stub (never-polled) switches attached to another switch's port
+  const stubsByParent = new Map();
+  const attachedStubIps = new Set();
+  for (const sw of switches) {
+    if (sw.state === "never" && sw.attached && sw.attached.switch && swByIp.has(sw.attached.switch)) {
+      attachedStubIps.add(sw.ip);
+      if (!stubsByParent.has(sw.attached.switch)) stubsByParent.set(sw.attached.switch, []);
+      stubsByParent.get(sw.attached.switch).push(sw);
+    }
+  }
+
+  // Adjacency for active inter-switch links
+  const activeAdj = new Map();
+  for (const sw of switches) activeAdj.set(sw.ip, []);
+  links.forEach((lk, idx) => {
+    if (!swByIp.has(lk.a) || !swByIp.has(lk.b)) return;
+    if (lk.stp_blocking) return;
+    activeAdj.get(lk.a).push({ peer: lk.b, link: lk, idx, fromPort: lk.a_port || "", toPort: lk.b_port || "" });
+    activeAdj.get(lk.b).push({ peer: lk.a, link: lk, idx, fromPort: lk.b_port || "", toPort: lk.a_port || "" });
+  });
+
+  // Partition non-stub switches into connected components
+  const visitedComp = new Set();
+  const components = [];
+  for (const sw of switches) {
+    if (attachedStubIps.has(sw.ip) || visitedComp.has(sw.ip)) continue;
+    const comp = [];
+    const queue = [sw.ip];
+    visitedComp.add(sw.ip);
+    while (queue.length) {
+      const cur = queue.shift();
+      comp.push(cur);
+      for (const edge of activeAdj.get(cur) || []) {
+        if (!attachedStubIps.has(edge.peer) && !visitedComp.has(edge.peer)) {
+          visitedComp.add(edge.peer);
+          queue.push(edge.peer);
+        }
+      }
+    }
+    components.push(comp);
+  }
+
+  const pickRoot = (compIps) => {
+    const stpRoots = compIps.filter((ip) => swByIp.get(ip).stp_root).sort();
+    if (stpRoots.length) return stpRoots[0];
+    return [...compIps].sort((a, b) => {
+      const degA = (activeAdj.get(a) || []).length + (routersBySwitch.get(a) || []).length;
+      const degB = (activeAdj.get(b) || []).length + (routersBySwitch.get(b) || []).length;
+      if (degB !== degA) return degB - degA;
+      const upA = swByIp.get(a).ports_up || 0;
+      const upB = swByIp.get(b).ports_up || 0;
+      if (upB !== upA) return upB - upA;
+      return a.localeCompare(b);
+    })[0];
+  };
+
+  // Order components: STP root component first, then largest, then root IP
+  const compMeta = components.map((ips) => {
+    const root = pickRoot(ips);
+    return { ips, root, hasStpRoot: Boolean(swByIp.get(root).stp_root) };
+  });
+  compMeta.sort((a, b) => {
+    if (a.hasStpRoot !== b.hasStpRoot) return a.hasStpRoot ? -1 : 1;
+    if (b.ips.length !== a.ips.length) return b.ips.length - a.ips.length;
+    return a.root.localeCompare(b.root);
+  });
+
+  const makeSwitchNode = (sw, parentPort, nodePort, lagInfo) => {
+    const state = switchState(sw);
+    const label = nameOf(sw) || sw.name || sw.ip;
+    return {
+      id: "sw:" + sw.ip,
+      kind: "switch",
+      name: label,
+      ip: sw.ip,
+      status: sw.ping_up ? "up" : "down",
+      stale: state !== "fresh",
+      stpRoot: Boolean(sw.stp_root),
+      parentPort: parentPort || "",
+      nodePort: nodePort || "",
+      lag: lagInfo || null,
+      backupLinks: [],
+      searchText: [label, sw.name, sw.ip, sw.mac, sw.vendor, sw.model, parentPort, nodePort, noteSearchText(sw)]
+        .filter(Boolean).join(" ").toLowerCase(),
+      children: [],
+    };
+  };
+
+  const makeRouterNode = (r) => {
+    const item = r.item;
+    const label = nameOf(item) || item.name || hostLabel(item) || item.router_ip || r.id;
+    const remotePort = item.remote_port
+      || (item.router && (item.router.interfaces || [])[0] && item.router.interfaces[0].name)
+      || "";
+    const parentPort = nodePort(item) || item.port || "";
+    const ip = item.router_ip || item.ip || item.mgmt_ip || "";
+    return {
+      id: r.id,
+      kind: "router",
+      name: label,
+      ip,
+      status: statusClass(item) || (item.ping_up ? "up" : "down"),
+      stale: Boolean(item.stale),
+      stpRoot: false,
+      parentPort,
+      nodePort: remotePort,
+      lag: nodeLagSummary(item),
+      backupLinks: [],
+      searchText: [label, item.name, ip, item.mac, item.vendor, parentPort, remotePort, noteSearchText(item)]
+        .filter(Boolean).join(" ").toLowerCase(),
+      children: [],
+    };
+  };
+
+  const nodeMap = new Map();
+  const depthMap = new Map();
+  const usedLinkIdx = new Set();
+  const roots = [];
+
+  for (const cm of compMeta) {
+    const rootNode = makeSwitchNode(swByIp.get(cm.root), "", "", null);
+    roots.push(rootNode);
+    nodeMap.set(cm.root, rootNode);
+    depthMap.set(cm.root, 0);
+    const queue = [cm.root];
+    while (queue.length) {
+      const curIp = queue.shift();
+      const curNode = nodeMap.get(curIp);
+      const curDepth = depthMap.get(curIp);
+      const edges = [...(activeAdj.get(curIp) || [])].sort(
+        (a, b) => naturalCompare(a.fromPort, b.fromPort) || a.peer.localeCompare(b.peer)
+      );
+      for (const edge of edges) {
+        if (attachedStubIps.has(edge.peer)) continue;
+        if (nodeMap.has(edge.peer)) continue;
+        usedLinkIdx.add(edge.idx);
+        const childNode = makeSwitchNode(
+          swByIp.get(edge.peer),
+          edge.fromPort,
+          edge.toPort,
+          linkLagSummary(edge.link)
+        );
+        curNode.children.push(childNode);
+        nodeMap.set(edge.peer, childNode);
+        depthMap.set(edge.peer, curDepth + 1);
+        queue.push(edge.peer);
+      }
+      // Attach never-polled stub switches on this parent
+      for (const stubSw of stubsByParent.get(curIp) || []) {
+        if (nodeMap.has(stubSw.ip)) continue;
+        const stubNode = makeSwitchNode(
+          stubSw,
+          stubSw.attached.port || "",
+          "",
+          nodeLagSummary(stubSw.attached)
+        );
+        curNode.children.push(stubNode);
+        nodeMap.set(stubSw.ip, stubNode);
+        depthMap.set(stubSw.ip, curDepth + 1);
+      }
+      // Attach routers hanging off this switch
+      const rs = (routersBySwitch.get(curIp) || []).sort(
+        (a, b) => naturalCompare(a.item.port || "", b.item.port || "")
+      );
+      for (const r of rs) {
+        curNode.children.push(makeRouterNode(r));
+      }
+    }
+  }
+
+  // Record all non-tree links (STP blocking / parallel / cyclic) as backup badges
+  links.forEach((lk, idx) => {
+    if (usedLinkIdx.has(idx)) return;
+    if (!nodeMap.has(lk.a) || !nodeMap.has(lk.b)) return;
+    const da = depthMap.get(lk.a) ?? 0;
+    const db = depthMap.get(lk.b) ?? 0;
+    const hostIp = da > db ? lk.a : db > da ? lk.b : (lk.a > lk.b ? lk.a : lk.b);
+    const peerIp = hostIp === lk.a ? lk.b : lk.a;
+    const targetNode = nodeMap.get(hostIp);
+    const peerNode = nodeMap.get(peerIp);
+    targetNode.backupLinks.push({
+      peerId: "sw:" + peerIp,
+      peerName: peerNode.name,
+      localPort: hostIp === lk.a ? (lk.a_port || "") : (lk.b_port || ""),
+      remotePort: hostIp === lk.a ? (lk.b_port || "") : (lk.a_port || ""),
+      blocking: Boolean(lk.stp_blocking),
+      parallel: Boolean(lk.parallel),
+    });
+  });
+
+  // Unattached routers (if any) go as top-level fallback entries
+  for (const r of routers) {
+    const swIp = r.item.switch || "";
+    if (!swIp || !swByIp.has(swIp)) {
+      roots.push(makeRouterNode(r));
+    }
+  }
+
+  return roots;
+}
+
+function markTreeSearchMatches(nodes, query) {
+  const matched = new Set();
+  const ancestors = new Set();
+  const walk = (node) => {
+    let childHit = false;
+    for (const ch of node.children) {
+      if (walk(ch)) childHit = true;
+    }
+    const selfHit = query === "" || node.searchText.includes(query);
+    if (query !== "" && selfHit) matched.add(node.id);
+    if (query !== "" && childHit && !selfHit) ancestors.add(node.id);
+    return selfHit || childHit;
+  };
+  for (const root of nodes) walk(root);
+  return { matched, ancestors };
+}
+
+function renderInfraTree() {
+  if (!els.infraTree) return;
+  lastInfraTree = buildInfraTree(topology);
+  let totalNodes = 0;
+  const countAll = (nodes) => {
+    for (const n of nodes) {
+      totalNodes++;
+      countAll(n.children);
+    }
+  };
+  countAll(lastInfraTree);
+  if (els.treeCount) els.treeCount.textContent = String(totalNodes);
+
+  if (!lastInfraTree.length) {
+    const empty = document.createElement("li");
+    empty.className = "tree-empty";
+    empty.textContent = t("treeEmpty");
+    els.infraTree.replaceChildren(empty);
+    return;
+  }
+
+  const buildBranch = (node, depth) => {
+    const item = document.createElement("li");
+    item.className = "tree-item" + (node.stale ? " stale" : "");
+    item.dataset.nodeId = node.id;
+    item.dataset.search = node.searchText;
+    item.setAttribute("role", "treeitem");
+
+    const row = document.createElement("div");
+    row.className = "tree-row";
+    const indentPx = Math.min(depth, 5) * 12;
+    row.style.setProperty("--tree-indent", indentPx + "px");
+
+    const hasKids = node.children.length > 0;
+    const isCollapsed = hasKids && treeCollapsed.has(node.id);
+    if (hasKids) {
+      const caret = document.createElement("button");
+      caret.type = "button";
+      caret.className = "tree-caret";
+      caret.textContent = isCollapsed ? "▸" : "▾";
+      caret.setAttribute("aria-expanded", String(!isCollapsed));
+      caret.setAttribute("aria-label", t(isCollapsed ? "treeExpand" : "treeCollapse"));
+      caret.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (treeCollapsed.has(node.id)) treeCollapsed.delete(node.id);
+        else treeCollapsed.add(node.id);
+        saveTreeCollapsed();
+        renderInfraTree();
+        applyTreeSearchFilter(els.search.value.trim().toLowerCase());
+      });
+      row.append(caret);
+    } else {
+      const spacer = document.createElement("span");
+      spacer.className = "tree-caret-spacer";
+      spacer.setAttribute("aria-hidden", "true");
+      row.append(spacer);
+    }
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tree-btn";
+    btn.addEventListener("click", () => {
+      phoneLeaveSearch();
+      focusNode(node.id);
+    });
+
+    const line1 = document.createElement("span");
+    line1.className = "tree-line1";
+    const dot = document.createElement("span");
+    dot.className = "dot " + (node.status || "down");
+    line1.append(dot);
+    if (node.stpRoot) {
+      const b = document.createElement("span");
+      b.className = "tree-badge root";
+      b.textContent = t("treeRootBadge");
+      line1.append(b);
+    } else if (node.kind === "router") {
+      const b = document.createElement("span");
+      b.className = "tree-badge router";
+      b.textContent = t("treeRouterBadge");
+      line1.append(b);
+    }
+    const nameEl = document.createElement("span");
+    nameEl.className = "tree-name";
+    nameEl.textContent = node.name;
+    line1.append(nameEl);
+    const spark = buildSparklineEl(node.id);
+    if (spark) line1.append(spark);
+    btn.append(line1);
+
+    const line2Parts = [];
+    if (node.parentPort || node.nodePort) {
+      const pair = [node.parentPort || "?", node.nodePort || "?"].filter(Boolean).join(" ↔ ");
+      const portsEl = document.createElement("span");
+      portsEl.className = "tree-ports" + (node.lag && node.lag.degraded ? " degraded" : "");
+      portsEl.textContent = pair + (
+        node.lag && node.lag.degraded
+          ? " (" + fmt("treeLagDegraded", { active: node.lag.active, total: node.lag.total }) + ")"
+          : ""
+      );
+      line2Parts.push(portsEl);
+    }
+    if (node.ip && node.ip !== node.name) {
+      const ipEl = document.createElement("span");
+      ipEl.textContent = node.ip;
+      line2Parts.push(ipEl);
+    }
+    for (const bk of node.backupLinks) {
+      const bkEl = document.createElement("span");
+      bkEl.className = "tree-backup";
+      const kindTxt = t(bk.blocking ? "treeBackupBlocking" : "treeBackupParallel");
+      bkEl.textContent = `${kindTxt}: ${bk.peerName}`;
+      bkEl.title = `${kindTxt} · ${bk.localPort || "?"} ↔ ${bk.remotePort || "?"} (${bk.peerName})`;
+      line2Parts.push(bkEl);
+    }
+    if (line2Parts.length) {
+      const line2 = document.createElement("span");
+      line2.className = "tree-line2";
+      line2.append(...line2Parts);
+      btn.append(line2);
+    }
+
+    row.append(btn);
+    item.append(row);
+
+    if (hasKids) {
+      const ul = document.createElement("ul");
+      ul.setAttribute("role", "group");
+      if (isCollapsed) ul.classList.add("hidden");
+      for (const ch of node.children) ul.append(buildBranch(ch, depth + 1));
+      item.append(ul);
+    }
+    return item;
+  };
+
+  els.infraTree.replaceChildren(...lastInfraTree.map((n) => buildBranch(n, 0)));
+}
+
+function applyTreeSearchFilter(q) {
+  if (!els.infraTree) return;
+  const query = String(q || "").trim().toLowerCase();
+  if (!lastInfraTree.length) return;
+  const { matched, ancestors } = markTreeSearchMatches(lastInfraTree, query);
+  const items = els.infraTree.querySelectorAll(".tree-item");
+  let shown = 0;
+  for (const item of items) {
+    const id = item.dataset.nodeId;
+    if (query === "") {
+      item.classList.remove("hidden-by-search", "tree-ancestor");
+      const ul = item.querySelector(":scope > ul");
+      if (ul) ul.classList.toggle("hidden", treeCollapsed.has(id));
+      shown++;
+      continue;
+    }
+    const isHit = matched.has(id);
+    const isAnc = ancestors.has(id);
+    item.classList.toggle("hidden-by-search", !isHit && !isAnc);
+    item.classList.toggle("tree-ancestor", isAnc);
+    if (isHit) shown++;
+    const ul = item.querySelector(":scope > ul");
+    if (ul) ul.classList.toggle("hidden", !isAnc && !isHit);
+  }
+  if (els.treeCount) {
+    els.treeCount.textContent = query
+      ? fmt("searchCount", { n: shown, total: items.length })
+      : String(items.length);
+  }
 }
 
 async function rescan() {
@@ -12118,6 +12616,8 @@ async function rescan() {
 }
 
 els.search.addEventListener("input", applySearchFilter);
+if (els.viewListBtn) els.viewListBtn.addEventListener("click", () => setSidebarView("list"));
+if (els.viewTreeBtn) els.viewTreeBtn.addEventListener("click", () => setSidebarView("tree"));
 els.goneToggle.addEventListener("click", toggleGone);
 els.sidebar.addEventListener("keydown", listKeys);
 
