@@ -12190,18 +12190,54 @@ function buildInfraTree(topo) {
     if (sw && sw.ip) swByIp.set(sw.ip, sw);
   }
 
-  // Router nodes (hosts & bridges with router_ip or kind === "router")
+  // Router nodes (hosts & bridges with router_ip or kind === "router").
+  // Skip entries merged into another node (matching buildMap), and
+  // deduplicate unmerged multi-MAC router records on the same
+  // (switch, parent port, router_ip) keeping the named/interface-rich one.
+  const routerEntryRank = (item, section) => {
+    const hasRemote = Boolean(
+      item.remote_port
+      || (item.router && Array.isArray(item.router.interfaces)
+          && item.router.interfaces[0] && item.router.interfaces[0].name)
+    );
+    const hasName = Boolean(nameOf(item) || item.name);
+    const hasRouterMeta = Boolean(item.router);
+    return (
+      (hasRemote ? 8 : 0)
+      + (hasRouterMeta ? 4 : 0)
+      + (hasName ? 2 : 0)
+      + (section === "bridges" ? 1 : 0)
+    );
+  };
   const routers = [];
   const seenRouterIds = new Set();
+  const seenByPortKey = new Map();
   for (const section of ["bridges", "hosts"]) {
     for (const item of (topo && topo[section]) || []) {
+      if (!item || item.merged_into) continue;
       const isRouter = Boolean(item.router_ip) || item.kind === "router";
       if (!isRouter) continue;
       if (item.router_ip && swByIp.has(item.router_ip)) continue;
       const id = item.id || (section === "hosts" && item.mac ? "host:" + item.mac : "");
       if (!id || seenRouterIds.has(id)) continue;
+      const parentPort = nodePort(item) || item.port || "";
+      const routerIp = item.router_ip || "";
+      const swIp = item.switch || "";
+      const portKey = swIp && parentPort && routerIp
+        ? `${swIp}|${parentPort}|${routerIp}`
+        : "";
+      const rank = routerEntryRank(item, section);
+      if (portKey && seenByPortKey.has(portKey)) {
+        const prevIdx = seenByPortKey.get(portKey);
+        if (rank > routers[prevIdx].rank) {
+          seenRouterIds.add(id);
+          routers[prevIdx] = { item, id, rank };
+        }
+        continue;
+      }
       seenRouterIds.add(id);
-      routers.push({ item, id });
+      if (portKey) seenByPortKey.set(portKey, routers.length);
+      routers.push({ item, id, rank });
     }
   }
   const routersBySwitch = new Map();

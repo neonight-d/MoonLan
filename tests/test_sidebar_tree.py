@@ -2,12 +2,34 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from web_source import NODE, run_page
+
+DEMO_SNAPSHOT = (
+    Path(__file__).resolve().parent
+    / "fixtures"
+    / "build-map-effects"
+    / "demo-scans.jsonl"
+)
+
+
+def _load_demo_topo() -> dict:
+    topo: dict[str, list] = {"switches": [], "links": [], "hosts": [], "bridges": []}
+    for line in DEMO_SNAPSHOT.read_text(encoding="utf-8").splitlines():
+        obj = json.loads(line)
+        if obj.get("kind") != "snapshot":
+            continue
+        name = obj.get("name") or ""
+        if name.startswith("state "):
+            key = name.split(" ", 1)[1]
+            if key in topo:
+                topo[key].append(obj["item"])
+    return topo
 
 SCRIPT = r"""
 lang = "en";
@@ -75,20 +97,90 @@ const topoNoRoot = {
 };
 const treeNoRoot = buildInfraTree(topoNoRoot);
 
+// merged_into exclusion (both merged into host and merged into bridge)
+const coreSwOnly = {
+  ip: "192.0.2.1", name: "core", ping_up: true,
+  ports_up: 4, stp_root: true, state: "fresh",
+};
+const topoMerged = {
+  switches: [coreSwOnly],
+  links: [],
+  bridges: [
+    {
+      id: "bridge:02:00:00:00:00:b1", name: "edge-gw", kind: "router",
+      router_ip: "198.51.100.1", switch: "192.0.2.1", port: "Gi0/1",
+      remote_port: "vlan0", ping_up: true,
+    },
+  ],
+  hosts: [
+    {
+      mac: "02:00:00:00:00:b1", name: "gw-host", router_ip: "198.51.100.1",
+      switch: "192.0.2.1", port: "Gi0/1", merged_into: "bridge:02:00:00:00:00:b1",
+    },
+    {
+      mac: "02:00:00:00:00:05", name: "lag-gw", router_ip: "198.51.100.2",
+      switch: "192.0.2.1", port: "LAG Gi0/3+Gi0/4", ping_up: true,
+      router: { interfaces: [{ name: "bond1" }] },
+    },
+    {
+      mac: "02:00:00:00:00:06", name: "", router_ip: "198.51.100.2",
+      switch: "192.0.2.1", port: "LAG Gi0/3+Gi0/4", ping_up: true,
+      merged_into: "host:02:00:00:00:00:05",
+    },
+  ],
+};
+const treeMerged = buildInfraTree(topoMerged);
+
+// Unmerged multi-MAC router dedup on same (switch, port, router_ip) in both orders
+const bareRouter = {
+  mac: "02:00:00:00:00:06", name: "", router_ip: "198.51.100.5",
+  switch: "192.0.2.1", port: "LAG Gi0/5+Gi0/6", ping_up: true,
+};
+const namedRouter = {
+  mac: "02:00:00:00:00:05", name: "main-gw", router_ip: "198.51.100.5",
+  switch: "192.0.2.1", port: "LAG Gi0/5+Gi0/6", ping_up: true,
+  router: { interfaces: [{ name: "bond1" }] },
+};
+const dedupBareFirst = buildInfraTree({
+  switches: [coreSwOnly],
+  links: [], bridges: [],
+  hosts: [bareRouter, namedRouter],
+});
+const dedupNamedFirst = buildInfraTree({
+  switches: [coreSwOnly],
+  links: [], bridges: [],
+  hosts: [namedRouter, bareRouter],
+});
+
+// Real --demo snapshot from build-map-effects fixture
+const demoTree = buildInfraTree(__DATA.demoTopo);
+
 __done({
   treeStp,
   matched: [...hit.matched],
   ancestors: [...hit.ancestors],
   treeNoRoot,
+  treeMerged,
+  dedupBareFirst,
+  dedupNamedFirst,
+  demoTree,
 });
 """
+
+
+def _flatten(nodes: list[dict]) -> list[dict]:
+    out: list[dict] = []
+    for n in nodes:
+        out.append(n)
+        out.extend(_flatten(n.get("children") or []))
+    return out
 
 
 @unittest.skipUnless(NODE, "needs node to run the page's JavaScript")
 class SidebarTreeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.out = run_page(SCRIPT, {})
+        cls.out = run_page(SCRIPT, {"demoTopo": _load_demo_topo()})
 
     def test_stp_root_multi_component_ring_and_router(self):
         roots = self.out["treeStp"]
@@ -129,6 +221,38 @@ class SidebarTreeTest(unittest.TestCase):
         self.assertEqual(len(roots), 1)
         self.assertEqual(roots[0]["ip"], "192.0.2.20")
         self.assertEqual(len(roots[0]["children"]), 2)
+
+    def test_merged_into_entries_are_excluded(self):
+        nodes = _flatten(self.out["treeMerged"])
+        ids = [n["id"] for n in nodes]
+        self.assertIn("bridge:02:00:00:00:00:b1", ids)
+        self.assertNotIn("host:02:00:00:00:00:b1", ids)
+        self.assertIn("host:02:00:00:00:00:05", ids)
+        self.assertNotIn("host:02:00:00:00:00:06", ids)
+
+    def test_unmerged_multi_mac_router_dedup_keeps_named_entry(self):
+        for key in ("dedupBareFirst", "dedupNamedFirst"):
+            children = self.out[key][0]["children"]
+            self.assertEqual(len(children), 1, key)
+            self.assertEqual(children[0]["id"], "host:02:00:00:00:00:05", key)
+            self.assertEqual(children[0]["nodePort"], "bond1", key)
+            self.assertEqual(children[0]["name"], "main-gw", key)
+
+    def test_demo_snapshot_has_no_duplicate_lag_router(self):
+        nodes = _flatten(self.out["demoTree"])
+        ids = [n["id"] for n in nodes]
+        self.assertNotIn("host:02:ee:20:00:00:06", ids)
+        self.assertNotIn("host:02:ee:20:00:00:2a", ids)
+        self.assertIn("host:02:ee:20:00:00:05", ids)
+        lag_routers = [
+            n for n in nodes if n["kind"] == "router" and n["ip"] == "10.1.20.1"
+        ]
+        self.assertEqual(len(lag_routers), 1)
+        self.assertEqual(lag_routers[0]["nodePort"], "bond1")
+        core_routers = [
+            n for n in nodes if n["kind"] == "router" and n["ip"] == "10.0.0.1"
+        ]
+        self.assertEqual(len(core_routers), 1)
 
 
 if __name__ == "__main__":

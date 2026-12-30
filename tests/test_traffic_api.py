@@ -473,7 +473,7 @@ class TrafficApiAndDemoTest(unittest.TestCase):
                 self.assertIn("rx_last", item)
                 self.assertIn("rx_peak", item)
 
-                # Deduplication & missing-mac guard in sparklines _load_all()
+                # Deduplication, merged_into skip & missing-mac guard in sparklines
                 with (
                     mock.patch.object(
                         orig_state, "as_dict",
@@ -492,6 +492,13 @@ class TrafficApiAndDemoTest(unittest.TestCase):
                                     "router_ip": "198.51.100.2",
                                     "switch": "10.0.0.10",
                                     "port": "Po1",
+                                },
+                                {
+                                    "mac": "02:00:00:00:00:06",
+                                    "router_ip": "198.51.100.1",
+                                    "switch": "10.0.0.10",
+                                    "port": "Po1",
+                                    "merged_into": "host:02:00:00:00:00:01",
                                 },
                                 {
                                     "mac": "",
@@ -514,12 +521,89 @@ class TrafficApiAndDemoTest(unittest.TestCase):
                 self.assertEqual(res2.status, 200)
                 items2 = res2.json()["items"]
                 self.assertNotIn("host:", items2)
+                self.assertNotIn("host:02:00:00:00:00:06", items2)
+                self.assertIn("host:02:00:00:00:00:01", items2)
                 self.assertEqual(spy_raw.call_count, 1)
             finally:
                 server.rt.db = orig_db
                 server.rt.switch_data = orig_sw
         finally:
             mem.close()
+
+
+class LagSparklineSpeedTest(unittest.TestCase):
+    def test_real_ieee_lag_sums_active_members_before_own_speed(self):
+        from moonlan.routes import traffic as traffic_routes
+
+        sw = SwitchData(
+            ip="192.0.2.50",
+            reachable=True,
+            ports={
+                1: _port(1, "Gi0/1", oper_up=True, speed_mbps=1000),
+                2: _port(2, "Gi0/2", oper_up=True, speed_mbps=1000),
+                100: _port(
+                    100, "Po1", oper_up=True, speed_mbps=1000, is_physical=False
+                ),
+            },
+            lag_members={1: 100, 2: 100},
+        )
+        with mock.patch.dict(server.rt.switch_data, {sw.ip: sw}, clear=False):
+            self.assertEqual(
+                traffic_routes._resolve_port_speed_bps(sw.ip, "Po1"),
+                2_000_000_000,
+            )
+
+    def test_router_on_2g_lag_uses_2g_scale_even_if_bond_or_members_report_1g(self):
+        from moonlan.routes import traffic as traffic_routes
+
+        sw = SwitchData(
+            ip="192.0.2.51",
+            reachable=True,
+            ports={
+                15: _port(15, "Gi0/15", oper_up=True, speed_mbps=1000),
+                16: _port(16, "Gi0/16", oper_up=True, speed_mbps=1000),
+                -15: _port(
+                    -15, "LAG Gi0/15+Gi0/16",
+                    oper_up=True, speed_mbps=0, is_physical=False,
+                ),
+            },
+            lag_groups={15: [15, 16]},
+        )
+        r_bond_1g = {
+            "198.51.100.10": {
+                1: _port(1, "ether1", oper_up=True, speed_mbps=1000, is_physical=True),
+                10: _port(
+                    10, "bond1", oper_up=True, speed_mbps=1000, is_physical=False
+                ),
+            }
+        }
+        r_phys_only = {
+            "198.51.100.11": {
+                1: _port(1, "ether1", oper_up=True, speed_mbps=1000, is_physical=True),
+                2: _port(2, "ether2", oper_up=True, speed_mbps=1000, is_physical=True),
+            }
+        }
+        node_bond = {"router": {"interfaces": [{"name": "bond1", "kind": "bond"}]}}
+        with (
+            mock.patch.dict(server.rt.switch_data, {sw.ip: sw}, clear=False),
+            mock.patch.dict(
+                server.rt.router_ports, {**r_bond_1g, **r_phys_only}, clear=False
+            ),
+        ):
+            # Bond interface reporting 1G on a 2G switch LAG -> promoted to 2G
+            self.assertEqual(
+                traffic_routes._pick_router_port(
+                    "198.51.100.10", sw.ip, "LAG Gi0/15+Gi0/16", node=node_bond
+                ),
+                ("198.51.100.10", "bond1", 2_000_000_000),
+            )
+            # No bond interface UP on router -> falls back to switch LAG port & 2G
+            self.assertEqual(
+                traffic_routes._pick_router_port(
+                    "198.51.100.11", sw.ip, "LAG Gi0/15+Gi0/16", node={}
+                ),
+                (sw.ip, "LAG Gi0/15+Gi0/16", 2_000_000_000),
+            )
 
 
 if __name__ == "__main__":

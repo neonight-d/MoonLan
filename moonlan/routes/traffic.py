@@ -7,6 +7,7 @@ moonlan.server, moonlan.poller, or moonlan.lifecycle.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 
 from fastapi import APIRouter, Query
@@ -19,11 +20,29 @@ from .common import refuse
 
 router = APIRouter()
 
+_LAG_NAME_RE = re.compile(
+    r"^(?:bond|lag|port-?channel|po\d|ae\d|trk|agg|trunk)", re.IGNORECASE
+)
+
 
 def _resolve_port_speed_bps(device_ip: str, target_port: str) -> int | None:
     """Resolve current known port or active LAG speed in bits/s."""
     sw = rt.switch_data.get(device_ip)
     if sw is not None:
+        # Check LAG groups first so real IEEE 802.3ad aggregates (ifIndex > 0)
+        # sum active member speeds instead of returning a stale/single-link speed.
+        for agg, members in lag_groups(sw).items():
+            if port_name(sw, agg) == target_port:
+                sp = sum(
+                    sw.ports[m].speed_mbps
+                    for m in members
+                    if m in sw.ports
+                    and sw.ports[m].oper_up
+                    and (sw.ports[m].speed_mbps or 0) > 0
+                )
+                if not sp and agg in sw.ports:
+                    sp = sw.ports[agg].speed_mbps or 0
+                return int(sp) * 1_000_000 if sp > 0 else None
         for p in sw.ports.values():
             if (p.name or str(p.if_index)) == target_port:
                 if p.if_index < 0:
@@ -31,22 +50,14 @@ def _resolve_port_speed_bps(device_ip: str, target_port: str) -> int | None:
                     sp = sum(
                         sw.ports[m].speed_mbps
                         for m in members
-                        if m in sw.ports and sw.ports[m].oper_up
+                        if m in sw.ports
+                        and sw.ports[m].oper_up
+                        and (sw.ports[m].speed_mbps or 0) > 0
                     )
                     return int(sp) * 1_000_000 if sp > 0 else None
                 if p.speed_mbps and p.speed_mbps > 0:
                     return int(p.speed_mbps) * 1_000_000
                 return None
-        for agg, members in lag_groups(sw).items():
-            if port_name(sw, agg) == target_port:
-                sp = sum(
-                    sw.ports[m].speed_mbps
-                    for m in members
-                    if m in sw.ports and sw.ports[m].oper_up
-                )
-                if not sp and agg > 0 and agg in sw.ports:
-                    sp = sw.ports[agg].speed_mbps or 0
-                return int(sp) * 1_000_000 if sp > 0 else None
     r_ports = rt.router_ports.get(device_ip)
     if r_ports:
         for p in r_ports.values():
@@ -55,25 +66,85 @@ def _resolve_port_speed_bps(device_ip: str, target_port: str) -> int | None:
     return None
 
 
+def _is_switch_lag(sw_ip: str, port_label: str) -> bool:
+    if not sw_ip or not port_label:
+        return False
+    sw = rt.switch_data.get(sw_ip)
+    if sw is None:
+        return False
+    return any(port_name(sw, agg) == port_label for agg in lag_groups(sw))
+
+
+def _explicit_bond_names(node: dict | None) -> set[str]:
+    router_meta = (node or {}).get("router") or {}
+    names: set[str] = set()
+    for key in ("interfaces", "unmet"):
+        for it in router_meta.get(key) or []:
+            if it and it.get("kind") == "bond" and it.get("name"):
+                names.add(str(it["name"]))
+    return names
+
+
+def _is_bond_port(p, explicit_bonds: set[str]) -> bool:
+    return p.name in explicit_bonds or (
+        not p.is_physical and bool(_LAG_NAME_RE.match(p.name))
+    )
+
+
 def _pick_router_port(
-    router_ip: str, fallback_sw: str = "", fallback_port: str = ""
+    router_ip: str,
+    fallback_sw: str = "",
+    fallback_port: str = "",
+    node: dict | None = None,
 ) -> tuple[str, str, int | None] | None:
     """Choose `(device_ip, port_name, speed_bps)` for a router node sparkline."""
+    sw_speed_bps = (
+        _resolve_port_speed_bps(fallback_sw, fallback_port)
+        if fallback_sw and fallback_port
+        else None
+    )
+    sw_is_lag = _is_switch_lag(fallback_sw, fallback_port) or bool(
+        (node or {}).get("lag")
+    )
+    explicit_bonds = _explicit_bond_names(node)
+
     r_ports = rt.router_ports.get(router_ip)
-    if r_ports:
-        up_ports = [p for p in r_ports.values() if p.oper_up and p.name]
-        if up_ports:
-            # Prefer bond/LAG interface (non-physical), then highest speed
+    up_ports = (
+        [p for p in r_ports.values() if p.oper_up and p.name]
+        if r_ports
+        else []
+    )
+    if sw_is_lag:
+        bond_ports = [p for p in up_ports if _is_bond_port(p, explicit_bonds)]
+        if bond_ports:
             best = max(
-                up_ports,
-                key=lambda p: (not p.is_physical, p.speed_mbps or 0, -p.if_index),
+                bond_ports,
+                key=lambda p: (
+                    p.name in explicit_bonds,
+                    p.speed_mbps or 0,
+                    -p.if_index,
+                ),
             )
             sp = int(best.speed_mbps) * 1_000_000 if best.speed_mbps > 0 else None
-            return router_ip, best.name, sp
-    if fallback_sw and fallback_port:
-        return fallback_sw, fallback_port, _resolve_port_speed_bps(
-            fallback_sw, fallback_port
+            speed_bps = sw_speed_bps if sw_speed_bps else sp
+            return router_ip, best.name, speed_bps
+        if fallback_sw and fallback_port:
+            return fallback_sw, fallback_port, sw_speed_bps
+
+    if up_ports:
+        best = max(
+            up_ports,
+            key=lambda p: (
+                _is_bond_port(p, explicit_bonds),
+                not p.is_physical,
+                p.speed_mbps or 0,
+                -p.if_index,
+            ),
         )
+        sp = int(best.speed_mbps) * 1_000_000 if best.speed_mbps > 0 else None
+        return router_ip, best.name, sp if sp is not None else sw_speed_bps
+    if fallback_sw and fallback_port:
+        return fallback_sw, fallback_port, sw_speed_bps
     return None
 
 
@@ -195,6 +266,8 @@ async def api_traffic_sparklines(
 
     for section, prefix in (("hosts", "host:"), ("bridges", "")):
         for node in topo.get(section, []):
+            if node.get("merged_into"):
+                continue
             router_ip = node.get("router_ip") or ""
             if not router_ip:
                 continue
@@ -203,7 +276,10 @@ async def api_traffic_sparklines(
             if not node_id:
                 continue
             chosen = _pick_router_port(
-                router_ip, node.get("switch") or "", node.get("port") or ""
+                router_ip,
+                node.get("switch") or "",
+                node.get("port") or "",
+                node=node,
             )
             if chosen is not None:
                 targets.append((node_id, chosen[0], chosen[1], chosen[2]))
