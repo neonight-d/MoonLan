@@ -84,7 +84,12 @@ const makeEl = (tag) => {
     style: {},
     classList: {
       add(c) { el.className = (el.className + " " + c).trim(); },
-      remove(c) { el.className = el.className.split(/\s+/).filter((x) => x && x !== c).join(" "); },
+      remove(c) {
+        el.className = el.className
+          .split(/\s+/)
+          .filter((x) => x && x !== c)
+          .join(" ");
+      },
       contains(c) { return el.className.split(/\s+/).includes(c); },
     },
     setAttribute(k, v) { el.attrs[k] = String(v); },
@@ -113,7 +118,10 @@ withTimeFormat("dmy24", () => {
     from_ts: sampleTs - 3600,
     to_ts: sampleTs,
     speed_bps: 1_000_000_000,
-    summary: { rx_avg: 100_000_000, rx_max: 200_000_000, tx_avg: 50_000_000, tx_max: 80_000_000 },
+    summary: {
+      rx_avg: 100_000_000, rx_max: 200_000_000,
+      tx_avg: 50_000_000, tx_max: 80_000_000,
+    },
     points: [
       { ts: sampleTs - 3600, rx_bps: 100_000_000, tx_bps: 50_000_000 },
       { ts: sampleTs - 1800, rx_bps: 200_000_000, tx_bps: 80_000_000 },
@@ -129,13 +137,16 @@ const walk = (node, out = []) => {
   for (const ch of node.children || []) walk(ch, out);
   return out;
 };
-const findCls = (root, cls) => walk(root).filter((n) => (n.className || "").split(/\s+/).includes(cls));
+const findCls = (root, cls) =>
+  walk(root).filter((n) => (n.className || "").split(/\s+/).includes(cls));
 const svgNode = walk(chartArea).find((n) => n.tagName === "SVG");
 const svgWrap = findCls(chartArea, "traffic-svg-wrap")[0];
 const chartStruct = {
   hasPlotGrid: findCls(chartArea, "traffic-plot-grid").length === 1,
-  yAxisLabels: (findCls(chartArea, "traffic-y-axis")[0]?.children || []).map((c) => c.textContent),
-  xAxisLabels: (findCls(chartArea, "traffic-x-axis")[0]?.children || []).map((c) => c.textContent),
+  yAxisLabels: (findCls(chartArea, "traffic-y-axis")[0]?.children || [])
+    .map((c) => c.textContent),
+  xAxisLabels: (findCls(chartArea, "traffic-x-axis")[0]?.children || [])
+    .map((c) => c.textContent),
   xAxisRange: findCls(chartArea, "traffic-x-axis")[0]?.dataset?.range,
   svgTextCount: walk(svgNode).filter((n) => n.tagName === "TEXT").length,
   svgHasPreserveAspectNone: svgNode?.attrs?.preserveAspectRatio === "none",
@@ -143,7 +154,10 @@ const chartStruct = {
   dotsInWrap: svgWrap ? findCls(svgWrap, "traffic-dot").length === 2 : false,
 };
 
-__done({ segs, unitsEn, unitsRu, spark, sparkEmpty, shortTimesRu, shortTimesEn, chartStruct });
+__done({
+  segs, unitsEn, unitsRu, spark, sparkEmpty,
+  shortTimesRu, shortTimesEn, chartStruct,
+});
 """
 
 
