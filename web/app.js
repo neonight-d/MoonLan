@@ -10021,10 +10021,9 @@ function fmtSpeedBadge(speedBps) {
 
 function fmtShortTrafficTime(ts, rangeKey) {
   if (!ts) return "";
-  if (rangeKey === "7d" || rangeKey === "30d") return fmtDay(ts);
-  const full = fmtTime(ts, true);
-  // strip trailing seconds for compact X-axis labels
-  return full.replace(/:\d{2}(?=\s|$)/, "");
+  if (rangeKey === "1h") return fmtClock(ts);
+  if (rangeKey === "24h") return fmtDayTime(ts, true);
+  return fmtDay(ts);
 }
 
 /* Split a time series into contiguous SVG path segments.
@@ -10175,53 +10174,54 @@ function renderTrafficChart(area, payload) {
   }
   const yMax = niceCeilBps(rawMax * 1.12);
 
-  const W = 436;
-  const H = 156;
-  const padL = 72;
-  const padR = 10;
-  const padT = 10;
-  const padB = 22;
-  const plotW = W - padL - padR;
+  const W = 400;
+  const H = 120;
+  const padT = 4;
+  const padB = 4;
   const plotH = H - padT - padB;
-  const getX = (ts) => padL + Math.min(Math.max((ts - fromTs) / spanTs, 0), 1) * plotW;
+  const getX = (ts) => Math.min(Math.max((ts - fromTs) / spanTs, 0), 1) * W;
   const getY = (val) => padT + plotH - Math.min(Math.max(val / yMax, 0), 1) * plotH;
   const baseY = padT + plotH;
+
+  const plotGrid = document.createElement("div");
+  plotGrid.className = "traffic-plot-grid";
+
+  const yAxis = document.createElement("div");
+  yAxis.className = "traffic-y-axis";
+  yAxis.setAttribute("aria-hidden", "true");
+  for (const val of [yMax, yMax / 2, 0]) {
+    const lbl = document.createElement("span");
+    lbl.textContent = fmtBps(val);
+    yAxis.append(lbl);
+  }
+
+  const svgWrap = document.createElement("div");
+  svgWrap.className = "traffic-svg-wrap";
 
   const svg = svgEl("svg", {
     class: "traffic-svg",
     viewBox: `0 0 ${W} ${H}`,
+    preserveAspectRatio: "none",
     role: "img",
     "aria-label": `${payload.port} ${t("trafficTitle")}`,
   });
 
-  // Y gridlines + labels
+  // Y gridlines only (axis labels live in HTML for fixed font size)
   for (let i = 0; i <= 2; i++) {
     const val = (yMax * i) / 2;
     const y = getY(val);
-    svg.append(svgEl("line", { class: "traffic-grid", x1: padL, y1: y, x2: W - padR, y2: y }));
-    const label = svgEl("text", {
-      class: "traffic-axis-text",
-      x: padL - 5,
-      y: y + 3,
-      "text-anchor": "end",
-    });
-    label.textContent = fmtBps(val);
-    svg.append(label);
+    svg.append(svgEl("line", { class: "traffic-grid", x1: 0, y1: y, x2: W, y2: y }));
   }
 
-  // X time ticks (start, mid, end)
+  const xAxis = document.createElement("div");
+  xAxis.className = "traffic-x-axis";
+  xAxis.dataset.range = payload.range || "";
+  xAxis.setAttribute("aria-hidden", "true");
   for (let i = 0; i <= 2; i++) {
     const tsTick = Math.round(fromTs + (spanTs * i) / 2);
-    const x = getX(tsTick);
-    const anchor = i === 0 ? "start" : i === 2 ? "end" : "middle";
-    const lbl = svgEl("text", {
-      class: "traffic-axis-text",
-      x,
-      y: H - 5,
-      "text-anchor": anchor,
-    });
+    const lbl = document.createElement("span");
     lbl.textContent = fmtShortTrafficTime(tsTick, payload.range);
-    svg.append(lbl);
+    xAxis.append(lbl);
   }
 
   // Translucent areas for RX/TX contiguous segments
@@ -10268,31 +10268,28 @@ function renderTrafficChart(area, payload) {
     svg.append(svgEl("path", { class: "traffic-tx-line", d }));
   }
 
-  // Interactive hover crosshair + dots
-  const crosshair = svgEl("line", {
-    class: "traffic-crosshair hidden",
-    x1: 0, y1: padT, x2: 0, y2: baseY,
-  });
-  const dotRx = svgEl("circle", { class: "traffic-dot-rx hidden", r: 3.5, cx: 0, cy: 0 });
-  const dotTx = svgEl("circle", { class: "traffic-dot-tx hidden", r: 3.5, cx: 0, cy: 0 });
-  svg.append(crosshair, dotRx, dotTx);
-
+  // Interactive hover crosshair + circular dots + tooltip inside plot bounds
+  const crosshairEl = document.createElement("div");
+  crosshairEl.className = "traffic-crosshair-line hidden";
+  const dotRx = document.createElement("div");
+  dotRx.className = "traffic-dot traffic-dot-rx hidden";
+  const dotTx = document.createElement("div");
+  dotTx.className = "traffic-dot traffic-dot-tx hidden";
   const tooltip = document.createElement("div");
   tooltip.className = "traffic-tooltip hidden";
 
   const hideTip = () => {
-    crosshair.classList.add("hidden");
+    crosshairEl.classList.add("hidden");
     dotRx.classList.add("hidden");
     dotTx.classList.add("hidden");
     tooltip.classList.add("hidden");
   };
 
   const showAtClientX = (clientX) => {
-    const rect = svg.getBoundingClientRect();
+    const rect = svgWrap.getBoundingClientRect();
     if (!rect.width) return;
-    const svgX = ((clientX - rect.left) / rect.width) * W;
-    const clampedX = Math.min(Math.max(svgX, padL), W - padR);
-    const targetTs = fromTs + ((clampedX - padL) / plotW) * spanTs;
+    const ratio = Math.min(Math.max((clientX - rect.left) / rect.width, 0), 1);
+    const targetTs = fromTs + ratio * spanTs;
     let best = pts[0];
     let bestDist = Math.abs(pts[0].ts - targetTs);
     for (let i = 1; i < pts.length; i++) {
@@ -10303,22 +10300,22 @@ function renderTrafficChart(area, payload) {
       }
     }
     const px = getX(best.ts);
-    crosshair.setAttribute("x1", px.toFixed(1));
-    crosshair.setAttribute("x2", px.toFixed(1));
-    crosshair.classList.remove("hidden");
+    const pctX = ((px / W) * 100).toFixed(2) + "%";
+    crosshairEl.style.left = pctX;
+    crosshairEl.classList.remove("hidden");
 
     const rxVal = best[rxKey];
     const txVal = best[txKey];
     if (rxVal != null) {
-      dotRx.setAttribute("cx", px.toFixed(1));
-      dotRx.setAttribute("cy", getY(rxVal).toFixed(1));
+      dotRx.style.left = pctX;
+      dotRx.style.top = ((getY(rxVal) / H) * 100).toFixed(2) + "%";
       dotRx.classList.remove("hidden");
     } else {
       dotRx.classList.add("hidden");
     }
     if (txVal != null) {
-      dotTx.setAttribute("cx", px.toFixed(1));
-      dotTx.setAttribute("cy", getY(txVal).toFixed(1));
+      dotTx.style.left = pctX;
+      dotTx.style.top = ((getY(txVal) / H) * 100).toFixed(2) + "%";
       dotTx.classList.remove("hidden");
     } else {
       dotTx.classList.add("hidden");
@@ -10347,17 +10344,19 @@ function renderTrafficChart(area, payload) {
 
     const tipW = tooltip.offsetWidth || 150;
     const relX = (px / W) * rect.width;
-    const leftPx = relX > rect.width * 0.55
-      ? Math.max(4, relX - tipW - 10)
-      : Math.min(Math.max(4, relX + 10), Math.max(4, rect.width - tipW - 4));
+    const leftPx = relX > rect.width * 0.52
+      ? Math.max(4, relX - tipW - 8)
+      : Math.min(Math.max(4, relX + 8), Math.max(4, rect.width - tipW - 4));
     tooltip.style.left = leftPx + "px";
   };
 
-  svg.addEventListener("pointermove", (ev) => showAtClientX(ev.clientX));
-  svg.addEventListener("pointerdown", (ev) => showAtClientX(ev.clientX));
-  svg.addEventListener("pointerleave", hideTip);
+  svgWrap.addEventListener("pointermove", (ev) => showAtClientX(ev.clientX));
+  svgWrap.addEventListener("pointerdown", (ev) => showAtClientX(ev.clientX));
+  svgWrap.addEventListener("pointerleave", hideTip);
 
-  area.append(svg, tooltip);
+  svgWrap.append(svg, crosshairEl, dotRx, dotTx, tooltip);
+  plotGrid.append(yAxis, svgWrap, xAxis);
+  area.append(plotGrid);
 
   // Legend + summary row
   const sum = payload.summary || {};

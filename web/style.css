@@ -544,7 +544,7 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 .table-scroll { overflow-x: auto; }
 
 /* Widths: wanted, but never wider than the window. */
-#details { width: min(320px, calc(100vw - 28px)); }
+#details { width: min(400px, calc(100vw - 28px)); }
 #journal { width: min(360px, calc(100vw - 28px)); }
 #notes-panel { width: min(400px, calc(100vw - 28px)); }
 #notes-panel .orphan-list { list-style: none; margin: 0 0 10px; padding: 0; font-size: 0.85rem; }
@@ -560,7 +560,7 @@ main { flex: 1; display: flex; min-height: 0; position: relative; }
 #notes-panel .note-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 #notes-panel a.panel-btn { display: inline-block; text-decoration: none; color: var(--text); }
 #alarms  { width: min(380px, calc(100vw - 28px)); }
-#stp     { width: min(760px, calc(100vw - 28px)); }
+#stp     { width: min(820px, calc(100vw - 28px)); }
 #ports   { width: min(820px, calc(100vw - 28px)); }
 
 /* ---------- details panel ---------- */
@@ -1093,8 +1093,10 @@ body.gated .toolbar > button { display: none; }
 }
 
 /* STP panel: the verdict first, then the raw per-switch numbers */
-#stp .no-alarms { margin: 0; color: var(--text-dim); font-size: 0.85rem; }
-.stp-verdict { margin: 0 0 6px; font-size: 0.95rem; font-weight: 600; }
+#stp .hint { margin: 0 0 6px; font-size: 0.78rem; line-height: 1.4; color: var(--text-dim); }
+#stp .table-scroll + .hint { margin-top: 8px; }
+#stp .no-alarms { margin: 0; color: var(--text-dim); font-size: 0.82rem; }
+.stp-verdict { margin: 0 0 5px; font-size: 0.88rem; font-weight: 600; }
 .stp-verdict.ok { color: var(--ok); }
 .stp-verdict.bad { color: var(--warn); }
 .stp-verdict.none { color: var(--text-dim); }
@@ -1103,17 +1105,26 @@ body.gated .toolbar > button { display: none; }
   list-style: none;
   margin: 0 0 6px;
   padding: 0;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   color: var(--text-dim);
 }
 .stp-roots li { padding: 2px 0; font-family: var(--font-mono); }
-.stp-table { margin-top: 10px; }
-.stp-table td { white-space: nowrap; }
+.stp-table { margin-top: 8px; font-size: 0.78rem; }
+.stp-table th {
+  padding: 4px 6px 6px 0;
+  white-space: normal;
+  vertical-align: bottom;
+  line-height: 1.2;
+}
+.stp-table td { padding: 4px 6px 4px 0; white-space: nowrap; }
+.stp-table th:last-child, .stp-table td:last-child { padding-right: 0; }
+.stp-table th:first-child, .stp-table td:first-child { max-width: 15rem; }
+.stp-table tbody td:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stp-table td.stp-off { color: var(--text-dim); cursor: help; }
 .stp-table td.stp-root { color: var(--ok); font-weight: 600; }
 .stp-table td.stp-corrected { color: var(--warn); cursor: help; }
 .stp-table td.stp-blocking {
-  color: #d96b6b; font-size: 0.8rem; white-space: normal;
+  color: #d96b6b; font-size: 0.76rem; white-space: normal;
 }
 
 /* an aggregate's "2 of 2 members up": whole, unlike a port's label */
@@ -1748,32 +1759,89 @@ body.gated .toolbar > button { display: none; }
   width: 100%;
   min-height: 112px;
 }
+.traffic-plot-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 6px;
+  row-gap: 4px;
+  align-items: stretch;
+}
+.traffic-y-axis {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 1px 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1;
+  color: var(--text-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.traffic-svg-wrap {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  height: 120px;
+  min-width: 0;
+}
 .traffic-svg {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
 }
-.traffic-grid { stroke: var(--traffic-grid); stroke-width: 1; }
-.traffic-axis-text {
-  fill: var(--text-dim);
-  font-size: 9px;
+.traffic-x-axis {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
   font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.15;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
 }
+.traffic-x-axis span { white-space: nowrap; }
+#details .traffic-x-axis[data-range="24h"] span:nth-child(2) { display: none; }
+.traffic-grid { stroke: var(--traffic-grid); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .traffic-rx-area { fill: rgba(88, 180, 240, 0.14); stroke: none; }
 .traffic-tx-area { fill: rgba(217, 168, 107, 0.10); stroke: none; }
-.traffic-rx-line { fill: none; stroke: var(--traffic-rx); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.traffic-tx-line { fill: none; stroke: var(--traffic-tx); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-.traffic-rx-max { fill: none; stroke: var(--traffic-rx); stroke-width: 1; stroke-dasharray: 3 2; opacity: 0.75; }
-.traffic-tx-max { fill: none; stroke: var(--traffic-tx); stroke-width: 1; stroke-dasharray: 3 2; opacity: 0.75; }
-.traffic-crosshair { stroke: rgba(215, 222, 233, 0.45); stroke-width: 1; stroke-dasharray: 2 2; }
-.traffic-dot-rx { fill: var(--traffic-rx); stroke: var(--bg); stroke-width: 1.5; }
-.traffic-dot-tx { fill: var(--traffic-tx); stroke: var(--bg); stroke-width: 1.5; }
+.traffic-rx-line { fill: none; stroke: var(--traffic-rx); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.traffic-tx-line { fill: none; stroke: var(--traffic-tx); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.traffic-rx-max { fill: none; stroke: var(--traffic-rx); stroke-width: 1; stroke-dasharray: 3 2; opacity: 0.75; vector-effect: non-scaling-stroke; }
+.traffic-tx-max { fill: none; stroke: var(--traffic-tx); stroke-width: 1; stroke-dasharray: 3 2; opacity: 0.75; vector-effect: non-scaling-stroke; }
+.traffic-crosshair-line {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 0;
+  border-left: 1px dashed rgba(215, 222, 233, 0.48);
+  pointer-events: none;
+}
+.traffic-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--bg);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.traffic-dot-rx { background: var(--traffic-rx); }
+.traffic-dot-tx { background: var(--traffic-tx); }
 .traffic-tooltip {
   position: absolute;
-  bottom: calc(100% + 2px);
-  left: 8px;
+  top: 4px;
+  left: 6px;
   z-index: 6;
   pointer-events: none;
+  max-width: calc(100% - 8px);
   padding: 5px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -2309,9 +2377,12 @@ body.gated .toolbar > button { display: none; }
   .sparkline-svg { width: 48px; height: 16px; }
   .spark-speed { font-size: 0.64rem; min-width: 24px; }
   .traffic-widget { padding: 8px; }
+  .traffic-y-axis, .traffic-x-axis { font-size: 0.68rem; }
+  .traffic-x-axis[data-range="24h"] span:nth-child(2) { display: none; }
   .traffic-port-select { max-width: 100%; font-size: max(14px, 0.82rem); }
   .traffic-range-btn { min-height: 28px; padding: 2px 8px; }
-  .traffic-tooltip { white-space: normal; max-width: calc(100% - 12px); }
+  .traffic-tooltip { white-space: normal; max-width: calc(100% - 8px); }
+  .stp-table th:first-child, .stp-table td:first-child { max-width: 40vw; }
   .sv-btn { min-height: 36px; font-size: 0.88rem; }
   .tree-row { padding-right: 2px; }
   .tree-btn { min-height: 40px; justify-content: center; }
