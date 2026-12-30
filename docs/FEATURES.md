@@ -741,6 +741,30 @@ Everything MoonLan does, as of v0.8.9 — the list the README used to carry. The
   `GET /api/security` strictly on demand (no background polling) and
   never leaks communities, keys, usernames, logins, paths, or raw
   errors.
+- Port, LAG, and router traffic history (v0.9.0): raw cycle samples
+  plus 5-minute and 1-hour `avg`/`max` rollups in SQLite
+  (`traffic_raw`, `traffic_rollup`) with configurable retention
+  (`traffic_history:`), `sysUpTime` reboot/wrap and outlier guards,
+  honest gaps for missing polls and degraded LAGs, and read-only
+  `GET /api/traffic/history` and `GET /api/traffic/sparklines` APIs
+  (`VIEWER` RBAC). Rendered with pure SVG charts (fixed-size HTML axes,
+  `1h`/`24h`/`7d`/`30d`, `avg` + dashed `max`, in-plot tooltip) in
+  switch/link/router cards (`#details`) and inline in `#ports`, plus
+  sidebar uplink sparklines with active LAG speed scales.
+- Sidebar hierarchy tree view (v0.9.0): persistent `List | Tree`
+  switcher rooted at the STP root (fallback by degree / `ports_up` /
+  IP, multi-component safe, no ring loops), showing `parent ↔ node`
+  port pairs, LAG degradation, STP backup badges without subtree
+  duplication, deduplicated LACP/multi-MAC routers, and search with
+  ancestor expansion on desktop and phones.
+- Update check & anonymous installation counter (v0.9.0): daily
+  stdlib-only HTTPS POST (`moonlan/updates.py`) sending only a lazy
+  random UUID4 `install_id`, version, and deployment type
+  (`docker`/`source`) — no IP, config, or network data. Opt out via
+  `updates.enabled: false`, `MOONLAN_UPDATE_CHECK=0`, or
+  `DO_NOT_TRACK=1` (always disabled in `--demo`). Shown in About (honest
+  "Not checked yet" before the first successful check, never exposes
+  `install_id`), `#security`, and `diag --config`.
 - About, the last item of Actions, for everybody: the version and the
   build — the commit the service was started from, read out of `.git`
   without running git — the MIT licence and its text, links to the

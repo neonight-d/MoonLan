@@ -6,6 +6,84 @@ for before the next one started.
 
 Русская версия — [CHANGELOG_RU.md](CHANGELOG_RU.md).
 
+## v0.9.0 — 2026-12-31
+
+Port, LAG, and router traffic history (SQLite + HTTP API), pure SVG
+traffic charts and uplink sparklines, sidebar STP hierarchy tree view
+("List | Tree"), privacy-preserving update check with anonymous install
+counter, compact `#stp` panel, and post-v0.8.22 fixes.
+
+**Port, LAG, and router traffic history (SQLite + API).** Added
+Layer-0 `moonlan/traffic.py` and additive idempotent SQLite tables
+`traffic_raw` and `traffic_rollup` (with `idx_traffic_raw_ts` and
+`idx_traffic_rollup_tier_ts`), incremental NULL-safe `CASE` rollups
+(`5m` and `1h`), batched hourly/daily retention (`purge_traffic`), and
+an optional `traffic_history:` section in `config.yaml` (`enabled`,
+`raw_hours`, `agg_5m_days`, `agg_1h_days`). Rate collection reads
+`sysUpTime` to reset baselines after reboots (handling 32-bit wraps),
+drops stretched gaps and outliers (`> 1.1×` port speed and a `1 Tbps`
+absolute cap), polls routers safely under host locks, and preserves
+honest gaps when polls are missing or degraded LAG members lack
+readings (degraded LAGs with live `up` members report the sum of live
+members). Added read-only `GET /api/traffic/history` (`1h` / `24h` /
+`7d` / `30d`, capped at `2100` points with automatic tier promotion)
+and `GET /api/traffic/sparklines` with `VIEWER` RBAC in
+`moonlan/access.py`, plus a deterministic `--demo` history seed.
+
+**Pure SVG traffic charts & uplink sparklines.** Built with zero
+third-party JS libraries. Fixed-size HTML Y and X axis labels sit in a
+CSS Grid (`.traffic-plot-grid`) around `<svg preserveAspectRatio="none">`
+with `vector-effect: non-scaling-stroke`; X-axis ticks use compact
+system-aware formats (`1h`: time only, `24h`: day/month + time without
+year with middle tick hidden on narrow containers, `7d`/`30d`:
+day/month). Charts plot separate RX/TX series with `avg` and dashed
+`max` on aggregated windows, honest gaps, and an in-plot interactive
+tooltip with crosshair and circular HTML dots that never overlaps the
+header or range buttons. Widened desktop `#details` to `400px`, added
+inline expandable port charts in `#ports`, and added sidebar uplink
+sparklines with accurate active LAG speed resolution (`2G` on switch
+LAGs).
+
+**Sidebar hierarchy view ("List | Tree").** Added a persistent
+`localStorage` view switcher (`List | Tree`) and `buildInfraTree()`
+rooted at the STP root (with fallback to highest active degree,
+`ports_up`, and IP, supporting multiple connected components without
+looping on STP rings). Tree rows display `parent ↔ node` port pairs,
+LAG and degradation markers, and STP backup/redundant link badges
+without duplicating subtrees. Merged records (`merged_into`) and
+unmerged multi-MAC router records sharing `(switch, parentPort,
+router_ip)` are deduplicated (keeping the named/interface-rich entry),
+search auto-expands ancestor branches, and the layout adapts cleanly to
+desktop (`1280px`) and mobile (`375px`).
+
+**Update check & anonymous installation counter.** Added stdlib-only
+Layer-0 `moonlan/updates.py` sending a daily HTTPS `POST` (first check
+5 minutes after startup, embedded in `periodic_certificate_check()`)
+to the fixed endpoint `https://moonlan.neonight.pro/v1/ping` using a
+bare `OpenerDirector` (`HTTPSHandler`, `HTTPErrorProcessor`,
+`HTTPDefaultErrorHandler`, and `_NoRedirectHandler` blocking 3xx
+redirects, with no `File`/`FTP`/`HTTP`/`Proxy` handlers), `5 s`
+timeout, `4096`-byte response cap, strict ASCII SemVer validation
+(`^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$`), locally built GitHub
+Releases URLs, and fail-silent `DEBUG`-only error logging. A lazy
+SQLite `meta` KV table stores only a random UUID4 `install_id` (no IP,
+config, hostnames, MACs, or network data) when checks are enabled.
+Checks are disabled by `updates.enabled: false`,
+`MOONLAN_UPDATE_CHECK=0`, `DO_NOT_TRACK=1`, and always in `--demo`.
+Status is surfaced in `GET /api/about` (never exposing `install_id`,
+showing "Not checked yet" when `checked_at` is `null`), `#security`
+(`setup`, `update_check`), and `diag --config`.
+
+**Improvements & post-v0.8.22 fixes.** Compacted `#stp` (`820px`
+desktop width, `rem` typography matching `#ports`/`#security`,
+single-line ellipsized switch names) so the full STP table fits on
+desktop with zero horizontal scroll while keeping mobile text scaling
+(`100%` / `115%` / `130%`). Extended `infer_auxiliary_switch_macs()`
+with aged IP-less `remembered_locations` on confirmed trunks, narrowed
+the `from_reading` skip in `blocks_by_switch` to `STATE_UNREACHABLE`,
+and displayed synthetic `LAG <members>` names instead of `port None`
+in `diag --host`.
+
 ## v0.8.22 — 2026-12-29
 
 Security & setup overview (`#security`), SNMPv3 `SHA-384` / `SHA-512` /
