@@ -7821,6 +7821,7 @@ els.exportClose.addEventListener("click", closeExportDialog);
    the system, uptime) the service sends to an administrator only. */
 const REPO_URL = "https://github.com/neonight-d/MoonLan";
 const AUTHOR_URL = "https://github.com/neonight-d";
+const RELEASE_URL_RE = /^https:\/\/github\.com\/neonight-d\/MoonLan\/releases\/tag\/v[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$/;
 let aboutData = null;
 let licenseText = null;
 // the licence text shown, kept by a redraw in another language
@@ -7906,6 +7907,36 @@ function renderAbout() {
     : h("span", { title: fmt("vendorNoRegistryHint", { command: data.ieee.command }),
                   text: t("aboutIeeeMissing") });
 
+  const dataRows = [[t("aboutIeee"), ieee]];
+  if (data.updates) {
+    const u = data.updates;
+    let updNode;
+    if (u.update_available && u.latest) {
+      const safeUrl = typeof u.release_url === "string"
+        && RELEASE_URL_RE.test(u.release_url)
+        ? u.release_url
+        : null;
+      updNode = h("span", { class: "about-update-avail" },
+        fmt("aboutUpdatesAvailable", { version: u.latest }),
+        safeUrl ? " · " : null,
+        safeUrl ? link(safeUrl, t("aboutUpdatesRelease")) : null);
+    } else if (!u.enabled) {
+      const rKey = u.disabled_reason ? "aboutUpdatesReason_" + u.disabled_reason : "";
+      const rText = rKey ? t(rKey) : "";
+      updNode = h("span", {
+        class: "muted",
+        text: rText && rText !== rKey
+          ? `${t("aboutUpdatesDisabled")} (${rText})`
+          : t("aboutUpdatesDisabled"),
+      });
+    } else if (u.checked_at == null) {
+      updNode = h("span", { class: "muted", text: t("aboutUpdatesNotChecked") });
+    } else {
+      updNode = h("span", { text: t("aboutUpdatesUpToDate") });
+    }
+    dataRows.push([t("aboutUpdates"), updNode]);
+  }
+
   const server = data.server && [
     h("h4", { class: "card-sub", text: t("aboutServer") }),
     rows([
@@ -7949,7 +7980,7 @@ function renderAbout() {
     h("h4", { class: "card-sub", text: t("aboutComponents") }),
     components,
     h("h4", { class: "card-sub", text: t("aboutData") }),
-    rows([[t("aboutIeee"), ieee]]),
+    rows(dataRows),
     ...(server || []),
     h("button", {
       type: "button", class: "panel-btn", text: t("aboutCopy"),
@@ -8038,6 +8069,11 @@ function securityCheckText(item) {
   if (Array.isArray(raw.keys)) params.keys = raw.keys.join(", ");
   if (item.code === "passkeys_unavailable" && raw.reason) {
     const rKey = "secReason_" + raw.reason;
+    const translated = t(rKey);
+    params.reason = translated === rKey ? raw.reason : translated;
+  }
+  if (item.code === "update_check_off" && raw.reason) {
+    const rKey = "secUpdateReason_" + raw.reason;
     const translated = t(rKey);
     params.reason = translated === rKey ? raw.reason : translated;
   }

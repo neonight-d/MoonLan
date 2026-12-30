@@ -31,3 +31,4 @@ _CONFIG.write_text(
     encoding="utf-8",
 )
 os.environ.setdefault("MOONLAN_CONFIG", str(_CONFIG))
+os.environ.setdefault("MOONLAN_UPDATE_CHECK", "0")

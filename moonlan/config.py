@@ -264,6 +264,13 @@ class TrafficHistoryConfig:
 
 
 @dataclass
+class UpdatesConfig:
+    """Periodic update check & anonymous installation counter (v0.9.0)."""
+
+    enabled: bool = True
+
+
+@dataclass
 class Config:
     listen_host: str = "0.0.0.0"
     listen_port: int = 8080
@@ -375,6 +382,7 @@ class Config:
     traffic_history: TrafficHistoryConfig = field(
         default_factory=TrafficHistoryConfig
     )
+    updates: UpdatesConfig = field(default_factory=UpdatesConfig)
     demo: bool = False
     # filled in by load_config: which settings came from the file
     report: ConfigReport | None = None
@@ -1353,6 +1361,10 @@ def load_config(path: Path | None = None) -> Config:
         agg_1h_days=_clamped_retention(
             "traffic_history.agg_1h_days", th.agg_1h_days, 1.0, 365.0
         ),
+    )
+
+    cfg.updates = UpdatesConfig(
+        enabled=r.get("updates.enabled", d.updates.enabled, bool),
     )
 
     cfg.auth = AuthConfig(

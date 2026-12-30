@@ -20,12 +20,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import demo
+from . import demo, updates
 from .housekeeping import (
     CERT_CHECK_SECONDS,
     CLEANUP_SECONDS,
     RESOURCE_LOG_SECONDS,
     check_certificate_end,
+    check_for_updates,
     drop_unpinned_positions,
     hide_confirmed_copies,
     purge_copies,
@@ -145,12 +146,22 @@ async def periodic_resource_log() -> None:
 
 
 async def periodic_certificate_check() -> None:
+    await asyncio.sleep(updates.INITIAL_DELAY_SECONDS)
+    try:
+        await check_for_updates()
+    except Exception:
+        log.debug("Update check failed", exc_info=True)
+    await asyncio.sleep(max(0, CERT_CHECK_SECONDS - updates.INITIAL_DELAY_SECONDS))
     while True:
-        await asyncio.sleep(CERT_CHECK_SECONDS)
         try:
             await check_certificate_end()
         except Exception:
             log.exception("Certificate check failed")
+        try:
+            await check_for_updates()
+        except Exception:
+            log.debug("Update check failed", exc_info=True)
+        await asyncio.sleep(CERT_CHECK_SECONDS)
 
 
 # The names from reverse DNS asked about again (v0.8.19): a pass every

@@ -180,6 +180,10 @@ makers.
 ~~~
 
 `ieee.date` is when the oldest of the register's files was written.
+`updates` reports the update-check status (`enabled`, `disabled_reason`,
+`update_available`, `latest`, `release_url`, `checked_at`) — never the
+anonymous `install_id`. `release_url` is built locally only for a valid
+`X.Y.Z` release tag newer than the running version.
 `server` is in the answer to an administrator only — and to everybody
 while sign-in is off: the system and its distribution are something to
 look exploits up for, not something a reader of the map needs. `https`

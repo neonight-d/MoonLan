@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import asyncio
 
-    from . import counters, demo, oui, probes, signin, subscriptions
+    from . import counters, demo, oui, probes, signin, subscriptions, updates
     from .alarms import AlarmEngine
     from .config import Config
     from .db import Database
@@ -95,6 +95,7 @@ class Runtime:
     router_ports: dict[str, dict[int, PortInfo]] = field(default_factory=dict)
     router_ports_at: dict[str, float] = field(default_factory=dict)
     _last_traffic_purge: float = 0.0
+    update_state: updates.UpdateState | None = None
 
 
 # The names of the fields, the one list of what moved here: server.py

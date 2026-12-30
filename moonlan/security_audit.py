@@ -12,7 +12,7 @@ import sqlite3
 import time
 from dataclasses import dataclass
 
-from . import https, passkeys, snmp_collector
+from . import __version__, https, passkeys, snmp_collector, updates
 
 CERT_WARN_DAYS = 30
 OUI_STALE_DAYS = 180
@@ -182,6 +182,7 @@ def inspect_setup(
     settings_loaded=None,
     demo: bool = False,
     now: float | None = None,
+    update_status: dict | None = None,
 ) -> dict:
     """Inspect configuration hygiene, poll budgets, OUI age, and tools."""
     ts = time.time() if now is None else now
@@ -260,6 +261,7 @@ def evaluate_security(
     settings_loaded=None,
     demo: bool = False,
     now: float | None = None,
+    update_status: dict | None = None,
 ) -> dict:
     """Build the complete zero-leak security & setup report for the API."""
     ts = time.time() if now is None else now
@@ -565,6 +567,29 @@ def evaluate_security(
                 "traceroute": setup_info["traceroute_available"],
             },
             remediation="install_net_tools",
+        ))
+
+    upd = (
+        update_status
+        if update_status is not None
+        else updates.UpdateState().public_dict(
+            __version__, cfg.updates.enabled, demo=demo
+        )
+    )
+    if upd.get("update_available") and upd.get("latest"):
+        checks.append(_check(
+            "update_check", "setup", "warning", "update_available",
+            params={"current": __version__, "latest": upd["latest"]},
+            remediation="upgrade_moonlan",
+        ))
+    elif upd.get("enabled"):
+        checks.append(_check(
+            "update_check", "setup", "ok", "update_check_on"
+        ))
+    else:
+        checks.append(_check(
+            "update_check", "setup", "ok", "update_check_off",
+            params={"reason": upd.get("disabled_reason") or "config"},
         ))
 
     summary = {"critical": 0, "warning": 0, "ok": 0}

@@ -16,8 +16,9 @@ import json
 import logging
 import os
 import time
+import uuid
 
-from . import corruption
+from . import __version__, corruption, updates
 from .alarm_texts import Text
 from .journal import JOURNAL_GROUPS
 from .runtime import rt
@@ -73,6 +74,30 @@ async def check_certificate_end() -> None:
         await rt.alarm_engine.service_alarm(
             "tls_cert_expiring", subject, False,
             Text("tls_cert_expiring.clear", ends=rt.certificate.not_after),
+        )
+
+
+async def check_for_updates() -> None:
+    """Perform a single fail-silent update check if enabled.
+
+    Generates the random UUID4 `install_id` lazily on the first enabled
+    run so disabled, opt-out, and demo instances never write to `meta`.
+    """
+    enabled, _reason = updates.effective_status(
+        rt.config.updates.enabled, demo=rt.config.demo
+    )
+    if not enabled:
+        return
+    install_id = await asyncio.to_thread(
+        rt.db.get_or_create_meta, "install_id", lambda: str(uuid.uuid4())
+    )
+    deployment = updates.detect_deployment()
+    latest = await asyncio.to_thread(
+        updates.ping_updates, install_id, __version__, deployment
+    )
+    if latest is not None:
+        rt.update_state = updates.UpdateState(
+            latest=latest, checked_at=time.time()
         )
 
 

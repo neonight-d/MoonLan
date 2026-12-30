@@ -1559,6 +1559,8 @@ body.gated .toolbar > button { display: none; }
 .about-rows dt { color: var(--text-dim); }
 .about-rows dd { margin: 0; overflow-wrap: anywhere; }
 .about-rows code { font-family: var(--font-mono); user-select: all; }
+.about-update-avail { color: var(--warn); font-weight: 600; }
+.about-update-avail a { font-weight: normal; }
 #about-body .muted { color: var(--text-dim); }
 
 /* ---------- Security & setup overview (v0.8.22) ---------- */

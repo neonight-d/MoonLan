@@ -410,3 +410,14 @@ notifications:
 #   raw_hours: 24       # 1..168
 #   agg_5m_days: 7      # 1..90
 #   agg_1h_days: 30     # 1..365
+
+# Periodic update check & anonymous installation counter (since v0.9.0).
+# Sends only a random UUID4 install ID, version, and deployment type
+# ("docker" or "source") once a day — no IP storage, config, or network data.
+# Also disabled by MOONLAN_UPDATE_CHECK=0, DO_NOT_TRACK=1, or --demo.
+# Периодическая проверка обновлений и анонимный счётчик установок (с v0.9.0).
+# Раз в сутки отправляются только случайный UUID4, версия и тип запуска
+# ("docker" или "source") — без IP, конфигурации и данных сети.
+# Также отключается через MOONLAN_UPDATE_CHECK=0, DO_NOT_TRACK=1 или --demo.
+# updates:
+#   enabled: true

@@ -22,7 +22,7 @@ from fastapi import FastAPI
 
 from . import (
     __version__, alarm_names, counters, demo, https, oui, probes, routes,
-    settings, signin, subscriptions,
+    settings, signin, subscriptions, updates,
 )
 from .alarms import AlarmEngine
 from .config import Config, load_config
@@ -292,6 +292,8 @@ rt._loop_logged: dict[str, str] = {}
 rt.router_ports: dict[str, dict] = {}
 rt.router_ports_at: dict[str, float] = {}
 rt._last_traffic_purge = 0.0
+# Immutable snapshot of the latest update check result (v0.9.0)
+rt.update_state = updates.UpdateState()
 
 
 # a key that looks copied raises an alarm like anything on the network

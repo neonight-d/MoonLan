@@ -278,6 +278,19 @@ range fall back to the default with a warning at startup.
 | `traffic_history.agg_5m_days` | `7` | 1…90 | Days to keep 5-minute `avg`/`max` rollups (`traffic_rollup`, tier `300`). |
 | `traffic_history.agg_1h_days` | `30` | 1…365 | Days to keep 1-hour `avg`/`max` rollups (`traffic_rollup`, tier `3600`). |
 
+### updates
+
+Optional periodic update check and anonymous installation counter (since
+v0.9.0). Sends a daily HTTPS POST to `https://moonlan.neonight.pro/v1/ping`
+containing only a random UUID4 `install_id` (stored in SQLite `meta`),
+`__version__`, and deployment type (`"docker"` or `"source"`). Never sends
+config, hostnames, MACs, or network data. Also disabled automatically in
+`--demo` mode, or by setting `DO_NOT_TRACK=1` or `MOONLAN_UPDATE_CHECK=0`.
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `updates.enabled` | `true` | true / false | Enable periodic update check and anonymous installation counter. |
+
 ## In Settings since v0.8.4
 
 These keys were `config.yaml` keys until v0.8.3. They are changed in the

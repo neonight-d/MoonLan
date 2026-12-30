@@ -336,6 +336,10 @@ MIT — see **[LICENSE](LICENSE)**.
 
 Network maps are useful only when they distinguish **observation from inference**. MoonLan deliberately keeps that distinction visible: a measured cable, an FDB-derived relationship, an approximate trunk placement, and a stale reading should never look like the same thing.
 
+### Update checks & privacy
+
+Once a day (first run 5 minutes after startup), MoonLan sends an anonymous HTTPS POST with only a random UUID4 installation ID, the MoonLan version, and deployment type (`docker` or `source`) to check for newer releases — no configuration, hostnames, MACs, or network data are ever sent. Disable it via `updates.enabled: false` in `config.yaml`, `MOONLAN_UPDATE_CHECK=0`, or `DO_NOT_TRACK=1` (always disabled in `--demo`).
+
 ## Acknowledgments
 
 AI-Assisted Development: Built with 

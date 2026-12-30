@@ -12,7 +12,7 @@ import os
 import sqlite3
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -270,6 +270,12 @@ CREATE TABLE IF NOT EXISTS traffic_rollup (
 );
 CREATE INDEX IF NOT EXISTS idx_traffic_rollup_tier_ts
     ON traffic_rollup (tier, bucket_ts);
+-- Small internal key/value store (v0.9.0), e.g. anonymous install_id.
+-- Kept separate from `settings` so unknown keys never warn in #security.
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 
@@ -486,6 +492,13 @@ class Database:
                 "ON traffic_rollup (tier, bucket_ts)"
             )
             say("DB migration: added idx_traffic_rollup_tier_ts index")
+        if "meta" not in tables:
+            self._conn.execute(
+                "CREATE TABLE meta ("
+                " key   TEXT PRIMARY KEY,"
+                " value TEXT NOT NULL)"
+            )
+            say("DB migration: added the meta table")
         user_columns = {
             row[1] for row in self._conn.execute("PRAGMA table_info(users)")
         }
@@ -2741,3 +2754,34 @@ class Database:
                 "SELECT COUNT(*) FROM traffic_rollup WHERE tier = 3600"
             ).fetchone()[0]
         return {"raw": int(raw_n), "agg_5m": int(m5_n), "agg_1h": int(h1_n)}
+
+    # ---------- internal metadata (v0.9.0) ----------
+
+    def get_meta(self, key: str) -> str | None:
+        """Read a metadata value by key, or None if absent."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT value FROM meta WHERE key = ?", (key,)
+            ).fetchone()
+        return row["value"] if row is not None else None
+
+    def get_or_create_meta(
+        self, key: str, factory: Callable[[], str]
+    ) -> str:
+        """Return existing metadata value (read-only) or atomically store one."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT value FROM meta WHERE key = ?", (key,)
+            ).fetchone()
+            if row is not None:
+                return row["value"]
+            new_value = factory()
+            with self._conn:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)",
+                    (key, new_value),
+                )
+                row = self._conn.execute(
+                    "SELECT value FROM meta WHERE key = ?", (key,)
+                ).fetchone()
+            return row["value"] if row is not None else new_value

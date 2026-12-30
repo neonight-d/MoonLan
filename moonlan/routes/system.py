@@ -19,7 +19,7 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .. import __version__, about, oui, security_audit, signin
+from .. import __version__, about, oui, security_audit, signin, updates
 from ..about import STARTED_AT
 from ..runtime import rt
 from .common import refuse
@@ -62,6 +62,9 @@ async def api_about() -> dict:
             "date": rt.vendors.oldest(),
             "command": oui.UPDATE_COMMAND,
         },
+        "updates": (rt.update_state or updates.UpdateState()).public_dict(
+            __version__, rt.config.updates.enabled, demo=rt.config.demo
+        ),
     }
     if not on or (who is not None and who.role == "admin"):
         body["server"] = about.server(STARTED_AT, on, rt.transport)
@@ -73,6 +76,10 @@ async def api_security() -> dict:
     """Zero-leak security & setup overview for administrators (or everyone
     while sign-in is off, so the disabled sign-in warning is visible)."""
     now = time.time()
+    # Snapshot immutable update state on the event loop before entering to_thread
+    update_status = (rt.update_state or updates.UpdateState()).public_dict(
+        __version__, rt.config.updates.enabled, demo=rt.config.demo
+    )
 
     def build() -> dict:
         accounts = security_audit.accounts_from_db(rt.accounts, now)
@@ -84,6 +91,7 @@ async def api_security() -> dict:
             settings_loaded=rt.settings_loaded,
             demo=rt.config.demo,
             now=now,
+            update_status=update_status,
         )
 
     return await asyncio.to_thread(build)

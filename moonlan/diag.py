@@ -60,7 +60,7 @@ from pathlib import Path
 
 from . import (
     counters, https, loopdetect, oui, passkeys, pinger, probes,
-    security_audit, settings, stp,
+    security_audit, settings, stp, updates,
 )
 from . import lag_ids as lag_ids_mod
 from .anonymize import Anonymizer, AnonymizingWriter
@@ -1153,6 +1153,7 @@ def run_config_audit(cfg, settings_rows: dict | None = None) -> None:
 
     _print_settings(cfg, settings_rows or {})
     _print_journal(cfg)
+    _print_updates(cfg)
     _print_node_menu(cfg)
     _print_oui(cfg)
     _print_https(cfg)
@@ -1241,6 +1242,23 @@ def _print_journal(cfg) -> None:
     print(f"  {rows} event(s), the oldest from {when}")
     print("  ^ cleaned at the start and once a day; the file is not "
           "vacuumed —\n    SQLite reuses the freed pages")
+
+
+def _print_updates(cfg) -> None:
+    """Part of `--config` (v0.9.0): configured & effective update check state."""
+    enabled, reason = updates.effective_status(
+        cfg.updates.enabled, demo=cfg.demo
+    )
+    why = {
+        "demo": "demo mode",
+        "config": "config.yaml",
+        "do_not_track": "DO_NOT_TRACK=1",
+        "env": "MOONLAN_UPDATE_CHECK=0",
+    }.get(reason or "", reason or "")
+    state = "enabled" if enabled else f"disabled ({why})"
+    print("\nupdates:")
+    print(f"  updates.enabled        = {str(cfg.updates.enabled).lower()}")
+    print(f"  effective status       = {state}")
 
 
 def _print_node_menu(cfg) -> None:
